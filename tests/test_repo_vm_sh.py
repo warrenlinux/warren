@@ -14,6 +14,8 @@ import subprocess
 import pytest
 import yaml_lite
 
+from repository import CAPSULE_HOST, WARREN_HOST
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(HERE, "repo-vm.sh")
 GUEST = os.path.join(HERE, "lib", "repo-vm-guest.sh")
@@ -48,8 +50,8 @@ case $1 in
         n=$(ls "$STUB_DIR" | grep -c '^stdin\.' || true)
         cat > "$STUB_DIR/stdin.$n"
         case $1 in
-            install) cp "$STUB_DIR/stdin.$n" "$STUB_DIR/guest.sh" ;;
-            bash) shift 2; bash "$STUB_DIR/guest.sh" "$@" < "$STUB_DIR/stdin.$n" ;;
+            install) cp "$STUB_DIR/stdin.$n" "$STUB_DIR/$(basename "$last")" ;;
+            bash) shift 2; bash "$STUB_DIR/repo-vm-guest.sh" "$@" < "$STUB_DIR/stdin.$n" ;;
             *) echo "unexpected guest command: $*" >&2; exit 99 ;;
         esac ;;
     *) echo "unexpected limactl $*" >&2; exit 98 ;;
@@ -111,17 +113,17 @@ mkdir -p "$ROOT/var/lib/pgsql/data"; touch "$ROOT/var/lib/pgsql/data/PG_VERSION"
     "runuser": "#!/bin/bash\nshift 3\nexec \"$@\"\n",
     "psql": r"""#!/bin/bash
 st=$STUB_DIR/st
-while [ $# -gt 0 ] && [ "$1" != -c ]; do shift; done
+while [ $# -gt 0 ] && [ "$1" != -c ]; do [ "$1" = -d ] && db=$2; shift; done
 sql=$(echo "$2" | tr 'A-Z' 'a-z')
 case $sql in
     *pg_roles*) [ -f "$st/pg.role" ] && echo 1 ;;
-    *pg_database*) [ -f "$st/pg.db" ] && echo 1 ;;
+    *pg_database*) n=${sql#*datname=\'}; [ -f "$st/pg.db.${n%%\'*}" ] && echo 1 ;;
     "create role"*) touch "$st/pg.role" ;;
-    "create database"*) touch "$st/pg.db" ;;
+    "create database"*) set -- $sql; touch "$st/pg.db.$3" ;;
     *to_regclass* | *"from users"*)
         [ -z "${STUB_PSQL_FAIL:-}" ] || { echo "psql: stub failure" >&2; exit 2; } ;;&
-    *to_regclass*) if [ -f "$st/pg.users" ]; then echo t; else echo f; fi ;;
-    *"from users"*) if grep -qs admin "$st/pg.users"; then echo t; else echo f; fi ;;
+    *to_regclass*) if [ -f "$st/pg.users.$db" ]; then echo t; else echo f; fi ;;
+    *"from users"*) if grep -qs admin "$st/pg.users.$db"; then echo t; else echo f; fi ;;
     *) echo 1 ;;
 esac
 exit 0
@@ -131,7 +133,7 @@ exit 0
     "fakepython": r"""#!/bin/bash
 st=$STUB_DIR/st
 case $1 in
-    -) cat > "$st/ping.stdin"; echo "$PWFILE" > "$st/ping.pwfile"
+    -) cat > "$st/ping.stdin"; echo "$PWFILE" > "$st/ping.pwfile"; echo "$REPOS" > "$st/ping.repos"
        [ "${STUB_PING_RC:-0}" = 0 ] || { echo "ping: failed: stub"; exit 1; }
        n=$(cat "$st/ping.count" 2>/dev/null || echo 0); echo $((n + 1)) > "$st/ping.count"
        [ "$n" -ge "${STUB_PING_FAILS:-0}" ] || { echo "ping: failed: not yet"; exit 1; }
@@ -139,8 +141,9 @@ case $1 in
     -m)
         case $2 in
             conary.server.server)
-                echo "$*" > "$st/adduser.argv"; cat > "$st/adduser.stdin"
-                echo admin >> "$st/pg.users" ;;
+                echo "$*" >> "$st/adduser.argv"
+                db=$(sed -n 's/^repositoryDB postgresql //p' "$4")
+                cat > "$st/adduser.stdin.$db"; echo admin >> "$st/pg.users.$db" ;;
         esac ;;
 esac
 exit 0
@@ -233,6 +236,19 @@ def tree_hash(root):
     return h
 
 
+def admins(env):
+    """{database: the users --add-user made}"""
+    d = os.path.join(env["STUB_DIR"], "st")
+    return {f[len("pg.users."):]: st(env, f).splitlines()
+            for f in os.listdir(d) if f.startswith("pg.users.")}
+
+
+def san_of(env):
+    crt = os.path.join(env["ROOT"], "etc/pki/tls/certs/conary-repos.crt")
+    return subprocess.run(["openssl", "x509", "-in", crt, "-noout", "-ext", "subjectAltName"],
+                          capture_output=True, text=True, check=True).stdout
+
+
 @pytest.fixture
 def up(env):
     r = run(env, "up")
@@ -306,6 +322,68 @@ def test_up_provisions_the_guest(env, up):
         assert os.path.exists(os.path.join(env["STUB_DIR"], "st", "enabled." + unit))
 
 
+def vhost_of(env, name):
+    path = os.path.join(env["ROOT"], "etc/conary-repos/vhosts", name)
+    return dict(line.split(None, 1) for line in open(path).read().splitlines())
+
+
+def test_each_host_has_its_own_database_and_directories(env, up):
+    assert sorted(os.listdir(os.path.join(env["ROOT"], "etc/conary-repos/vhosts"))) == \
+        [CAPSULE_HOST, WARREN_HOST]
+    # the first repository is where it always was
+    assert vhost_of(env, CAPSULE_HOST) == {
+        "serverName": "localhost", "repositoryDB": "postgresql conary",
+        "contentsDir": "/srv/conary-repos/contents", "tmpDir": "/srv/conary-repos/tmp"}
+    assert vhost_of(env, WARREN_HOST) == {
+        "serverName": "repo.warrenlinux.org", "repositoryDB": "postgresql warren",
+        "contentsDir": "/srv/conary-repos/warren/contents",
+        "tmpDir": "/srv/conary-repos/warren/tmp"}
+    for name in (CAPSULE_HOST, WARREN_HOST):
+        for key in ("contentsDir", "tmpDir"):
+            d = env["ROOT"] + vhost_of(env, name)[key]
+            assert os.stat(d).st_mode & 0o777 == 0o750, d
+    assert st(env, "ping.repos").split() == [CAPSULE_HOST, WARREN_HOST]
+
+
+def test_up_adds_the_second_repository_to_a_vm_with_one(env, up):
+    """The state before the second repository: only localhost, and a
+    certificate without the new name."""
+    root, stub = env["ROOT"], os.path.join(env["STUB_DIR"], "st")
+    vhosts = os.path.join(root, "etc/conary-repos/vhosts")
+    pki = os.path.join(root, "etc/pki")
+    os.unlink(os.path.join(vhosts, WARREN_HOST))
+    shutil.rmtree(os.path.join(root, "srv/conary-repos/warren"))
+    for name in ("pg.db.warren", "pg.users.warren", "adduser.argv"):
+        os.unlink(os.path.join(stub, name))
+    crt = os.path.join(pki, "tls/certs/conary-repos.crt")
+    ext = os.path.join(env["STUB_DIR"], "ext")
+    with open(ext, "w") as f:
+        f.write("subjectAltName=IP:127.0.0.1,DNS:localhost,DNS:host.docker.internal\n")
+    key = os.path.join(pki, "tls/private/conary-repos.key")
+    ca = os.path.join(pki, "conary-repos/ca")
+    csr = subprocess.run(["openssl", "req", "-new", "-key", key, "-subj", "/CN=127.0.0.1"],
+                         check=True, capture_output=True).stdout
+    subprocess.run(["openssl", "x509", "-req", "-CA", ca + ".crt", "-CAkey", ca + ".key",
+                    "-CAcreateserial", "-days", "825", "-extfile", ext, "-out", crt],
+                   input=csr, check=True, capture_output=True)
+    kept = {p: open(p).read() for p in (
+        os.path.join(vhosts, CAPSULE_HOST), ca + ".crt", ca + ".key",
+        os.path.join(root, "etc/conary-repos/secret/admin-password"))}
+    clear(env, "systemctl.calls")
+    r = run(env, "up")
+    assert r.returncode == 0, r.stdout + r.stderr
+    done = [line for line in r.stdout.splitlines() if line.endswith(": done")]
+    assert done == ["database: done", "certs: done", "vhost: done", "admin: done"]
+    assert {p: open(p).read() for p in kept} == kept
+    # only the new repository got a user
+    assert admins(env) == {"conary": ["admin"], "warren": ["admin"]}
+    assert st(env, "adduser.argv").count("--add-user") == 1
+    assert "vhosts/" + WARREN_HOST in st(env, "adduser.argv")
+    assert WARREN_HOST in san_of(env)
+    calls_ = st(env, "systemctl.calls").splitlines()
+    assert "restart conary-repos" in calls_ and "reload nginx" in calls_
+
+
 def test_source_tree_excludes_ignored_and_deleted_files(env, up):
     src = os.path.join(env["ROOT"], "opt", "conary", "src")
     assert os.path.isfile(os.path.join(src, "conary/lib/ext/x.c"))
@@ -331,8 +409,8 @@ def test_second_up_is_all_already_done_and_changes_nothing(env, up):
     changing = [c for c in st(env, "systemctl.calls").splitlines()
                 if c.split()[0] in ("restart", "reload", "daemon-reload", "enable", "start")]
     assert changing == []
-    # one admin, created once, and the source was not shipped again
-    assert st(env, "pg.users").splitlines() == ["admin"]
+    # one admin each, created once, and the source was not shipped again
+    assert admins(env) == {"conary": ["admin"], "warren": ["admin"]}
     assert len(open(os.path.join(env["STUB_DIR"], "st", "make.calls")).read().splitlines()) == 3
 
 
@@ -455,7 +533,7 @@ def test_deploy_noise_is_still_nothing_to_deploy(env, up):
 
 
 def test_fresh_database_gets_the_admin(env, up):
-    assert st(env, "pg.users").splitlines() == ["admin"]
+    assert admins(env) == {"conary": ["admin"], "warren": ["admin"]}
     assert "admin: done" in up.stdout
 
 
@@ -650,7 +728,8 @@ def test_no_generated_secret_leaks(env, up):
     password = open(os.path.join(env["ROOT"], "etc/conary-repos/secret/admin-password")).read()
     assert password.strip()
     # the password reached --add-user on stdin and nowhere else
-    assert st(env, "adduser.stdin") == password
+    assert st(env, "adduser.stdin.conary") == password
+    assert st(env, "adduser.stdin.warren") == password
     assert password.strip() not in st(env, "adduser.argv")
     cakey = open(os.path.join(env["ROOT"], "etc/pki/conary-repos/ca.key")).read()
     srvkey = open(os.path.join(env["ROOT"], "etc/pki/tls/private/conary-repos.key")).read()
@@ -700,9 +779,9 @@ def test_server_certificate_names_and_chain(env, up):
     ca = os.path.join(root, "etc/pki/conary-repos/ca.crt")
     ok = subprocess.run(["openssl", "verify", "-CAfile", ca, crt], capture_output=True, text=True)
     assert ok.returncode == 0, ok.stdout + ok.stderr
-    san = subprocess.run(["openssl", "x509", "-in", crt, "-noout", "-ext", "subjectAltName"],
-                         capture_output=True, text=True).stdout
-    assert "127.0.0.1" in san and "host.docker.internal" in san and "localhost" in san
+    names = [n.strip() for n in san_of(env).splitlines()[1].split(",")]
+    assert sorted(names) == ["DNS:host.docker.internal", "DNS:localhost",
+                             "DNS:" + WARREN_HOST, "IP Address:127.0.0.1"]
     # the CA key is not copied anywhere the host can see
     assert not [f for f in os.listdir(os.path.join(env["WORK"], "repo-vm")) if f.endswith(".key")]
 
@@ -711,5 +790,6 @@ def test_server_certificate_names_and_chain(env, up):
 def test_shellcheck(path):
     if shutil.which("shellcheck") is None:
         pytest.skip("shellcheck is not installed")
-    r = subprocess.run(["shellcheck", path], capture_output=True, text=True)
+    r = subprocess.run(["shellcheck", "-x", path], cwd=HERE,
+                       capture_output=True, text=True)
     assert r.returncode == 0, r.stdout

@@ -11,6 +11,11 @@
 # certs vhost admin units nginx start.  Other commands: source-have HASH,
 # source-extract HASH (tar on stdin), ca-cert, admin-password, status.
 #
+# The VM serves one repository for each host of repository.conf, which
+# repo-vm.sh copies next to this file: an own database, contents and tmp
+# directory, and admin user each.  One gunicorn serves both and picks by the
+# repository name in the request.
+#
 # The admin password is generated here into a root-only file and reaches
 # `server.py --add-user` on stdin.  Only the admin-password command prints it
 # (the host writes that stdout straight into work/repo-vm/admin-password).
@@ -26,8 +31,9 @@ R=${ROOT:-}
 PYTHON=${PYTHON:-/usr/bin/python3}
 
 SVC=conary                      # service user, PostgreSQL role (peer auth)
-DBNAME=conary
-REPO_NAME=localhost             # serverName of the label localhost@bootstrap:fc45
+# shellcheck source=repository.conf
+. "$(dirname "${BASH_SOURCE[0]}")/repository.conf"
+REPOS="$CAPSULE_HOST $WARREN_HOST"
 UPSTREAM=7720                   # gunicorn, from extra/repos/gunicorn.conf
 CONARY=$R/opt/conary
 SRC=$CONARY/src
@@ -36,13 +42,21 @@ SECRET=$ETC/secret/admin-password
 CADIR=$R/etc/pki/conary-repos
 CERT=$R/etc/pki/tls/certs/conary-repos.crt
 KEY=$R/etc/pki/tls/private/conary-repos.key
-DATA=$R/srv/conary-repos
 PGDATA=$R/var/lib/pgsql/data
 UNITS="postgresql conary-repos nginx"
 PACKAGES="python3 python3-psycopg2 python3-gunicorn python3-webob
     python3-pycryptodomex postgresql-server nginx openssl tar
     gcc make python3-devel openssl-devel zlib-devel elfutils-libelf-devel
     popt-devel policycoreutils-python-utils"
+
+# repo_settings NAME: DBNAME and TOP (below ROOT) of a repository
+repo_settings() {
+    case $1 in
+    "$CAPSULE_HOST") DBNAME=conary TOP=/srv/conary-repos ;;
+    "$WARREN_HOST") DBNAME=warren TOP=/srv/conary-repos/warren ;;
+    *) die "no repository named $1" ;;
+    esac
+}
 
 changed=0
 say() { echo "$*"; }
@@ -187,10 +201,14 @@ step_database() {
         pg -c "create role $SVC login"
         changed=1
     fi
-    if [ "$(pg -c "select 1 from pg_database where datname='$DBNAME'")" != 1 ]; then
-        pg -c "create database $DBNAME owner $SVC"
-        changed=1
-    fi
+    local name
+    for name in $REPOS; do
+        repo_settings "$name"
+        if [ "$(pg -c "select 1 from pg_database where datname='$DBNAME'")" != 1 ]; then
+            pg -c "create database $DBNAME owner $SVC"
+            changed=1
+        fi
+    done
 }
 
 cert_ok() {
@@ -198,9 +216,11 @@ cert_ok() {
     openssl verify -CAfile "$CADIR/ca.crt" "$CERT" > /dev/null 2>&1 || return 1
     openssl x509 -in "$CERT" -noout -checkend 2592000 > /dev/null 2>&1 || return 1
     local san
-    san=$(openssl x509 -in "$CERT" -noout -ext subjectAltName | tr -d ' ')
-    for want in 'IPAddress:127.0.0.1' 'DNS:host.docker.internal' 'DNS:localhost'; do
-        case $san in *"$want"*) ;; *) return 1 ;; esac
+    # the names are one line below a heading
+    san=$(openssl x509 -in "$CERT" -noout -ext subjectAltName | sed -n 2p | tr -d ' ')
+    for want in 'IPAddress:127.0.0.1' 'DNS:host.docker.internal' 'DNS:localhost' \
+        "DNS:$WARREN_HOST"; do
+        case ",$san," in *",$want,"*) ;; *) return 1 ;; esac
     done
 }
 
@@ -229,7 +249,7 @@ step_certs() {
             openssl req -newkey rsa:2048 -nodes -keyout "$tmp/key" \
                 -out "$tmp/csr" -subj "/O=conary-repo VM/CN=127.0.0.1" > /dev/null 2>&1
             printf '%s\n' 'basicConstraints=CA:FALSE' \
-                'subjectAltName=IP:127.0.0.1,DNS:localhost,DNS:host.docker.internal' \
+                "subjectAltName=IP:127.0.0.1,DNS:localhost,DNS:host.docker.internal,DNS:$WARREN_HOST" \
                 'subjectKeyIdentifier=hash' 'authorityKeyIdentifier=keyid' > "$tmp/ext"
             openssl x509 -req -in "$tmp/csr" -CA "$CADIR/ca.crt" -CAkey "$CADIR/ca.key" \
                 -CAcreateserial -sha256 -days 825 -extfile "$tmp/ext" \
@@ -247,22 +267,24 @@ step_certs() {
 }
 
 step_vhost() {
-    local tmp d restart
-    for d in "$DATA" "$DATA/contents" "$DATA/tmp"; do
-        if [ ! -d "$d" ]; then
-            mkdir -p "$d"
-            chown "$SVC:$SVC" "$d"
-            chmod 0750 "$d"
-            changed=1
-        fi
+    local tmp d name restart=0
+    for name in $REPOS; do
+        repo_settings "$name"
+        for d in "$R$TOP" "$R$TOP/contents" "$R$TOP/tmp"; do
+            if [ ! -d "$d" ]; then
+                mkdir -p "$d"
+                chown "$SVC:$SVC" "$d"
+                chmod 0750 "$d"
+                changed=1
+            fi
+        done
+        tmp=$(mktemp)
+        # no anonymous user; not a proxy, so no proxyAllowedUpstreams
+        printf '%s\n' "serverName $name" "repositoryDB postgresql $DBNAME" \
+            "contentsDir $TOP/contents" "tmpDir $TOP/tmp" > "$tmp"
+        if put "$tmp" "$ETC/vhosts/$name" 0644; then restart=1; fi
+        rm -f "$tmp"
     done
-    tmp=$(mktemp)
-    # no anonymous user; not a proxy, so no proxyAllowedUpstreams
-    printf '%s\n' "serverName $REPO_NAME" "repositoryDB postgresql $DBNAME" \
-        "contentsDir /srv/conary-repos/contents" "tmpDir /srv/conary-repos/tmp" > "$tmp"
-    restart=0
-    if put "$tmp" "$ETC/vhosts/$REPO_NAME" 0644; then restart=1; fi
-    rm -f "$tmp"
     if put "$SRC/extra/repos/gunicorn.conf" "$ETC/gunicorn.conf" 0644; then
         restart=1
     fi
@@ -272,7 +294,7 @@ step_vhost() {
     fi
 }
 
-# Is there an admin?  Two queries: PostgreSQL resolves "users" when it parses
+# Is there an admin in $DBNAME?  Two queries: PostgreSQL resolves "users" when it parses
 # a statement, so one query naming it fails on a fresh database.  A psql error
 # is an error, never "no admin".
 admin_exists() {
@@ -293,9 +315,15 @@ admin_exists() {
 }
 
 step_admin() {
-    if admin_exists; then
-        return 0
-    fi
+    local name
+    for name in $REPOS; do
+        repo_settings "$name"
+        admin_exists || add_admin "$name"
+    done
+}
+
+# add_admin NAME: the same admin password in every repository
+add_admin() {
     if [ ! -f "$SECRET" ]; then
         mkdir -p "$(dirname "$SECRET")"
         chmod 0700 "$(dirname "$SECRET")"
@@ -303,9 +331,9 @@ step_admin() {
     fi
     # the password goes to --add-user on stdin, never into an argument
     (
-        cd "$DATA"
+        cd "$R$TOP"
         runuser -u "$SVC" -- env PYTHONPATH="$SRC" "$PYTHON" -m conary.server.server \
-            --config-file "$ETC/vhosts/$REPO_NAME" --add-user admin --admin < "$SECRET"
+            --config-file "$ETC/vhosts/$1" --add-user admin --admin < "$SECRET"
     ) > /dev/null
     changed=1
 }
@@ -366,7 +394,7 @@ step_start() {
 # C extensions are Linux ELF).  The password is read from the root-only file
 # and never appears in an argument.
 ping_repo() {
-    PYTHONPATH=$SRC PWFILE=$SECRET CAFILE=$CADIR/ca.crt "$PYTHON" - << 'EOF'
+    REPOS=$REPOS PYTHONPATH=$SRC PWFILE=$SECRET CAFILE=$CADIR/ca.crt "$PYTHON" - << 'EOF'
 import os
 import sys
 try:
@@ -374,19 +402,23 @@ try:
     pw = open(os.environ['PWFILE']).read().strip()
     cfg = conarycfg.ConaryConfiguration(False)
     cfg.repositoryMap = conarycfg.RepoMap()
-    cfg.repositoryMap['localhost'] = 'https://127.0.0.1/conary/'
     cfg.user = conarycfg.UserInformation()
-    cfg.user.addServerGlob('localhost', 'admin', pw)
+    repos = os.environ['REPOS'].split()
+    for name in repos:
+        cfg.repositoryMap[name] = 'https://127.0.0.1/conary/'
+        cfg.user.addServerGlob(name, 'admin', pw)
     cfg.trustedCerts = [os.environ['CAFILE']]
     cfg.connectAttempts = 1
     client = conaryclient.ConaryClient(cfg).getRepos()
     client.c.pwPrompt = None
-    ver = client.c['localhost'].checkVersion()
-    names = client.troveNamesOnServer('localhost')
-    label = versions.Label('localhost@bootstrap:fc45')
-    client.getTroveLeavesByLabel({'group-bootstrap': {label: None}})
-    print('ping: authenticated as admin; protocol versions %s; %d trove names'
-          % (list(ver), len(names)))
+    for name in repos:
+        ver = client.c[name].checkVersion()
+        names = client.troveNamesOnServer(name)
+        # a query that needs the login and the schema, on any label
+        label = versions.Label(name + '@status:check')
+        client.getTroveLeavesByLabel({'group-bootstrap': {label: None}})
+        print('ping: %s: authenticated as admin; protocol versions %d to %d; '
+              '%d trove names' % (name, min(ver), max(ver), len(names)))
 except Exception as e:
     print('ping: failed: %s: %s' % (type(e).__name__, e))
     sys.exit(1)

@@ -22,9 +22,11 @@
 # The VM is Fedora 45, aarch64, vz, 40 GiB disk, no host mounts.  Stack:
 # PostgreSQL (unix socket, peer auth as user "conary", so no database
 # password), gunicorn behind nginx with TLS from a private CA, Conary as a
-# source tree in /opt/conary/src on PYTHONPATH (built in place).  The
-# repository is named localhost (label localhost@bootstrap:fc45) with one
-# user, admin; there is no anonymous access.  Only the HTTPS port is forwarded
+# source tree in /opt/conary/src on PYTHONPATH (built in place).  It serves
+# two repositories at one URL, localhost (the Fedora capsules) and
+# repo.warrenlinux.org (built from recipes/), see repository.conf.  Each has
+# its own database and contents directory and one user, admin, with the same
+# password in both; there is no anonymous access.  Only the HTTPS port is forwarded
 # to the host (127.0.0.1:REPO_VM_PORT); gunicorn (7720) and PostgreSQL stay
 # inside the VM.
 #
@@ -60,6 +62,8 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 readonly NAME=conary-repo
 GUEST_SRC=$HERE/lib/repo-vm-guest.sh
 GUEST=/usr/local/libexec/repo-vm-guest.sh
+# shellcheck source=repository.conf
+. "$HERE/repository.conf"
 WORK=${WORK:-$HERE/work}
 LIMACTL=${LIMACTL:-limactl}
 CURL=${CURL:-curl}
@@ -176,6 +180,9 @@ sync_source() {
 install_guest() {
     "$LIMACTL" shell --workdir / "$NAME" sudo install -D -m 0755 /dev/stdin "$GUEST" < "$GUEST_SRC" ||
         die "cannot copy the guest script into the VM"
+    "$LIMACTL" shell --workdir / "$NAME" sudo install -D -m 0644 /dev/stdin \
+        "${GUEST%/*}/repository.conf" < "$HERE/repository.conf" ||
+        die "cannot copy repository.conf into the VM"
 }
 
 # Copy the admin password from the VM to $DIR/admin-password.  It goes from the
@@ -291,7 +298,7 @@ cmd_up() {
     sync_password
     wait_healthy
     say "ready in $((SECONDS - start))s"
-    say "repository $URL  (name localhost, user admin, trusts $DIR/ca.crt)"
+    say "repository $URL  (names $CAPSULE_HOST and $WARREN_HOST, user admin, trusts $DIR/ca.crt)"
     say "admin password: $DIR/admin-password (0600); in the VM /etc/conary-repos/secret/admin-password"
 }
 

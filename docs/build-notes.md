@@ -987,8 +987,12 @@ aarch64, vz, 40 GiB, no host mounts, 2 CPUs, 4 GiB (`REPO_VM_CPUS`,
 Only guest port 443 is forwarded, to `127.0.0.1:REPO_VM_PORT` (8443); the rule
 `guestPortRange [1,65535] ignore: true` after it stops Lima from also
 forwarding gunicorn (7720, plain http, no nginx rules) and PostgreSQL (5432).
-The URL is `https://127.0.0.1:8443/conary/`; a client uses repository name
-`localhost` (label `localhost@bootstrap:fc45`) and the user `admin`.
+The URL is `https://127.0.0.1:8443/conary/`. It serves two repositories, and
+the server picks one by the name the client asks for: `localhost` (the Fedora
+capsules) and `repo.warrenlinux.org` (packages from `recipes/`), the names in
+`repository.conf`. The user is `admin` in both, with one password. Do not use
+`https://localhost:8443/`: a host in the URL that is itself a repository name
+wins over the name the client asks for.
 
 What `up` provisions, in order (each step prints `<step>: done` or
 `<step>: already done`; a second `up` changes no package, file, unit or row):
@@ -1001,10 +1005,10 @@ What `up` provisions, in order (each step prints `<step>: done` or
 | selinux | port 7720 labelled `http_port_t` and `httpd_can_network_relay` on; SELinux stays enforcing |
 | source | the checkout (`git ls-files -co --exclude-standard`: no `.git`, `tmp/`, host-built `.so`) as a tar on stdin into `/opt/conary/src`, skipped when the content hash matches the VM's |
 | build | `make` of the extensions in the VM (the cython `.c` files are checked in; cython is not needed), `conary/constants.py`, an import check as `conary` |
-| postgres, database | `postgresql-setup --initdb`; role and database `conary`; unix-socket peer auth, so there is no database password at all |
-| certs | a private CA (10 years) and a server cert (SAN `IP:127.0.0.1`, `DNS:localhost`, `DNS:host.docker.internal`), generated only when missing or expiring |
-| vhost | `/etc/conary-repos/vhosts/localhost` (the file is named after the serverName, because dispatch uses `X-Conary-Servername`), `gunicorn.conf`, `nginx-includes`; no `proxyAllowedUpstreams` (not a proxy) |
-| admin | `server.py --add-user admin --admin` as `conary`, password on stdin; no anonymous user (D-3) |
+| postgres, database | `postgresql-setup --initdb`; role `conary`, and one database for each repository: `conary` for `localhost`, `warren` for `repo.warrenlinux.org`; unix-socket peer auth, so there is no database password at all |
+| certs | a private CA (10 years) and a server cert (SAN `IP:127.0.0.1`, `DNS:localhost`, `DNS:host.docker.internal`, `DNS:repo.warrenlinux.org`), generated only when missing, expiring or without one of these names; the CA stays |
+| vhost | `/etc/conary-repos/vhosts/localhost` (files in `/srv/conary-repos/contents`) and `/etc/conary-repos/vhosts/repo.warrenlinux.org` (files in `/srv/conary-repos/warren/contents`) (each file is named after the serverName, because dispatch uses `X-Conary-Servername`), `gunicorn.conf`, `nginx-includes`; no `proxyAllowedUpstreams` (not a proxy) |
+| admin | for each repository `server.py --add-user admin --admin` as `conary`, password on stdin; no anonymous user (D-3) |
 | units | `conary-repos.service` and `/etc/sysconfig/conary-repos` from `extra/repos`, plus a drop-in setting `PYTHONPATH=/opt/conary/src` |
 | nginx | `extra/repos/nginx-site.conf` rendered with `sed`, compared by content with the installed file, `nginx -t`, reload only on change |
 | start | postgresql, conary-repos, nginx enabled and active |
@@ -1053,6 +1057,8 @@ name check both pass. In the container (`/distro` is this checkout):
     repositoryMap localhost https://host.docker.internal:8443/conary/
     trustedCerts  /distro/work/repo-vm/ca.crt
     user          localhost admin <contents of /distro/work/repo-vm/admin-password>
+
+and the same two lines, `repositoryMap` and `user`, for `repo.warrenlinux.org`.
 
 Build that conaryrc by reading the password file in the program that writes
 it (mode 0600), not with `echo` in a `bash -c` string, so the password never
