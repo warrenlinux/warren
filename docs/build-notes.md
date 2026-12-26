@@ -63,6 +63,7 @@ checkout (`devenv/run` is documented in `conary/devenv/README.md`):
 - `boot-vm.sh qemu|lima IMAGE`, `boot_check.py`: boot the image and check the selftest line, on the macOS host (below).
 - `live-updates.sh [IMAGE]`, `lib/live-updates-guest.sh`, `lib/lima-vm.sh`: the tag handlers on a running systemd, in a throwaway Lima VM (below).
 - `repo-vm.sh up|status|deploy|down|destroy`, `lib/repo-vm-guest.sh`: the hosted Conary repository in a Lima VM, on the macOS host (below).
+- `repo-vm.sh backup|restore|...`, `lib/repo-backup-guest.sh`: backup of both repositories to an S3 bucket ("Backup and restore").
 - `build-source.sh WORKDIR`, `commit-source.sh`, `lib/rmake.sh`, `source_state.py`, `source-built.txt`: the `source` stage, zlib-ng-compat built from source by rMake (below).
 - `core-packages.toml`, `build_order.py`: what the packages of the core image need to build, and their order ("Survey of the core packages").
 - `commit-devel.sh WORKDIR`, `devel/manifest-devel.tsv`: the toolchain, cmake and library capsules on `localhost@bootstrap:fc45-devel` (below).
@@ -981,8 +982,9 @@ the devenv container can reach over verified TLS.
     ./repo-vm.sh down      # stop the VM, keep its state
     ./repo-vm.sh destroy [--yes]   # delete the VM; asks "type conary-repo to confirm" on stdin
 
-The instance is `conary-repo` only (a constant: no override, `limactl list` is
-never iterated, no other name is ever passed to `limactl`): Fedora 45,
+The instance is `conary-repo`, or `conary-restore` for a rehearsal of a restore
+(`REPO_VM_NAME`; any other name is refused, `limactl list` is never iterated, no
+other name is ever passed to `limactl`): Fedora 45,
 aarch64, vz, 40 GiB, no host mounts, 2 CPUs, 4 GiB (`REPO_VM_CPUS`,
 `REPO_VM_MEMORY`). The generated Lima file is `work/repo-vm/conary-repo.yaml`.
 Only guest port 443 is forwarded, to `127.0.0.1:REPO_VM_PORT` (8443); the rule
@@ -1082,6 +1084,55 @@ what it needs: `useradd --system conary` in step `user` (and the role in step
 Environment: `WORK`, `REPO_VM_PORT`, `REPO_VM_CPUS`, `REPO_VM_MEMORY`,
 `CONARY_SRC` (default `../conary`), `TIMEOUT` (900 s), `POLL`, `LIMACTL`, `CURL`.
 Exit: 0 ok, 1 failure, 2 usage, 3 status unhealthy, 4 destroy not confirmed.
+
+### Backup and restore
+
+    ./repo-vm.sh backup-init   # once: create the backup repository in an empty bucket
+    ./repo-vm.sh backup        # copy both repositories, print the time of the backup
+    ./repo-vm.sh backup-age    # time and age of the last good backup
+    ./repo-vm.sh restore       # create the VM from the last good backup
+    ./repo-vm.sh inventory     # checksum of every table and package file
+
+restic runs in the VM and encrypts before it sends anything. The target is a
+private S3 bucket. A backup holds a dump of both databases, the package files,
+the admin password and the private CA. The bucket must therefore never be public,
+also not as the origin of a CDN.
+
+- The databases are dumped first. Package files are only ever added, so files
+  newer than the dump do no harm.
+- A backup counts as good only after restic read every file, `restic check`
+  passed and the snapshot got the tag `good`. `backup-age` and `restore` ignore
+  all others.
+- Every failure ends with a non-zero status and `FAILED`, and prints the last
+  backup recorded in `work/repo-vm/last-backup`. A target that does not answer
+  is given up after 30 seconds. Nothing starts a backup by itself.
+- Nothing deletes old snapshots. The bucket must not expire current objects:
+  package files are written once and would disappear.
+
+Settings: four fields at the Quartermaster path `warrenlinux/backup`
+(`BACKUP_QM_PATH`): `repository` (`s3:https://ENDPOINT/BUCKET`),
+`restic_password`, `access_key_id`, `secret_access_key`. They go to the VM on
+stdin and to restic in its environment, never into an argument or a log.
+Without the restic password the backup is lost, so it is also kept outside
+Quartermaster. `BACKUP_SETTINGS=FILE` reads the settings from a file instead.
+
+`restore` refuses an existing instance. If the laptop's VM is lost, run
+`./repo-vm.sh restore`. To rehearse next to the running VM:
+
+    export REPO_VM_NAME=conary-restore     # port 8444, files in work/repo-vm-restore/
+    ./repo-vm.sh restore
+    ./repo-vm.sh inventory > restored
+    ./repo-vm.sh destroy
+    unset REPO_VM_NAME
+    ./repo-vm.sh inventory > original
+    diff original restored                 # nothing, if nothing was committed since the backup
+
+Rehearsal of 2026-12-26, against a throwaway S3 server on the laptop, not yet
+the real bucket: first backup 16 s (1.5 GB), second 6 s, restore 65 s with the
+creation of the VM. All 84 tables and 14487 package files were identical. Ten
+packages (glibc, gcc, gmp, mpfr, chrony, warren-tag-handlers, binutils, libmpc,
+kernel-headers, m4) were installed from the restored server; `conary verify`
+showed only `/etc/ld.so.conf`, which Conary itself writes at every install.
 
 ## zlib-ng-compat as a source-built trove (recipes/zlib-ng-compat)
 

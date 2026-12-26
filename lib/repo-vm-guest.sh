@@ -9,7 +9,8 @@
 #   STEP: done              something was installed, written or started
 # Steps, in order: packages user selinux source build postgres database
 # certs vhost admin units nginx start.  Other commands: source-have HASH,
-# source-extract HASH (tar on stdin), ca-cert, admin-password, status.
+# source-extract HASH (tar on stdin), ca-cert, admin-password, status, and the
+# backup commands of repo-backup-guest.sh, which is copied next to this file.
 #
 # The VM serves one repository for each host of repository.conf, which
 # repo-vm.sh copies next to this file: an own database, contents and tmp
@@ -47,7 +48,7 @@ UNITS="postgresql conary-repos nginx"
 PACKAGES="python3 python3-psycopg2 python3-gunicorn python3-webob
     python3-pycryptodomex postgresql-server nginx openssl tar
     gcc make python3-devel openssl-devel zlib-devel elfutils-libelf-devel
-    popt-devel policycoreutils-python-utils"
+    popt-devel policycoreutils-python-utils restic"
 
 # repo_settings NAME: DBNAME and TOP (below ROOT) of a repository
 repo_settings() {
@@ -438,6 +439,9 @@ cmd_status() {
     say "status: units postgresql conary-repos nginx active"
 }
 
+# shellcheck source=lib/repo-backup-guest.sh
+. "$(dirname "${BASH_SOURCE[0]}")/repo-backup-guest.sh"
+
 [ $# -ge 1 ] || die "usage: $0 STEP [ARG]"
 cmd=$1
 shift
@@ -451,5 +455,10 @@ source-extract) step_source_extract "${1:?hash}" ;;
 ca-cert) cat "$CADIR/ca.crt" ;;
 admin-password) cat "$SECRET" ;;
 status) cmd_status ;;
+backup-init | backup | backup-age | backup-restore)
+    backup_settings
+    "cmd_${cmd//-/_}"
+    ;;
+inventory) cmd_inventory ;;
 *) die "unknown step $cmd" ;;
 esac

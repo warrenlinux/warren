@@ -19,6 +19,7 @@ from repository import CAPSULE_HOST, WARREN_HOST
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(HERE, "repo-vm.sh")
 GUEST = os.path.join(HERE, "lib", "repo-vm-guest.sh")
+BACKUP_GUEST = os.path.join(HERE, "lib", "repo-backup-guest.sh")
 STEPS = ["instance", "packages", "user", "selinux", "source", "build",
          "postgres", "database", "certs", "vhost", "admin", "units", "nginx",
          "start", "hostca", "hostpw"]
@@ -786,7 +787,7 @@ def test_server_certificate_names_and_chain(env, up):
     assert not [f for f in os.listdir(os.path.join(env["WORK"], "repo-vm")) if f.endswith(".key")]
 
 
-@pytest.mark.parametrize("path", [SCRIPT, GUEST])
+@pytest.mark.parametrize("path", [SCRIPT, GUEST, BACKUP_GUEST])
 def test_shellcheck(path):
     if shutil.which("shellcheck") is None:
         pytest.skip("shellcheck is not installed")

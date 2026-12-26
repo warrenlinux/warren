@@ -18,6 +18,14 @@
 #                           work/repo-vm/ (their secrets are useless without
 #                           the VM); asks "type conary-repo to confirm" on
 #                           stdin unless --yes; EOF or a wrong answer aborts
+#   repo-vm.sh backup-init  create the backup repository at the target, once
+#   repo-vm.sh backup       copy both repositories, encrypted, to the target
+#                           and print the time of the last good backup
+#   repo-vm.sh backup-age   print the time and age of the last good backup
+#   repo-vm.sh restore      create the VM from the last good backup; refused
+#                           when the instance exists
+#   repo-vm.sh inventory    checksums of every table and package file, to
+#                           compare two VMs; fails on a damaged file
 #
 # The VM is Fedora 45, aarch64, vz, 40 GiB disk, no host mounts.  Stack:
 # PostgreSQL (unix socket, peer auth as user "conary", so no database
@@ -42,24 +50,36 @@
 # password travels only over the stdout of a limactl shell command into a
 # file: never in an argument, a shell variable, the log or the terminal.
 #
-# Only the instance named conary-repo is ever named to limactl; other
-# instances are never listed, stopped or touched.
+# The backup target and its keys come from Quartermaster (BACKUP_QM_PATH) or
+# from a file (BACKUP_SETTINGS) and go to the VM on stdin only.
+#
+# Only one instance is ever named to limactl: conary-repo, or conary-restore
+# (REPO_VM_NAME) for a rehearsal of a restore, which has its own host files and
+# port.  Other instances are never listed, stopped or touched.
 #
 # Exit: 0 ok, 1 failure, 2 usage, 3 status unhealthy, 4 destroy not confirmed.
 #
 # Environment (defaults in parentheses):
-#   WORK (this directory's work/)   host files go in $WORK/repo-vm/ (mode 700)
-#   REPO_VM_PORT (8443)             host port for the forwarded HTTPS port
+#   REPO_VM_NAME (conary-repo)      or conary-restore, nothing else
+#   WORK (this directory's work/)   host files go in $WORK/repo-vm/ (mode 700),
+#                                   for conary-restore in $WORK/repo-vm-restore/
+#   REPO_VM_PORT (8443, conary-restore 8444)   host port for the HTTPS port
+#   BACKUP_QM_PATH (warrenlinux/backup)   Quartermaster path with the fields
+#                                   repository, restic_password, access_key_id
+#                                   and secret_access_key
+#   BACKUP_SETTINGS (none)          a file to use instead, mode 0600, with the
+#                                   lines RESTIC_REPOSITORY=, RESTIC_PASSWORD=,
+#                                   AWS_ACCESS_KEY_ID=, AWS_SECRET_ACCESS_KEY=
 #   REPO_VM_CPUS (2)  REPO_VM_MEMORY (4GiB)   sizing of a new instance
 #   CONARY_SRC (../conary)          Conary checkout shipped to the VM
 #   TIMEOUT (900)                   seconds for limactl start and for status
 #                                   to turn healthy at the end of up
 #   POLL (2)                        seconds between status tries
-#   LIMACTL (limactl)  CURL (curl)  tools
+#   LIMACTL (limactl)  CURL (curl)  QM (qm)   tools
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-readonly NAME=conary-repo
+readonly NAME=${REPO_VM_NAME:-conary-repo}
 GUEST_SRC=$HERE/lib/repo-vm-guest.sh
 GUEST=/usr/local/libexec/repo-vm-guest.sh
 # shellcheck source=repository.conf
@@ -67,18 +87,27 @@ GUEST=/usr/local/libexec/repo-vm-guest.sh
 WORK=${WORK:-$HERE/work}
 LIMACTL=${LIMACTL:-limactl}
 CURL=${CURL:-curl}
-PORT=${REPO_VM_PORT:-8443}
+QM=${QM:-qm}
+BACKUP_QM_PATH=${BACKUP_QM_PATH:-warrenlinux/backup}
 CPUS=${REPO_VM_CPUS:-2}
 MEMORY=${REPO_VM_MEMORY:-4GiB}
 CONARY_SRC=${CONARY_SRC:-$HERE/../conary}
 TIMEOUT=${TIMEOUT:-900}
 POLL=${POLL:-2}
 
-usage() { echo "usage: $0 up | status | deploy | down | destroy [--yes]" >&2; exit 2; }
+usage() {
+    echo "usage: $0 up | status | deploy | down | destroy [--yes] |" \
+        "backup-init | backup | backup-age | restore | inventory" >&2
+    exit 2
+}
 die() { echo "repo-vm: $*" >&2; exit "${2:-1}"; }
 say() { echo "repo-vm: $*"; }
 
-case $NAME in '' | *[!a-z0-9-]*) die "bad instance name" ;; esac
+case $NAME in
+conary-repo) DIR=$WORK/repo-vm PORT=${REPO_VM_PORT:-8443} ;;
+conary-restore) DIR=$WORK/repo-vm-restore PORT=${REPO_VM_PORT:-8444} ;;
+*) die "REPO_VM_NAME must be conary-repo or conary-restore" ;;
+esac
 case $PORT in '' | *[!0-9]*) die "REPO_VM_PORT must be a port number" ;; esac
 case $CPUS in '' | *[!0-9]*) die "REPO_VM_CPUS must be a number" ;; esac
 case $MEMORY in [0-9]*GiB) ;; *) die "REPO_VM_MEMORY must look like 4GiB" ;; esac
@@ -89,7 +118,7 @@ case $POLL in '' | *[!0-9]* | 0) die "POLL must be a whole number of seconds, 1 
 cmd=$1
 shift
 case $cmd in
-up | status | deploy | down) [ $# -eq 0 ] || usage ;;
+up | status | deploy | down | backup-init | backup | backup-age | restore | inventory) [ $# -eq 0 ] || usage ;;
 destroy)
     yes=0
     if [ $# -eq 1 ] && [ "$1" = --yes ]; then yes=1; elif [ $# -ne 0 ]; then usage; fi
@@ -98,7 +127,6 @@ destroy)
 esac
 
 umask 077
-DIR=$WORK/repo-vm
 mkdir -p "$DIR"
 chmod 700 "$DIR"
 DIR=$(cd "$DIR" && pwd)
@@ -180,9 +208,12 @@ sync_source() {
 install_guest() {
     "$LIMACTL" shell --workdir / "$NAME" sudo install -D -m 0755 /dev/stdin "$GUEST" < "$GUEST_SRC" ||
         die "cannot copy the guest script into the VM"
-    "$LIMACTL" shell --workdir / "$NAME" sudo install -D -m 0644 /dev/stdin \
-        "${GUEST%/*}/repository.conf" < "$HERE/repository.conf" ||
-        die "cannot copy repository.conf into the VM"
+    local f
+    for f in repository.conf lib/repo-backup-guest.sh; do
+        "$LIMACTL" shell --workdir / "$NAME" sudo install -D -m 0644 /dev/stdin \
+            "${GUEST%/*}/${f##*/}" < "$HERE/$f" ||
+            die "cannot copy $f into the VM"
+    done
 }
 
 # Copy the admin password from the VM to $DIR/admin-password.  It goes from the
@@ -343,6 +374,74 @@ cmd_down() {
     esac
 }
 
+# The backup settings as NAME=value lines on stdout.  Only ever piped into the
+# VM: never into a variable, an argument, the log or the terminal.
+backup_settings() {
+    local pair
+    if [ -n "${BACKUP_SETTINGS:-}" ]; then
+        cat "$BACKUP_SETTINGS"
+        return
+    fi
+    for pair in RESTIC_REPOSITORY:repository RESTIC_PASSWORD:restic_password \
+        AWS_ACCESS_KEY_ID:access_key_id AWS_SECRET_ACCESS_KEY:secret_access_key; do
+        printf '%s=' "${pair%%:*}"
+        "$QM" kv get -path "$BACKUP_QM_PATH" -field "${pair#*:}" || return 1
+        echo
+    done | sed '/^$/d'
+}
+
+# guest_backup COMMAND: run it in the VM with the settings on stdin
+guest_backup() {
+    backup_settings | guest "$1" 2>&1 | tee -a "$LOG"
+}
+
+need_running() {
+    local state
+    state=$(instance_state)
+    [ "$state" = Running ] || die "instance $NAME is $state; run: $0 up"
+}
+
+# The last good backup this laptop knows of, for when the target is away
+backup_failed() {
+    if [ -s "$DIR/last-backup" ]; then
+        say "the last backup recorded here: $(cat "$DIR/last-backup")" >&2
+    else
+        say "no backup is recorded here" >&2
+    fi
+    die "$1 FAILED"
+}
+
+cmd_backup() { # backup-init, backup or backup-age
+    local out
+    need_running
+    install_guest
+    step packages
+    out=$(guest_backup "$1") || { printf '%s\n' "$out" >&2; backup_failed "$1"; }
+    printf '%s\n' "$out"
+    if [ "$1" = backup ]; then
+        printf '%s\n' "$out" | sed -n 's/^backup: last good \([^ ]*\) .*, \(snapshot .*\)/\1, \2/p' > "$DIR/last-backup"
+    fi
+}
+
+cmd_restore() {
+    local state
+    state=$(instance_state)
+    [ "$state" = missing ] ||
+        die "instance $NAME exists ($state); restore only creates a new one"
+    cmd_up
+    guest_backup backup-restore ||
+        die "restore FAILED; $NAME is not usable: destroy it and try again"
+    # the restored CA and password replace those of the new VM
+    cmd_up
+    say "restore: done"
+}
+
+cmd_inventory() {
+    need_running
+    install_guest
+    guest inventory < /dev/null
+}
+
 cmd_destroy() {
     local state answer=
     state=$(instance_state)
@@ -357,6 +456,7 @@ cmd_destroy() {
     else
         say "instance: already done (no $NAME)"
     fi
+    # last-backup stays: it is wanted most when the VM is gone
     rm -f "$DIR/ca.crt" "$DIR/admin-password" "$DIR"/pw.* "$YAML" "$DIR/repo-vm.log" "$DIR/status.out"
     rmdir "$DIR" 2> /dev/null || true
 }
@@ -371,4 +471,7 @@ status)
 deploy) cmd_deploy ;;
 down) cmd_down ;;
 destroy) cmd_destroy ;;
+backup-init | backup | backup-age) cmd_backup "$cmd" ;;
+restore) cmd_restore ;;
+inventory) cmd_inventory ;;
 esac
