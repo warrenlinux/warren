@@ -1,0 +1,703 @@
+# What the source packages of the core image and their build tools need.
+#
+# Read by build_order.py, which orders the packages and stops on a cycle.
+# Versions and licences are those of Fedora 45, whose remaining packages must
+# find the same library names in ours.  Checked on 2026-12-26 by building every
+# compiled package with exactly the tools and libraries listed here (see
+# "Survey of the core packages" in docs/build-notes.md).
+#
+#   group      library, tool, login, warren (our own files or dropped),
+#              build-tool, toolchain (built already)
+#   tools      programs the build runs, besides those of [base]
+#   libraries  what the result links to, besides the toolchain's libraries
+#   tests      programs only the package's test suite runs
+#   options    configure switches that keep the lists above short
+#   patches    needed (security, or it does not work without), wanted, check
+#              (decide when the recipe is written) or not needed
+
+# In every chroot.  Those that are packages below are built the first time with
+# Fedora's: that is the way out of "bash is needed to build bash".
+[base]
+tools = [
+    "gcc", "glibc", "binutils", "kernel-headers", "make", "tar", "patch",
+    "bash", "coreutils", "sed", "grep", "gawk", "findutils", "diffutils",
+    "gzip", "bzip2", "xz", "filesystem", "python3", "conary", "conary-policy",
+]
+
+# Fedora packages a build may use although no recipe replaces them here.
+[capsule.cmake]
+label = "fc45-devel"
+why = "json-c has no other build system; zlib-ng uses it already"
+
+[capsule.systemd]
+label = "none"
+package = "systemd-devel"
+why = "libsystemd and libudev for util-linux and procps-ng. systemd itself needs util-linux: the next milestone builds util-linux without it first"
+
+# A build that is made twice, the first time without one of its requirements.
+[[break]]
+package = "perl"
+without = "libxcrypt"
+why = "libxcrypt's build scripts are Perl; Perl's crypt() is the only use of the library (first build: -Ud_crypt -Ui_crypt and no -lcrypt in -Dlibs)"
+
+
+[package.xz]
+group = "library"
+version = "5.8.3"
+source = "https://github.com/tukaani-project/xz/releases/download/v5.8.3/xz-5.8.3.tar.gz"
+license = "0BSD AND GPL-2.0-or-later AND LicenseRef-Fedora-Public-Domain"
+patches = "none"
+
+[package.bzip2]
+group = "library"
+version = "1.0.8"
+source = "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz"
+license = "BSD-4-Clause"
+patches = "wanted: bzip2-saneso (library name libbz2.so.1); the rest is build flags"
+
+[package.zstd]
+group = "library"
+version = "1.6.0"
+source = "https://github.com/facebook/zstd/archive/v1.6.0/zstd-1.6.0.tar.gz"
+license = "BSD-3-Clause OR GPL-2.0-only"
+options = "HAVE_LZ4=0 HAVE_LZMA=0 HAVE_ZLIB=0"
+patches = "none"
+
+[package.lz4]
+group = "library"
+version = "1.10.0"
+source = "https://github.com/lz4/lz4/archive/v1.10.0/lz4-1.10.0.tar.gz"
+license = "GPL-2.0-or-later AND BSD-2-Clause"
+patches = "none"
+
+[package.ncurses]
+group = "library"
+version = "6.6"
+source = "https://invisible-mirror.net/archives/ncurses/ncurses-6.6.tar.gz"
+license = "MIT-open-group"
+tools = ["pkgconf"]
+options = "--with-shared --with-termlib=tinfo --enable-widec --with-versioned-syms --enable-pc-files"
+patches = "check: ncurses-libs (which library links libtinfo)"
+
+[package.readline]
+group = "library"
+version = "8.3"
+source = "https://ftp.gnu.org/gnu/readline/readline-8.3.tar.gz"
+license = "GPL-3.0-or-later AND GPL-2.0-or-later AND GFDL-1.3-no-invariants-or-later"
+libraries = ["ncurses"]
+patches = "needed: upstream patches 1 to 3; readline-8.0-shlib (links libtinfo)"
+
+[package.libxcrypt]
+group = "library"
+version = "4.5.2"
+source = "https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz"
+license = "LGPL-2.1-or-later AND BSD-3-Clause AND BSD-2-Clause AND BSD-2-Clause-FreeBSD AND 0BSD AND CC0-1.0 AND LicenseRef-Fedora-Public-Domain"
+tools = ["perl"]
+options = "--enable-obsolete-api=no --enable-hashes=all --disable-werror"
+patches = "needed: discarded-qualifiers (does not compile with gcc 16 without it, or use --disable-werror). check: thread-local output changes behaviour for programs that call crypt() from threads"
+
+[package.attr]
+group = "library"
+version = "2.6.0"
+source = "https://download.savannah.nongnu.org/releases/attr/attr-2.6.0.tar.xz"
+license = "GPL-2.0-or-later"
+tests = ["perl"]
+patches = "not needed: NFSv4 entry in xattr.conf"
+
+[package.acl]
+group = "library"
+version = "2.4.0"
+source = "https://download.savannah.nongnu.org/releases/acl/acl-2.4.0.tar.gz"
+license = "GPL-2.0-or-later AND LGPL-2.1-or-later"
+libraries = ["attr"]
+tests = ["perl"]
+patches = "none"
+
+[package.libcap]
+group = "library"
+version = "2.78"
+source = "https://www.kernel.org/pub/linux/libs/security/linux-privs/libcap2/libcap-2.78.tar.gz"
+license = "BSD-3-Clause OR GPL-2.0-only"
+libraries = ["pam"]
+options = "GOLANG=no; pam_cap.so is what needs PAM"
+patches = "none"
+
+[package.libcap-ng]
+group = "library"
+version = "1.0"
+source = "https://github.com/stevegrubb/libcap-ng/archive/v1.0/libcap-ng-1.0.tar.gz"
+license = "LGPL-2.0-or-later"
+tools = ["autoconf", "automake", "libtool"]
+options = "--without-python3"
+patches = "check: vsock"
+note = "the only release without a configure script (automake also wants a NEWS file, which is missing); the reason autoconf, automake and libtool are needed"
+
+[package.pcre2]
+group = "library"
+version = "10.49"
+source = "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.bz2"
+license = "BSD-3-Clause AND FSFULLR AND X11 AND GPL-2.0-or-later AND FSFAP AND FSFUL AND GPL-3.0-or-later"
+options = "--enable-jit --enable-pcre2-16 --enable-pcre2-32"
+patches = "not needed: multilib"
+
+[package.expat]
+group = "library"
+version = "2.11.0"
+source = "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.gz"
+license = "MIT"
+patches = "none"
+
+[package.popt]
+group = "library"
+version = "1.19"
+source = "http://ftp.rpm.org/popt/releases/popt-1.x/popt-1.19.tar.gz"
+license = "MIT AND LicenseRef-Fedora-Public-Domain"
+patches = "none"
+
+[package.file]
+group = "library"
+version = "5.48"
+source = "https://astron.com/pub/file/file-5.48.tar.gz"
+license = "BSD-2-Clause-Darwin AND BSD-2-Clause"
+libraries = ["zlib-ng", "xz", "bzip2", "zstd"]
+options = "--disable-libseccomp"
+patches = "check: file-localmagic (/etc/magic), file-5.45-readelf-limit-revert, landlock; Fedora links zlib only"
+
+[package.elfutils]
+group = "library"
+version = "0.197"
+source = "https://sourceware.org/pub/elfutils/0.197/elfutils-0.197.tar.bz2"
+license = "GPL-3.0-or-later AND (GPL-2.0-or-later OR LGPL-3.0-or-later) AND GFDL-1.3-no-invariants-or-later"
+tools = ["pkgconf", "m4"]
+libraries = ["zlib-ng", "bzip2", "xz", "zstd"]
+options = "--disable-debuginfod --disable-libdebuginfod"
+patches = "not needed: test of the swap macros"
+note = "C++ demangler from libstdc++"
+
+[package.openssl]
+group = "library"
+version = "4.0.4"
+source = "https://github.com/openssl/openssl/releases/download/openssl-4.0.4/openssl-4.0.4.tar.gz"
+license = "Apache-2.0"
+tools = ["perl"]
+libraries = ["zlib-ng"]
+options = "enable-ktls zlib no-docs; no FIPS module"
+patches = "wanted: lib64 on aarch64. The other 15 are FIPS and system-wide crypto policy. openssl-libs of Fedora reads /etc/crypto-policies; ours will not"
+
+[package.libeconf]
+group = "library"
+version = "0.7.9"
+source = "https://github.com/openSUSE/libeconf/archive/v0.7.9/libeconf-0.7.9.tar.gz"
+license = "MIT"
+tools = ["meson", "ninja-build"]
+patches = "none"
+
+[package.libseccomp]
+group = "library"
+version = "2.6.1"
+source = "https://github.com/seccomp/libseccomp/releases/download/v2.6.1/libseccomp-2.6.1.tar.gz"
+license = "LGPL-2.1-only"
+tools = ["gperf"]
+patches = "none"
+
+[package.libmnl]
+group = "library"
+version = "1.0.5"
+source = "https://netfilter.org/projects/libmnl/files/libmnl-1.0.5.tar.bz2"
+license = "LGPL-2.1-or-later"
+patches = "none"
+
+[package.gdbm]
+group = "library"
+version = "1.23"
+source = "https://ftp.gnu.org/gnu/gdbm/gdbm-1.23.tar.gz"
+license = "GPL-3.0-or-later"
+libraries = ["readline", "ncurses"]
+tests = ["dejagnu"]
+options = "--enable-libgdbm-compat CFLAGS=-std=gnu17"
+patches = "none"
+
+[package.sqlite]
+group = "library"
+version = "3.54.1"
+source = "https://www.sqlite.org/2026/sqlite-src-3540100.zip"
+license = "blessing"
+libraries = ["readline", "ncurses", "zlib-ng"]
+tests = ["tcl"]
+options = "--disable-tcl --enable-fts3 --enable-fts4 --enable-fts5 --enable-rtree"
+patches = "needed: CVE-2026-119586"
+note = "a zip file: unpacked with Python"
+
+[package.json-c]
+group = "library"
+version = "0.18"
+source = "https://github.com/json-c/json-c/archive/json-c-0.18-20240915/json-c-0.18.tar.gz"
+license = "MIT"
+tools = ["cmake"]
+options = "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+patches = "wanted: utf8-validation"
+
+[package.keyutils]
+group = "library"
+version = "1.6.3"
+source = "https://git.kernel.org/pub/scm/linux/kernel/git/dhowells/keyutils.git/snapshot/keyutils-1.6.3.tar.gz"
+license = "GPL-2.0-or-later AND LGPL-2.1-or-later"
+patches = "none"
+
+[package.libedit]
+group = "library"
+version = "3.1"
+source = "https://www.thrysoee.dk/editline/libedit-20260512-3.1.tar.gz"
+license = "BSD-3-Clause AND BSD-2-Clause AND ISC"
+libraries = ["ncurses"]
+patches = "none"
+
+[package.libffi]
+group = "library"
+version = "3.5.2"
+source = "https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz"
+license = "MIT AND CC-PDDC AND (GPL-3.0-or-later WITH Texinfo-exception)"
+tests = ["dejagnu"]
+options = "--disable-exec-static-tramp"
+patches = "none"
+
+[package.bash]
+group = "tool"
+version = "5.3.15"
+source = "https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz"
+license = "GPL-3.0-or-later"
+libraries = ["ncurses"]
+options = "--without-bash-malloc"
+patches = "needed: upstream patches 1 to 15. check: ssh_source_bash, syslog-history"
+
+[package.coreutils]
+group = "tool"
+version = "9.11"
+source = "https://ftp.gnu.org/gnu/coreutils/coreutils-9.11.tar.xz"
+license = "GPL-3.0-or-later AND GFDL-1.3-no-invariants-or-later AND LGPL-2.1-or-later AND LGPL-3.0-or-later"
+libraries = ["acl", "attr", "gmp", "libcap", "openssl"]
+tests = ["perl"]
+options = "--with-openssl --without-selinux --enable-no-install-program=kill,uptime"
+patches = "needed: CVE-2026-56391, unexpand-heap-overflows, tee-infinite-loop. check: i18n (cut, sort and others in UTF-8)"
+note = "without libsystemd, who and users read utmp only"
+
+[package.sed]
+group = "tool"
+version = "4.10"
+source = "https://ftp.gnu.org/gnu/sed/sed-4.10.tar.xz"
+license = "GPL-3.0-or-later"
+libraries = ["acl", "attr"]
+tests = ["perl"]
+options = "--without-selinux"
+patches = "not needed: -b and -c are Fedora options"
+
+[package.grep]
+group = "tool"
+version = "3.12"
+source = "https://ftp.gnu.org/gnu/grep/grep-3.12.tar.xz"
+license = "GPL-3.0-or-later AND LGPL-3.0-or-later AND LGPL-2.1-or-later AND GPL-2.0-or-later AND LGPL-2.0-or-later AND GFDL-1.3-no-invariants-or-later"
+tools = ["pkgconf"]
+libraries = ["pcre2"]
+tests = ["perl"]
+options = "--without-included-regex"
+patches = "none"
+
+[package.gawk]
+group = "tool"
+version = "5.4.1"
+source = "https://ftp.gnu.org/gnu/gawk/gawk-5.4.1.tar.xz"
+license = "GPL-3.0-or-later AND GPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-3-Clause"
+libraries = ["gmp", "mpfr", "readline"]
+patches = "none"
+
+[package.findutils]
+group = "tool"
+version = "4.11.0"
+source = "https://ftp.gnu.org/gnu/findutils/findutils-4.11.0.tar.xz"
+license = "GPL-3.0-or-later"
+tests = ["dejagnu"]
+options = "--without-selinux"
+patches = "not needed: they remove locate and change optimisation levels; leave locate out of the package"
+
+[package.diffutils]
+group = "tool"
+version = "3.12"
+source = "https://ftp.gnu.org/gnu/diffutils/diffutils-3.12.tar.xz"
+license = "GPL-3.0-or-later"
+tests = ["perl"]
+patches = "check: sdiff-continue-break"
+
+[package.gzip]
+group = "tool"
+version = "1.14"
+source = "https://ftp.gnu.org/gnu/gzip/gzip-1.14.tar.xz"
+license = "GPL-3.0-or-later AND GFDL-1.3-only"
+patches = "needed: CVE-2026-41911"
+
+[package.cpio]
+group = "tool"
+version = "2.15"
+source = "https://ftp.gnu.org/gnu/cpio/cpio-2.15.tar.bz2"
+license = "GPL-3.0-or-later"
+options = "CFLAGS=-std=gnu17"
+patches = "check: patternnamesigsegv, dev_number; dracut uses cpio"
+
+[package.util-linux]
+group = "login"
+version = "2.42.4"
+source = "https://www.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz"
+license = "GPL-1.0-or-later AND GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-or-later AND LGPL-2.1-or-later AND BSD-2-Clause AND BSD-3-Clause AND BSD-4-Clause-UC AND LicenseRef-Fedora-Public-Domain"
+tools = ["pkgconf"]
+libraries = ["pam", "ncurses", "readline", "sqlite", "zlib-ng", "libcap-ng", "libxcrypt", "systemd"]
+options = "--without-selinux --without-audit --without-python --without-utempter --disable-poman"
+patches = "wanted: login with O_CREAT on lastlog, run/motd.d"
+
+[package.e2fsprogs]
+group = "login"
+version = "1.47.4"
+source = "https://www.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.4/e2fsprogs-1.47.4.tar.xz"
+license = "GPL-2.0-only"
+tools = ["pkgconf"]
+libraries = ["util-linux"]
+options = "--enable-elf-shlibs --disable-libblkid --disable-libuuid --disable-uuidd --disable-fsck --disable-fuse2fs --without-libarchive"
+patches = "none"
+
+[package.shadow-utils]
+group = "login"
+version = "4.20.5"
+source = "https://github.com/shadow-maint/shadow/releases/download/4.20.5/shadow-4.20.5.tar.xz"
+license = "BSD-3-Clause AND GPL-2.0-or-later"
+tools = ["pkgconf"]
+libraries = ["acl", "attr", "libxcrypt", "libeconf", "pam"]
+options = "--without-selinux --without-audit --without-libbsd --disable-logind --with-yescrypt"
+patches = "wanted: C locale in regular expressions"
+note = "pages of the manual are in the release"
+
+[package.pam]
+group = "login"
+version = "1.7.2"
+source = "https://github.com/linux-pam/linux-pam/releases/download/v1.7.2/Linux-PAM-1.7.2.tar.xz"
+license = "BSD-3-Clause AND GPL-2.0-or-later"
+tools = ["meson", "ninja-build", "pkgconf", "flex", "bison"]
+libraries = ["libxcrypt", "libeconf", "gdbm"]
+options = "-Dselinux=disabled -Daudit=disabled -Dnis=disabled -Dlogind=disabled -Delogind=disabled -Dpwaccess=disabled -Di18n=disabled -Ddocs=disabled -Ddb=gdbm"
+patches = "wanted: userdb password leak. not needed: Red Hat modules (pam_console, pam_postgresok and others), used by authselect profiles only"
+note = "no translations and no manual pages: they need gettext, libxslt and DocBook"
+
+[package.sudo]
+group = "login"
+version = "1.9.17"
+source = "https://www.sudo.ws/dist/sudo-1.9.17p2.tar.gz"
+license = "ISC"
+libraries = ["pam", "openssl", "zlib-ng"]
+options = "--with-pam --with-pam-login --enable-openssl --enable-zlib=system --without-selinux --without-linux-audit --without-ldap --without-sssd --disable-python"
+patches = "needed: OpenSSL 4.0 and 4 CVE patches (2026-35535, 2026-96512, 2026-150135, 2026-149763)"
+
+[package.openssh]
+group = "login"
+version = "10.6p1"
+source = "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.6p1.tar.gz"
+license = "BSD-3-Clause AND BSD-2-Clause AND ISC AND SSH-OpenSSH AND ssh-keyscan AND snprintf AND LicenseRef-Fedora-Public-Domain AND X11-distribute-modifications-variant"
+libraries = ["pam", "openssl", "zlib-ng", "libxcrypt"]
+options = "--with-pam --without-selinux --without-audit --without-kerberos5 --without-libedit --without-security-key-builtin --with-sandbox=seccomp_filter"
+patches = "none of the 53 needed: GSSAPI, FIPS, SELinux, audit and crypto policy"
+note = "without Kerberos and without the key program for USB tokens; the server still accepts such keys"
+
+[package.procps-ng]
+group = "tool"
+version = "4.0.6"
+source = "https://downloads.sourceforge.net/procps-ng/procps-ng-4.0.6.tar.xz"
+license = "GPL-2.0-or-later AND LGPL-2.0-or-later AND LGPL-2.1-or-later"
+tools = ["pkgconf"]
+libraries = ["ncurses", "systemd"]
+tests = ["dejagnu"]
+options = "--with-systemd --disable-kill --enable-watch8bit --disable-libselinux"
+patches = "none"
+
+[package.psmisc]
+group = "tool"
+version = "23.7"
+source = "https://sourceforge.net/projects/psmisc/files/psmisc/psmisc-23.7.tar.xz"
+license = "GPL-2.0-or-later"
+libraries = ["ncurses"]
+tests = ["dejagnu"]
+options = "--disable-selinux"
+patches = "none"
+
+[package.iproute]
+group = "tool"
+version = "7.0.0"
+source = "https://www.kernel.org/pub/linux/utils/net/iproute2/iproute2-7.0.0.tar.xz"
+license = "GPL-2.0-or-later AND NIST-PD"
+tools = ["pkgconf", "bison", "flex"]
+libraries = ["elfutils", "libmnl", "libcap"]
+options = "LIBBPF_FORCE=off"
+patches = "none"
+note = "configure takes what it finds: no SELinux, libtirpc or Berkeley DB in the chroot"
+
+[package.kmod]
+group = "tool"
+version = "34.2"
+source = "https://www.kernel.org/pub/linux/utils/kernel/kmod/kmod-34.2.tar.xz"
+license = "GPL-2.0-or-later AND GPL-3.0-or-later AND FSFUL AND FSFULLRWD AND LGPL-2.1-only AND LGPL-2.1-or-later AND X11"
+tools = ["pkgconf"]
+libraries = ["xz", "zlib-ng", "zstd", "openssl"]
+options = "--with-openssl --with-xz --with-zstd --with-zlib --disable-manpages"
+patches = "none"
+note = "manual pages need scdoc"
+
+[package.hostname]
+group = "tool"
+version = "3.25"
+source = "https://deb.debian.org/debian/pool/main/h/hostname/hostname_3.25.tar.xz"
+license = "GPL-2.0-or-later"
+patches = "check: hostname-rh"
+
+[package.setup]
+group = "warren"
+version = "2.15.1"
+license = "LicenseRef-Fedora-Public-Domain"
+note = "replace: our own passwd, group, profile, shells, services and protocols files"
+
+[package.filesystem]
+group = "warren"
+version = "3.18"
+license = "LicenseRef-Fedora-Public-Domain"
+note = "replace: our own directory tree"
+
+[package.fedora-release]
+group = "warren"
+version = "45"
+license = "MIT"
+note = "replace: os-release and issue for Warren"
+
+[package.fedora-repos]
+group = "warren"
+version = "45"
+license = "MIT"
+note = "drop: Fedora repository files and keys"
+
+[package.chkconfig]
+group = "warren"
+version = "1.33"
+source = "https://github.com/fedora-sysv/chkconfig/archive/1.33/chkconfig-1.33.tar.gz"
+license = "GPL-2.0-only"
+options = "make alternatives"
+patches = "check: identical alternatives"
+note = "build the alternatives program only: install scripts of the netcat and p11-kit-trust capsules call it"
+
+[package.tzdata]
+group = "warren"
+version = "2026f"
+source = "https://data.iana.org/time-zones/releases/tzdb-2026f.tar.lz"
+license = "LicenseRef-Fedora-Public-Domain AND (GPL-2.0-only WITH ClassPath-exception-2.0)"
+patches = "not needed: zonenow.tab and the Java tables"
+note = "replace: compiled by the zic of the same release; the tzdata and tzcode .tar.gz files avoid lzip"
+
+[package.ca-certificates]
+group = "warren"
+version = "2026.2.94_v10.0.405"
+license = "MIT AND GPL-2.0-or-later"
+tools = ["openssl"]
+note = "replace: Mozilla's certdata.txt turned into a PEM bundle by a Python script"
+
+[package.redhat-systemd-presets]
+group = "warren"
+version = "102"
+license = "MIT"
+note = "replace: our own preset file"
+
+[package.crypto-policies]
+group = "warren"
+version = "20260713"
+source = "https://gitlab.com/redhat-crypto/fedora-crypto-policies"
+license = "LGPL-2.1-or-later"
+note = "replace: fixed copies of the files that the gnutls and krb5-libs capsules read; drop it when they are built from source"
+
+[package.authselect]
+group = "warren"
+version = "1.8.0"
+license = "GPL-3.0-or-later"
+note = "drop: only Fedora's pam needs it"
+
+[package.make]
+group = "build-tool"
+version = "4.4.1"
+source = "https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz"
+license = "GPL-3.0-or-later AND LGPL-2.1-or-later AND GFDL-1.3-or-later AND FSFULLR"
+tests = ["perl"]
+patches = "check: make-4.3-j8k (error with long command lines)"
+
+[package.tar]
+group = "build-tool"
+version = "1.35"
+source = "https://ftp.gnu.org/gnu/tar/tar-1.35.tar.xz"
+license = "GPL-3.0-or-later"
+tools = ["autoconf", "automake"]
+libraries = ["acl"]
+options = "--without-selinux MAKEINFO=true"
+patches = "needed: Avoid-acl_-prefix (does not compile with acl 2.4.0 without it); CVE-2025-45582, CVE-2026-5704, CVE-2026-18477 (all need the patches before them; one adds tests and needs autoreconf)"
+
+[package.patch]
+group = "build-tool"
+version = "2.8.1"
+source = "https://ftp.gnu.org/gnu/patch/patch-2.8.1.tar.xz"
+license = "GPL-3.0-or-later"
+libraries = ["attr"]
+options = "--without-selinux"
+patches = "none"
+
+[package.perl]
+group = "build-tool"
+version = "5.44.0"
+source = "https://www.cpan.org/src/5.0/perl-5.44.0.tar.xz"
+license = "GPL-1.0-or-later OR Artistic-1.0-Perl"
+libraries = ["libxcrypt"]
+options = "-Dusethreads -Duseshrplib; without Berkeley DB and gdbm"
+patches = "wanted: create_libperl_soname, libdir64. not needed: DTrace and Fedora packaging"
+
+[package.autoconf]
+group = "build-tool"
+version = "2.73"
+source = "https://ftp.gnu.org/gnu/autoconf/autoconf-2.73.tar.xz"
+license = "GPL-2.0-or-later AND GPL-3.0-or-later AND GPL-3.0-or-later WITH Autoconf-exception-generic-3.0 AND GFDL-1.3-or-later AND FSFAP AND X11 AND LicenseRef-Fedora-Public-Domain"
+tools = ["perl", "m4"]
+patches = "none"
+
+[package.automake]
+group = "build-tool"
+version = "1.18.1"
+source = "https://ftp.gnu.org/gnu/automake/automake-1.18.1.tar.xz"
+license = "GPL-2.0-or-later AND GPL-2.0-or-later WITH Autoconf-exception-generic AND GPL-3.0-or-later AND GPL-3.0-or-later WITH Autoconf-exception-generic-3.0 AND GPL-3.0-or-later WITH Texinfo-exception AND GFDL-1.3-or-later AND FSFAP AND FSFUL AND FSFULLR AND FSFULLRWD AND X11 AND LicenseRef-Fedora-Public-Domain"
+tools = ["perl", "autoconf"]
+patches = "not needed: Fortran test"
+
+[package.libtool]
+group = "build-tool"
+version = "2.5.4"
+source = "https://ftp.gnu.org/gnu/libtool/libtool-2.5.4.tar.xz"
+license = "GPL-2.0-or-later AND GPL-2.0-or-later WITH Autoconf-exception-generic AND GPL-2.0-or-later WITH Libtool-exception AND LGPL-2.0-or-later WITH Libtool-exception AND GPL-3.0-or-later WITH Autoconf-exception-generic-3.0 AND MIT AND FSFAP AND FSFULLR AND FSFULLRWD AND GFDL-1.3-or-later AND X11 AND LicenseRef-Fedora-public-domain"
+tools = ["m4"]
+tests = ["autoconf", "automake"]
+patches = "check: libtool-2.4.5-rpath, hardening"
+
+[package.pkgconf]
+group = "build-tool"
+version = "2.5.1"
+source = "https://distfiles.ariadne.space/pkgconf/pkgconf-2.5.1.tar.xz"
+license = "ISC AND BSD-4-Clause AND BSD-2-Clause AND pkgconf AND MIT"
+patches = "none"
+note = "the capsule is in the image"
+
+[package.flex]
+group = "build-tool"
+version = "2.6.4"
+source = "https://github.com/westes/flex/releases/download/v2.6.4/flex-2.6.4.tar.gz"
+license = "BSD-3-Clause-flex AND GPL-3.0-or-later WITH Autoconf-exception-generic-3.0 AND GPL-3.0-or-later WITH Bison-exception-2.2 AND GPL-3.0-or-later WITH Texinfo-exception AND FSFAP AND FSFUL AND FSFULLR AND FSFULLRWD AND GPL-2.0-or-later AND X11"
+tools = ["m4"]
+tests = ["bison"]
+patches = "not needed: rh1389575 (needs autoreconf)"
+
+[package.gperf]
+group = "build-tool"
+version = "3.2.1"
+source = "https://ftp.gnu.org/gnu/gperf/gperf-3.2.1.tar.gz"
+license = "GPL-3.0-or-later"
+patches = "none"
+
+[package.ninja-build]
+group = "build-tool"
+version = "1.13.2"
+source = "https://github.com/ninja-build/ninja/archive/v1.13.2/ninja-1.13.2.tar.gz"
+license = "Apache-2.0"
+options = "configure.py --bootstrap"
+patches = "none"
+note = "built by a Python script, without cmake and re2c"
+
+[package.meson]
+group = "build-tool"
+version = "1.12.1"
+source = "https://github.com/mesonbuild/meson/releases/download/1.12.1/meson-1.12.1.tar.gz"
+license = "Apache-2.0"
+tools = ["ninja-build"]
+patches = "check: fix-gcc16-response-file"
+note = "Python code: nothing is compiled"
+
+[package.m4]
+group = "build-tool"
+version = "1.4.21"
+source = "https://ftp.gnu.org/gnu/m4/m4-1.4.21.tar.xz"
+license = "GPL-3.0-or-later AND GFDL-1.3-or-later AND FSFULLR AND GPL-3.0-or-later WITH Autoconf-exception-generic-3.0 AND GPL-3.0-or-later WITH Texinfo-exception AND GPL-2.0-or-later WITH Autoconf-exception-generic AND GPL-3.0-or-later WITH Autoconf-exception-generic-3.0 AND MIT"
+patches = "none"
+
+[package.bison]
+group = "build-tool"
+version = "3.8.2"
+source = "https://ftp.gnu.org/gnu/bison/bison-3.8.2.tar.xz"
+license = "GPL-3.0-or-later AND GPL-3.0-or-later WITH Autoconf-exception-generic-3.0 AND GPL-3.0-or-later WITH Bison-exception-2.2 AND GPL-2.0-or-later AND GPL-2.0-or-later WITH Autoconf-exception-generic AND LGPL-3.0-or-later AND LGPL-2.1-or-later AND LGPL-2.0-or-later AND FSFULLR AND GFDL-1.3-or-later AND X11"
+tools = ["m4"]
+patches = "none"
+
+[package.tcl]
+group = "build-tool"
+version = "9.0.4"
+source = "https://downloads.sourceforge.net/sourceforge/tcl/tcl-core9.0.4-src.tar.gz"
+license = "TCL AND GPL-3.0-or-later WITH Bison-exception-2.2 AND BSD-3-Clause"
+libraries = ["zlib-ng"]
+patches = "none"
+
+[package.expect]
+group = "build-tool"
+version = "5.45.4"
+source = "https://downloads.sourceforge.net/expect/expect5.45.4.tar.gz"
+license = "LicenseRef-Fedora-Public-Domain"
+libraries = ["tcl"]
+patches = "needed: Tcl 9 and C99, as in the recipe"
+
+[package.dejagnu]
+group = "build-tool"
+version = "1.6.3"
+source = "https://ftp.gnu.org/gnu/dejagnu/dejagnu-1.6.3.tar.gz"
+license = "GPL-3.0-or-later AND GFDL-1.3-or-later"
+tools = ["expect"]
+patches = "none"
+
+[package.glibc]
+group = "toolchain"
+version = "2.44"
+source = "https://ftp.gnu.org/gnu/glibc/glibc-2.44.tar.xz"
+license = "LGPL-2.1-or-later AND GPL-2.0-or-later"
+tools = ["bison"]
+patches = "see the recipe"
+
+[package.gcc]
+group = "toolchain"
+version = "16.2.0"
+source = "https://ftp.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz"
+license = "GPL-3.0-or-later WITH GCC-exception-3.1"
+libraries = ["gmp", "mpfr", "zlib-ng"]
+patches = "see the recipe"
+
+[package.gmp]
+group = "toolchain"
+version = "6.3.0"
+source = "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz"
+license = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+tools = ["m4"]
+patches = "see the recipe"
+
+[package.mpfr]
+group = "toolchain"
+version = "4.2.2"
+source = "https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.2.tar.xz"
+license = "LGPL-3.0-or-later"
+libraries = ["gmp"]
+patches = "see the recipe"
+
+[package.zlib-ng]
+group = "toolchain"
+version = "2.3.3"
+source = "https://github.com/zlib-ng/zlib-ng/archive/2.3.3/zlib-ng-2.3.3.tar.gz"
+license = "Zlib"
+tools = ["cmake"]
+patches = "see the recipe"

@@ -64,6 +64,7 @@ checkout (`devenv/run` is documented in `conary/devenv/README.md`):
 - `live-updates.sh [IMAGE]`, `lib/live-updates-guest.sh`, `lib/lima-vm.sh`: the tag handlers on a running systemd, in a throwaway Lima VM (below).
 - `repo-vm.sh up|status|deploy|down|destroy`, `lib/repo-vm-guest.sh`: the hosted Conary repository in a Lima VM, on the macOS host (below).
 - `build-source.sh WORKDIR`, `commit-source.sh`, `lib/rmake.sh`, `source_state.py`, `source-built.txt`: the `source` stage, zlib-ng-compat built from source by rMake (below).
+- `core-packages.toml`, `build_order.py`: what the packages of the core image need to build, and their order ("Survey of the core packages").
 - `commit-devel.sh WORKDIR`, `devel/manifest-devel.tsv`: the toolchain, cmake and library capsules on `localhost@bootstrap:fc45-devel` (below).
 - `run-proof.sh`: the whole proof in one command, on the macOS host (below).
 - `compare_stages.py ROOT_A ROOT_B`: compare two installed roots of one package (below, "Self-hosting proof").
@@ -3830,3 +3831,48 @@ the test image:
   `group-warren-test`, with the builds of `1-test`.
 - The version lists of all seven labels were compared before and after. Only the
   two packages and their sources were added, all on `:1`.
+
+## Survey of the core packages (core-packages.toml, build_order.py)
+
+`core-packages.toml` lists the 61 source packages of the core image and the 17
+build tools they need: version, source, licence, tools, libraries, configure
+switches and what Fedora's patches are for. `build_order.py` orders them and
+stops on a cycle or an unknown name. `build_order.py --missing` lists the
+requirements that have no recipe yet.
+
+How the lists were found (2026-12-26):
+
+- Versions, licences and patches come from the source RPMs of exactly the
+  packages in the image.
+- Fedora's build requirements were a start only: most serve its own patches,
+  documentation or tests.
+- Each of the 58 packages that have no recipe and need compiling or running,
+  plus `alternatives` and tzdata, was then configured, built and installed in its own root, which held a
+  C and C++ compiler, the `[base]` tools and the listed requirements, and
+  nothing else. All built. The libraries the results link to were compared with
+  the lists.
+- Those builds used Fedora's compiler and libraries and did not run the test
+  suites. `tests` in the file comes from reading the sources.
+
+What they showed:
+
+- Only libcap-ng has no `configure` script in its release. It and tar, whose
+  security patches change `Makefile.am`, are the reason for autoconf, automake
+  and libtool.
+- gettext, texinfo, help2man, scdoc and DocBook are not needed. The cost: no
+  manual pages for PAM and kmod, and no translations for PAM.
+- cmake is needed by json-c only (zlib-ng uses it already). It stays a Fedora
+  capsule.
+- libxcrypt's build scripts are Perl, and Perl links libxcrypt: the one cycle.
+  Perl is built first without `crypt()`, then again.
+- util-linux and procps-ng use libsystemd, and systemd needs util-linux. With
+  systemd a Fedora capsule there is no cycle yet; the next milestone gets one.
+- cpio and gdbm do not compile as C23, the default of gcc 16
+  (`-std=gnu17`); libxcrypt stops on a new warning; json-c needs
+  `CMAKE_POLICY_VERSION_MINIMUM`; tar 1.35 does not compile with acl 2.4.0
+  without a patch.
+- openssl-libs, gnutls and krb5-libs of Fedora read `/etc/crypto-policies`; our
+  OpenSSL will not. The files stay as fixed copies for the other two.
+- `alternatives` is called by the install scripts of the netcat and
+  p11-kit-trust capsules, so that program stays when chkconfig goes. authselect
+  is needed only by Fedora's PAM.
