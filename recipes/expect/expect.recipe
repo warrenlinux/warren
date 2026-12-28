@@ -101,11 +101,14 @@ class Expect(CPackageRecipe):
     ]
 
     # Build requirements by package name: the capsules' components are :rpm,
-    # not :runtime, so the defaults of CPackageRecipe do not resolve.  They are
-    # on localhost@bootstrap:fc45 (the runtime capsules), on
-    # localhost@bootstrap:fc45-devel (gcc, make, binutils, glibc-devel) and,
-    # for conary and conary-policy, which the cook in the chroot needs, on
-    # repo.warrenlinux.org@warren:tools (commit-tools.sh; see docs/build-notes.md).  The
+    # not :runtime, so the defaults of CPackageRecipe do not resolve.  The
+    # compiler, assembler, linker, libc and kernel headers are the source
+    # builds of 1-stage1, named by component: the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.  make and tar are capsules on localhost@bootstrap:fc45-devel,
+    # the other tools on localhost@bootstrap:fc45, and conary and
+    # conary-policy, which the cook in the chroot needs, on
+    # repo.warrenlinux.org@warren:tools.  The
     # tcl components are the tcl built from source (repo.warrenlinux.org@warren:1-stage1):
     # tclsh, libtcl9.0.so, tclConfig.sh, the headers and the script library.
     clearBuildReqs()
@@ -115,10 +118,18 @@ class Expect(CPackageRecipe):
         'tcl:devel',
         'tcl:devellib',
         'tcl:data',
-        'gcc',
-        'glibc-devel',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
         'make',
-        'binutils',
         'patch',
         'conary',
         'conary-policy',
@@ -138,6 +149,8 @@ class Expect(CPackageRecipe):
 
     def setup(r):
         r.macros.sha256 = r.sha256
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
         r.macros.fedora_commit = r.fedora_commit
         r.macros.sums = ''.join('%s  %s\\n' % (h, f)
                                 for f, h, _ in r.fedora_patches)
@@ -151,6 +164,11 @@ class Expect(CPackageRecipe):
         r.Run('tar -xzf %(tarball)s --strip-components=1')
         for f, _, level in r.fedora_patches:
             r.Run('patch -p%d -i %s' % (level, f))
+        # what builds this package
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
         r.Configure('--build=aarch64-unknown-linux-gnu '
                     '--host=aarch64-unknown-linux-gnu '
                     '--with-tcl=%(libdir)s --enable-shared '

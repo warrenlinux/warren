@@ -1,6 +1,6 @@
 [12:00:01] [7] Creating chroot
 [12:00:02] [7] installing 1 of 3:
-    gmp-build-dep:rpm=localhost@bootstrap:fc45/6.3.0-1-1[is: aarch64]
+    some-build-dep:rpm=localhost@bootstrap:fc45/6.3.0-1-1[is: aarch64]
     make=localhost@bootstrap:fc45/4.4.1-1-1[is: aarch64]
     make:rpm=localhost@bootstrap:fc45/4.4.1-1-1[is: aarch64]
 [12:00:09] [7] installing 2 of 3:

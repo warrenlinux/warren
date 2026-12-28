@@ -14,6 +14,7 @@ import pytest
 from recipe_ast import (REBUILT, attr, check_stage2_requirements,
                         checksum_before_extraction, class_of, code_of,
                         logs_the_toolchain, recorded_setup, source_urls)
+from repository import FIRST_STAGE1
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -141,7 +142,6 @@ PINNED = {
 NAMES = list(PINNED)
 NEW = ["tcl", "expect", "dejagnu", "binutils"]
 # REBUILT is what stage 2 rebuilds.  The others are build tools of 1-stage1
-# and keep the capsule names they were built with
 
 # Where a package differs from the libraries (m4, gmp, mpfr, libmpc):
 #   fedora   dist-git commit of the Fedora patches and (file, SHA-256, -p level)
@@ -310,13 +310,13 @@ def test_stage_two_builds_with_the_stage1_toolchain(name):
     check_stage2_requirements(reqs, PINNED[name][3])
 
 
-@pytest.mark.parametrize("name", REBUILT)
-def test_a_rebuilt_package_logs_what_builds_it(name):
+@pytest.mark.parametrize("name", NAMES)
+def test_a_package_logs_what_builds_it(name):
     logs_the_toolchain(load(name))
 
 
-@pytest.mark.parametrize("name", REBUILT)
-def test_a_rebuilt_package_is_stripped_with_the_strip_of_binutils(name):
+@pytest.mark.parametrize("name", NAMES)
+def test_a_package_is_stripped_with_the_strip_of_binutils(name):
     # eu-strip is not in the chroot, and the Strip policy skips without it
     assert recorded(name)[1].strip == "strip -g"
 
@@ -337,22 +337,21 @@ def test_gmp_takes_only_the_top_of_the_tree_as_documentation():
 
 
 @pytest.mark.parametrize("name", [n for n in NAMES if n not in REBUILT])
-def test_build_requirements(name):
+def test_a_build_tool_is_built_by_the_same_toolchain(name):
     text = load(name)
     lines = [l.strip() for l in text.splitlines()]
     assert lines.count("clearBuildReqs()") == 1
     assert lines.index("clearBuildReqs()") < lines.index("buildRequires = [")
     reqs = attr(class_of(text), "buildRequires")
-    assert len(reqs) == len(set(reqs))
-    need = {"gcc", "make", "glibc-devel", "binutils", "conary", "conary-policy",
-            "bash", "coreutils", "filesystem", "findutils", "gawk", "grep",
-            "sed", "tar", "xz", "gzip", "diffutils"}
-    assert need <= set(reqs), sorted(need - set(reqs))
-    # the libraries of the same stage come from the source troves of
-    # repo.warrenlinux.org@warren:1-stage1 (components), never from a capsule name: a
-    # bare gmp or mpfr would resolve to the fc45 capsule
-    stage = {r for r in reqs if ":" in r}
-    assert stage == set(PINNED[name][3])
+    assert "gzip" in reqs
+    # expect compiles against tcl: that of the same stage, whose devel
+    # components need no capsule
+    own = {"tcl:devel", "tcl:devellib"} if name == "expect" else set()
+    assert own <= set(reqs)
+    check_stage2_requirements([r for r in reqs if r not in own],
+                              set(PINNED[name][3]) - own)
+    # the libraries of the same stage, never by a capsule's name: a bare gmp
+    # or mpfr would resolve to the fc45 capsule
     for lib in ("gmp", "mpfr", "libmpc", "tcl", "expect", "dejagnu"):
         assert lib not in reqs
 
@@ -938,11 +937,12 @@ STAGE1_CHROOT = {"glibc:lib": "/repo.warrenlinux.org@warren:1-stage1/2.44-1-1",
     ({"libstdc++-devel": "/localhost@bootstrap:fc45-devel/16.2.1-1-1"},
      "16.2.0", False),
     ({"gcc:runtime": None}, "16.2.0", False),
+    ({"gcc:runtime": "/" + FIRST_STAGE1 + "/16.2.0-2-1"}, "16.2.0", True),
     ({"gcc:runtime": "/repo.warrenlinux.org@warren:1/16.2.0-1-1"}, "16.2.0", False),
     ({"gcc:runtime": "/repo.warrenlinux.org@warren:1-stage1/16.2.1-1-1"}, "16.2.0", False),
     ({}, "16.2.1", False),
 ], ids=["stage1", "gcc-capsule", "cpp-capsule", "g++-capsule",
-        "libstdc++-devel-capsule", "no-gcc", "other-label", "other-version",
+        "libstdc++-devel-capsule", "no-gcc", "first-stage1", "other-label", "other-version",
         "other-compiler-on-path"])
 def test_gcc_is_built_by_the_stage1_gcc_and_no_capsule(tmp_path, change,
                                                        version, ok):

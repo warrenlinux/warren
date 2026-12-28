@@ -58,8 +58,8 @@ import os
 import re
 import sys
 
-from repository import (CAPSULE_HOST, FC45, FC45_DEVEL, ONE, ONE_DEVEL, ONE_TEST,
-                        STAGE1, TOOLS_LABEL)
+from repository import (CAPSULE_HOST, FC45, FC45_DEVEL, FIRST_STAGE1, ONE,
+                        ONE_DEVEL, ONE_TEST, STAGE1, TOOLS_LABEL)
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._+-]*\Z")
 TROVE_RE = re.compile(r"^(?P<indent>\s*)(?P<name>[^=\s]+)="
@@ -89,8 +89,9 @@ def read_names(text):
 
 SERVICE_STAGES = ("test", "release")
 # stage -> (list file, build label, label of a package declared devel, install
-# label path).  Stage 2 has fc45-devel last (make, patch and tar are only
-# there); what keeps its toolchain capsules out of a stage-2 root is the check
+# label path).  Stage 1 is built by the first source-built toolchain, and by
+# its own packages as soon as they are on the label.  Stage 2 has fc45-devel last (make, patch and tar are only
+# there); what keeps its toolchain capsules out of a root is the check
 # of the root (check_toolchain_troves).  Its own labels, :1 and :1-devel, are
 # not searched: a stage-2 package is built from the stage-1 troves only, so no
 # root holds two builds of a library (docs/build-notes.md).
@@ -98,7 +99,7 @@ SERVICE_STAGES = ("test", "release")
 # search 1-test: a released package is not built with test packages.
 STAGES = {
     "1": ("toolchain-stage1.txt", STAGE1, None,
-          [TOOLS_LABEL, STAGE1, FC45, FC45_DEVEL]),
+          [TOOLS_LABEL, STAGE1, FIRST_STAGE1, FC45, FC45_DEVEL]),
     "2": ("toolchain-stage2.txt", ONE, ONE_DEVEL,
           [TOOLS_LABEL, STAGE1, FC45, FC45_DEVEL]),
     "test": ("services.txt", ONE_TEST, None,

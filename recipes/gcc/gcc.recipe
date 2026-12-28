@@ -187,10 +187,11 @@ class Gcc(CPackageRecipe):
               'done; echo "no toolchain library capsule in the chroot"')
         # The compiler is the stage-1 gcc of this version: its trove is
         # installed, and it is what gcc on the PATH says it is (the guard above
-        # refuses the capsules, which own the same paths)
+        # refuses the capsules, which own the same paths).  The host is not
+        # compared: stage 1 may be built by the stage 1 of another repository
         r.Run('conary query --full-versions gcc:runtime > gcc.query && '
               'cat gcc.query && grep -q '
-              '"^gcc:runtime=/\\{0,1\\}repo.warrenlinux.org@warren:1-stage1/%(version)s-" '
+              '"^gcc:runtime=/\\{0,1\\}[^/@]*@warren:1-stage1/%(version)s-" '
               'gcc.query && [ "$(gcc -dumpfullversion)" = %(version)s ]')
         # what builds this gcc
         r.Run('gcc --version | head -n 1 && g++ --version | head -n 1 && '

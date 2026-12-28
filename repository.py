@@ -27,6 +27,9 @@ CAPSULE_HOST = _conf["CAPSULE_HOST"]
 
 TOOLS_LABEL = WARREN_HOST + "@warren:tools"
 STAGE1 = WARREN_HOST + "@warren:1-stage1"
+# the first source-built toolchain, made from the Fedora capsules: it builds
+# STAGE1, and nothing else uses it
+FIRST_STAGE1 = CAPSULE_HOST + "@warren:1-stage1"
 ONE = WARREN_HOST + "@warren:1"
 ONE_DEVEL = WARREN_HOST + "@warren:1-devel"
 ONE_TEST = WARREN_HOST + "@warren:1-test"

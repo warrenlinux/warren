@@ -45,7 +45,8 @@
 # toolchain-stage2.txt (NAME [runtime|devel] per line, build order, '#'
 # comments; a list that is absent or has no name builds nothing) and commits
 # each to a Warren label instead of localhost@bootstrap:fc45:
-#   STAGE=1  repo.warrenlinux.org@warren:1-stage1  ILP: tools 1-stage1 fc45 fc45-devel
+#   STAGE=1  repo.warrenlinux.org@warren:1-stage1  ILP: tools 1-stage1, the first
+#            1-stage1 (on the capsule host), fc45 fc45-devel
 #   STAGE=2  repo.warrenlinux.org@warren:1 (runtime) or repo.warrenlinux.org@warren:1-devel (a name
 #            declared devel); ILP: tools 1-stage1 fc45 fc45-devel
 # A listed name without recipes/NAME/NAME.recipe, or with a capsule recipe,
@@ -58,7 +59,7 @@
 # require userinfo: or groupinfo:, which Conary records for a packaged file
 # that is not owned by root (source_state.py refuse-owner-deps).
 #
-# STAGE=2 (and STAGE1_REBUILD) checks the build root: the installing blocks of
+# STAGE=1 and STAGE=2 check the build root: the installing blocks of
 # the dry run, before the source commit, and of the job, before `rmake commit`,
 # are printed and must hold no toolchain capsule (source_state.py
 # refuse-toolchain-capsules; the libxcrypt runtime capsule, which Fedora's
@@ -80,14 +81,12 @@
 # builds.  A package marked test is refused for any other label, in every stage.
 #
 # STAGE=1 is frozen: a package that has a binary on 1-stage1 and whose recipe
-# differs from the label's stops the run before anything is built.  Stage 1 was
-# built from the recipes of Warren commit 308a258 (and the :source troves of
-# the label).  DRY_RUN_ONLY is not affected.
+# differs from the label's stops the run before anything is built.
+# DRY_RUN_ONLY is not affected.
 #
 # STAGE1_REBUILD=NAME rebuilds that one package of toolchain-stage1.txt: every
 # other listed package is left alone (no dry run, commit or build), even when
-# its recipe differs, and NAME may get a new source count.  It is built by the
-# stage-1 toolchain, so its build root is checked as that of STAGE=2 is.  It is
+# its recipe differs, and NAME may get a new source count.  It is
 # refused with another STAGE, with a DRY_RUN_ONLY of another package, and for a
 # name that is not listed.
 #
@@ -190,11 +189,13 @@ if [ -n "$STAGE1_REBUILD" ]; then
         die "STAGE1_REBUILD=$STAGE1_REBUILD with DRY_RUN_ONLY of another package ($DRY_RUN_ONLY)"
     names=("$STAGE1_REBUILD")
 fi
-# the builds of the stage-1 and stage-2 toolchains: their chroot must hold no
+# every stage is built by a source-built toolchain: its chroot must hold no
 # toolchain capsule
 root_checked=
-[ "$STAGE" != 2 ] && [ -z "$STAGE1_REBUILD" ] && [ -z "$service_stage" ] || root_checked=1
+[ -z "$STAGE" ] || root_checked=1
 root_args=(--allow libxcrypt)
+[ "$STAGE" != 1 ] ||
+    root_args+=(--require-label "$WARREN_HOST@warren:1-stage1" --require-label "$CAPSULE_HOST@warren:1-stage1")
 [ -z "$service_stage" ] ||
     root_args+=(--require-label "$WARREN_HOST@warren:1" --require-label "$WARREN_HOST@warren:1-devel")
 # how a package is compared with its label's :source
@@ -279,7 +280,7 @@ if [ "$STAGE" = 1 ] && [ -z "${DRY_RUN_ONLY:-}" ] && [ -z "$STAGE1_REBUILD" ]; t
         has=$(python3 "$HERE/source_state.py" has-binary "$name" "$SCRATCH/frozen.troves") ||
             die "cannot read $name from $LABEL"
         [ "$has" = no ] ||
-            die "stage 1 is frozen: $name has a binary on $LABEL and recipes/$name/$name.recipe differs from the label's $name:source; stage 1 was built from the recipes of Warren commit 308a258 (and the :source troves of the label).  Set STAGE1_REBUILD=NAME to commit a new source count of that one package there"
+            die "stage 1 is frozen: $name has a binary on $LABEL and recipes/$name/$name.recipe differs from the label's $name:source.  Set STAGE1_REBUILD=NAME to commit a new source count of that one package there"
     done
 fi
 

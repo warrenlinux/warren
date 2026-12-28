@@ -5,6 +5,7 @@ import subprocess
 import pytest
 
 import source_state
+from repository import FIRST_STAGE1
 from script_stub import run_copy, script_copy, stub_tools
 from test_source_state import fixture
 
@@ -150,9 +151,9 @@ def test_hosted_stops_when_the_tools_are_only_on_rmake_support(tmp_path):
 
 # ---- STAGE=1 and STAGE=2: the toolchain labels, against a stub rMake ----
 
-STAGE1_ILP = ("repo.warrenlinux.org@warren:tools repo.warrenlinux.org@warren:1-stage1 "
+STAGE2_ILP = ("repo.warrenlinux.org@warren:tools repo.warrenlinux.org@warren:1-stage1 "
               "localhost@bootstrap:fc45 localhost@bootstrap:fc45-devel")
-STAGE2_ILP = STAGE1_ILP
+STAGE1_ILP = STAGE2_ILP.replace(" localhost", " %s localhost" % FIRST_STAGE1, 1)
 # the installing blocks the stub rMake reports: an invented stage-1 job, and
 # for stage 2, whose chroot is checked, those of real jobs
 STAGE_INFO = {"1": "rmake-installing.log", "2": "rmake-installing-stage2-m4.log",
@@ -562,11 +563,32 @@ def test_stage_two_commits_from_a_clean_build_root_and_prints_it_once(tmp_path):
     assert "no toolchain capsule among" in p.stdout
 
 
-def test_stage_one_build_root_is_not_checked(tmp_path):
-    # stage 1 is built against the Fedora toolchain
-    p, log = stage_run(tmp_path, "1", "gmp\n", info=CAPSULE_INFO)
-    assert p.returncode == 0, p.stderr
-    assert "rmake commit 7" in log
+def test_stage_one_refuses_the_fedora_toolchain_in_its_build_root(tmp_path):
+    p, log = stage_run(tmp_path, "1", "gmp\n", state="commit", info=CAPSULE_INFO)
+    assert p.returncode == 1
+    assert "toolchain capsules" in p.stderr
+    assert "commit-source commit" not in log and "rmake commit" not in log
+
+
+@pytest.mark.parametrize("stage, ok", [("1", True), ("2", False)])
+def test_only_stage_one_is_built_by_the_first_toolchain(tmp_path, stage, ok):
+    # the chroot of a real job, its toolchain on the first 1-stage1
+    text = fixture(STAGE_INFO["2"]).replace(source_state.STAGE1, FIRST_STAGE1)
+    path = tmp_path / "first.log"
+    path.write_text(text)
+    p, log = stage_run(tmp_path, stage, "gmp\n", info=str(path))
+    assert (p.returncode == 0) == ok, p.stderr
+    assert ("rmake commit 7" in log) == ok
+
+
+def test_stage_one_refuses_a_toolchain_of_another_label(tmp_path):
+    text = fixture(STAGE_INFO["2"]).replace("1-stage1/16.2.0", "1/16.2.0")
+    path = tmp_path / "other.log"
+    path.write_text(text)
+    p, log = stage_run(tmp_path, "1", "gmp\n", info=str(path))
+    assert p.returncode == 1
+    assert "toolchain troves of another label" in p.stderr
+    assert "rmake commit" not in log
 
 
 # ---- STAGE=1 is frozen: a changed recipe never replaces a binary unasked ----
@@ -588,7 +610,7 @@ def test_stage_one_refuses_a_changed_recipe_of_a_package_with_a_binary(tmp_path)
     p, log = frozen(tmp_path)
     assert p.returncode == 1
     assert "frozen" in p.stderr and "mpfr" in p.stderr
-    assert "308a258" in p.stderr and "STAGE1_REBUILD=NAME" in p.stderr
+    assert "STAGE1_REBUILD=NAME" in p.stderr
     # refused before anything: gmp, listed first and without a binary, is not
     # built or committed either
     for later in ("rmake_start", "rmake build", "rmake commit",

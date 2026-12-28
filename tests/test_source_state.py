@@ -5,6 +5,7 @@ import os
 import pytest
 
 import source_state
+from repository import CAPSULE_HOST, FIRST_STAGE1, STAGE1
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LABEL = "localhost@bootstrap:fc45"
@@ -177,6 +178,7 @@ def test_stage_config_labels_and_install_label_path():
     assert source_state.stage_config("1") == (
         "toolchain-stage1.txt", "repo.warrenlinux.org@warren:1-stage1",
         "repo.warrenlinux.org@warren:tools repo.warrenlinux.org@warren:1-stage1 "
+        + CAPSULE_HOST + "@warren:1-stage1 "
         "localhost@bootstrap:fc45 localhost@bootstrap:fc45-devel")
     # fc45-devel last: make, patch and tar are only there; :1 and :1-devel are
     # not on the path, so a chroot never holds two builds of a library
@@ -186,6 +188,15 @@ def test_stage_config_labels_and_install_label_path():
         "localhost@bootstrap:fc45 localhost@bootstrap:fc45-devel")
     with pytest.raises(ValueError):
         source_state.stage_config("3")
+
+
+def test_only_stage_one_searches_the_first_toolchain():
+    # a package on STAGE1 is taken before the first build of it; nothing that
+    # is released may be built by, or link, the first toolchain
+    ilp = source_state.STAGES["1"][3]
+    assert ilp.index(STAGE1) < ilp.index(FIRST_STAGE1)
+    for stage, (_, _, _, path) in source_state.STAGES.items():
+        assert (FIRST_STAGE1 in path) == (stage == "1"), stage
 
 
 def test_stage_list_runtime_is_the_default_and_devel_is_stage_two_only():

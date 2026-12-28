@@ -1409,6 +1409,29 @@ The testsuite results of each package are in its section below, both stages side
 by side in the stage 2 section, and the counts after the rebuild under "Branch
 protection".
 
+#### Stage 1 on repo.warrenlinux.org (2026-12-28)
+
+The sections around this one describe the first bootstrap, on `localhost`. The
+toolchain under the permanent name is not made from the Fedora capsules again
+(user decision, 2026-12-28): the final recipes need a source-built toolchain,
+gcc and glibc refuse any other, and the new label starts empty. So the first
+stage 1, `localhost@warren:1-stage1`, builds the new one:
+
+- `STAGE=1` searches tools, `repo.warrenlinux.org@warren:1-stage1`,
+  `localhost@warren:1-stage1`, fc45, fc45-devel, in that order. A package is
+  taken from the new label as soon as it is there. No other stage searches the
+  first toolchain (`FIRST_STAGE1` in `repository.py`; a test checks it).
+- Every stage now refuses a Fedora toolchain capsule in its build root. For
+  stage 1 the toolchain must come from one of the two `1-stage1` labels.
+- tcl, expect, dejagnu and bison name the toolchain by component like the other
+  recipes; before, they were built by the capsules.
+- One source count per package, with branch protection on from the start. Steps
+  2 and 3 of the table above become one `STAGE=1` run.
+
+What this gives up: the bootstrap from the Fedora capsules is proven once, on
+`localhost`, and not repeated. Build records of the new stage 1 name
+`localhost` troves; those of stage 2 name them only for Fedora tools.
+
 #### kernel-headers (first package of stage 1)
 
 `recipes/kernel-headers/kernel-headers.recipe` is written by hand from the
