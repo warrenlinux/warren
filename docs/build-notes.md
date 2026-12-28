@@ -1143,7 +1143,15 @@ showed only `/etc/ld.so.conf`, which Conary itself writes at every install.
 version of Fedora 45's `zlib-ng-compat-2.3.3-6.fc45`) from the upstream release
 tarball in zlib compatibility mode. The trove name is the capsule's, so
 `conary update` replaces the capsule by name. The `source` stage of
-`run-proof.sh` commits it and builds it with rMake (next section).
+`run-proof.sh` commits it and builds it with rMake (next section). It is also
+the last package of `toolchain-stage2.txt`, which puts it on
+`repo.warrenlinux.org@warren:1`.
+
+The compiler, binutils, glibc and kernel-headers come from `1-stage1`; the
+recipe names them by component, so Fedora's capsules cannot take their place.
+`cmake` is still a Fedora capsule. The recipe runs upstream's ctest suite (69
+tests, without the GoogleTest ones, `-DWITH_GTEST=OFF`), strips debug sections
+and ends with `check-branch-protection.sh`.
 
 Conary's source actions have no SHA-256 keyword, so the recipe pins the hash
 and checks it with `sha256sum -c` before extracting; a changed digit fails the
@@ -1187,8 +1195,8 @@ carries the source build, and the installed root and the image hold it as an
 ordinary trove, not a capsule.
 
 **commit-tools.sh.** Hosted mode only (local mode prints a skip). It commits
-conary and conary-policy to `localhost@warren:tools` and nothing else: the
-label is set in the script (`export REPO_LABEL=localhost@warren:tools`, before
+conary and conary-policy to `repo.warrenlinux.org@warren:tools` and nothing else: the
+label is set in the script (`export REPO_LABEL=$WARREN_HOST@warren:tools`, before
 `lib/repo.sh` is sourced) and never taken from the environment. Its state is
 `$BOOT/tools` (logs, checkouts, `conaryrc`), so the conary stage's files are
 untouched, and its trees are `WORKDIR/tools/conary` and
@@ -1250,17 +1258,18 @@ script stops with a message when it is missing). `rmake_scan_secret` also counts
 key (`rmake-bus-certs key-pattern`) and fails when there are none. See rMake's
 `docs/message-bus-tls.md`.
 
-**Build requirements** come from `localhost@bootstrap:fc45` (runtime capsules),
-`localhost@bootstrap:fc45-devel` (gcc, make, binutils, glibc-devel, cmake and
-what they need; `commit-devel.sh`, pinned in `devel/manifest-devel.tsv`) and
-`localhost@warren:tools` (conary and conary-policy, which the cook in the
+**Build requirements** come from `repo.warrenlinux.org@warren:1-stage1` (gcc,
+glibc, binutils, kernel-headers), `localhost@bootstrap:fc45` (runtime capsules),
+`localhost@bootstrap:fc45-devel` (make, cmake and what they need;
+`commit-devel.sh`, pinned in `devel/manifest-devel.tsv`) and
+`repo.warrenlinux.org@warren:tools` (conary and conary-policy, which the cook in the
 chroot needs). The last label is Warren's own, written by `commit-tools.sh`
 (`run-proof.sh` runs it first in the source stage); `build-source.sh` queries
-it, logs `source: conary and conary-policy found on localhost@warren:tools`, and
+it, logs `source: conary and conary-policy found on repo.warrenlinux.org@warren:tools`, and
 stops with a message naming `commit-tools.sh` when it is missing. rMake's
 hosted end-to-end test keeps its own label, `localhost@rmake:support`
 (`rmake_test/e2e/prep-hosted.sh`); Warren does not use it. The capsules' components are `:rpm`,
-so the recipe names packages, not components. TLS is verified against
+so the recipe names those packages without a component. TLS is verified against
 `work/repo-vm/ca.crt` everywhere; there is no switch to turn it off. The
 password goes only into 0600 files in a scratch directory of the container.
 
@@ -1304,7 +1313,7 @@ capsule on the label (`--repo local`) is planned like any other capsule.
 `STAGE=1 build-source.sh WORKDIR` and `STAGE=2 build-source.sh WORKDIR` (hosted
 mode, the same container and checks as above) build the recipes of a list file
 and commit them to a Warren label instead of `localhost@bootstrap:fc45`. Unset
-`STAGE` is the zlib-ng-compat path above, unchanged. `STAGE=test` and
+`STAGE` is the zlib-ng-compat path above. `STAGE=test` and
 `STAGE=release` build the service packages (see "Service packages"). Any other
 value exits 2;
 with `--repo local` a staged run logs that and exits 0. `run-proof.sh` does not
@@ -1312,14 +1321,14 @@ run a stage yet.
 
 | Label | Holds | Built by | Install label path of the build |
 |---|---|---|---|
-| `localhost@warren:tools` | conary, conary-policy | `commit-tools.sh` | |
-| `localhost@warren:1-stage1` | stage-1 toolchain, built against fc45 | `STAGE=1` | tools, 1-stage1, fc45, fc45-devel |
-| `localhost@warren:1` | stage-2 runtime packages | `STAGE=2` | tools, 1-stage1, fc45, fc45-devel |
-| `localhost@warren:1` | released service packages | `STAGE=release` | tools, 1, 1-devel, fc45, fc45-devel |
-| `localhost@warren:1-test` | service packages to be tried | `STAGE=test` | tools, 1-test, 1, 1-devel, fc45, fc45-devel |
-| `localhost@warren:1-devel` | stage-2 build-only packages | `STAGE=2`, names declared `devel` | as `:1` |
+| `repo.warrenlinux.org@warren:tools` | conary, conary-policy | `commit-tools.sh` | |
+| `repo.warrenlinux.org@warren:1-stage1` | stage-1 toolchain, built against fc45 | `STAGE=1` | tools, 1-stage1, fc45, fc45-devel |
+| `repo.warrenlinux.org@warren:1` | stage-2 runtime packages | `STAGE=2` | tools, 1-stage1, fc45, fc45-devel |
+| `repo.warrenlinux.org@warren:1` | released service packages | `STAGE=release` | tools, 1, 1-devel, fc45, fc45-devel |
+| `repo.warrenlinux.org@warren:1-test` | service packages to be tried | `STAGE=test` | tools, 1-test, 1, 1-devel, fc45, fc45-devel |
+| `repo.warrenlinux.org@warren:1-devel` | stage-2 build-only packages | `STAGE=2`, names declared `devel` | as `:1` |
 
-(all `localhost@warren:`/`localhost@bootstrap:` labels are written in full in the
+(all `repo.warrenlinux.org@warren:`/`localhost@bootstrap:` labels are written in full in the
 configuration; `fc45` is `localhost@bootstrap:fc45`.) Only troves built from
 `recipes/` are on a Warren label: no capsule ever lands on one.
 
@@ -2335,7 +2344,31 @@ waited until 10:37:01 UTC and started within a second of each other, m4 after
 35 minutes. The cause is in rMake: the dispatcher gives a node no work while its
 1-minute load average is above `loadThreshold` (2). The comment in
 `rmake/node/nodecfg.py` says the value is multiplied by the number of cpus, but
-nothing does that, so a 16-cpu node waits at a load of 2. Not changed.
+nothing does that, so a 16-cpu node waited at a load of 2. Fixed in rMake after this run (commit
+"fix(node): apply loadThreshold per cpu"): the limit of that node is now 32. No
+two large builds have been run side by side since.
+
+#### zlib-ng-compat, warren-tag-handlers and chrony (2026-12-28)
+
+`zlib-ng-compat` 2.3.3-1-1 went to `repo.warrenlinux.org@warren:1` with
+`STAGE=2`, after a dry run. `warren-tag-handlers` 1.0-1-1 and `chrony` 4.9-1-1
+went to `:1-test` with `STAGE=test` and then to `:1` with `STAGE=release`.
+`warren-test-service` was left out, by running `STAGE=test` from a copy of this
+directory whose `services.txt` does not name it; `STAGE=release` leaves it out
+by itself. No build root held a toolchain capsule.
+
+| Package | Compared with | Paths | Identical | Different |
+|---|---|---|---|---|
+| warren-tag-handlers | `localhost@warren:1` | 22 | 22 | 0 |
+| chrony | `localhost@warren:1` | 46 | 46 | 0 |
+| zlib-ng-compat | `localhost@bootstrap:fc45` 2.3.3-3-1 | 37 | 36 | 1 |
+
+chrony's test results are the same as on localhost. The one difference is
+`libz.so.1.3.1.zlib-ng`: the fc45 build was compiled by Fedora's gcc and kept
+its debug sections, the new one is compiled by our gcc 16.2.0, stripped, and
+marked BTI, PAC and GCS. Both export the same 103 symbols, need only
+`libc.so.6` and use only `GLIBC_2.17`. All 69 ctest tests pass; the fc45 build
+did not run them.
 
 ### Branch protection (2026-12-22)
 
