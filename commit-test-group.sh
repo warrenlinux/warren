@@ -71,20 +71,7 @@ cat "$OUT/extras.txt"
 
 # the dry run ends here: nothing below it is reached
 if [ "${DRY_RUN:-0}" = 1 ]; then
-    scratch=$BOOT/tmp/dry-$GROUP
-    rm -rf "${scratch:?}"
-    mkdir -p "$scratch" "$DRY_DIR"
-    rm -f "${DRY_DIR:?}/$GROUP.ccs"
-    cp "$OUT/$GROUP.recipe" "$scratch"/
-    # a recipe FILE: cvc writes a changeset and commits nothing
-    if ! (cd "$scratch" && repo_cvc cook "./$GROUP.recipe") > "$LOG" 2>&1; then
-        tail -40 "$LOG" >&2
-        echo "FAILED $GROUP (dry run), log $LOG" >&2
-        exit 1
-    fi
-    mv "$scratch/$GROUP-$version.ccs" "$DRY_DIR/$GROUP.ccs"
-    rm -rf "${scratch:?}"
-    echo "commit-test-group: dry run, nothing committed: $DRY_DIR/$GROUP.ccs"
+    group_dry_cook "$GROUP" "$OUT/$GROUP.recipe" "$version" "$DRY_DIR" "$LOG"
     exit 0
 fi
 

@@ -1,26 +1,25 @@
 #!/usr/bin/env python3
 """Checks on the root installed by install-root.sh.
 
-  root_checks.py nevra-diff MANIFEST [--exclude NAME...] < rpm-qa
+  root_checks.py nevra-diff MANIFEST MEMBERS < rpm-qa
                                                   -> missing/extra NEVRAs; exit 1
-                                                     (--exclude: source-built
-                                                     names without an rpm entry)
-  root_checks.py source-built NAME < conary-query-troves
-                                                  -> exit 0 if NAME is installed
-                                                     as a source build, not a capsule
-  root_checks.py count MANIFEST EXTRA < conary-query
+                                                     (MEMBERS: members.txt of
+                                                     commit-group.sh; a capsule that
+                                                     a package of ours replaces must
+                                                     have no rpm entry)
+  root_checks.py from-source MEMBERS              -> NAME=LABEL/VERSION of our
+                                                     packages, not capsules
+  root_checks.py count MEMBERS EXTRA < conary-query
                                                   -> trove count; exit 1 unless
-                                                     manifest lines + EXTRA
-  root_checks.py require-source-built NAME... < installed-names
-                                                  -> exit 1 if a NAME is not listed
+                                                     members + EXTRA
   root_checks.py verify-classify GHOSTS [--ld-so-conf SHIPPED ACTUAL] < conary-verify
                                                   -> accepted differences with
                                                      reasons; exit 1 on any other
                                                      (GHOSTS: rpm file list, below;
                                                      --ld-so-conf: only given when
-                                                     the root holds a source-built
-                                                     trove, accepts SHIPPED + the
-                                                     /usr/lib64 line as ACTUAL)
+                                                     the root holds a package of
+                                                     ours, accepts SHIPPED + the
+                                                     lines Conary adds as ACTUAL)
   root_checks.py passwd-check ROOT                -> root, sshd, systemd-* users
                                                      and their groups; exit 1
   root_checks.py pinned NAME[=LABEL/VERSION] < conary-query-full-versions
@@ -76,22 +75,22 @@ ACCEPTED = [
 ]
 
 
-# Not in ACCEPTED: only explained when the root holds a source-built (non-capsule)
-# trove and the file is glibc's shipped one plus the line below.
+# Not in ACCEPTED: only explained when the root holds a package of ours and the
+# file is glibc's shipped one plus the lines below.
 LD_SO_CONF = "/etc/ld.so.conf"
-LD_SO_CONF_LINE = "/usr/lib64"
-LD_SO_CONF_REASON = ("glibc's config file; Conary's ldconfig tag handler adds "
-                     "/usr/lib64 when a trove with a shared library that is "
-                     "not a capsule is installed (the source-built "
-                     "zlib-ng-compat, source-built.txt)")
+# the second one for the dynamic loader, which is in /usr/lib
+LD_SO_CONF_LINES = ("/usr/lib64\n", "/usr/lib64\n/usr/lib\n")
+LD_SO_CONF_REASON = ("glibc's config file; Conary adds the directory of each "
+                     "shared library that is not in a capsule "
+                     "(image-sources.txt)")
 
 
 def ld_so_conf_ok(shipped, actual):
-    """True when ACTUAL is SHIPPED (glibc's rpm content) with exactly one
-    ``/usr/lib64`` line appended."""
+    """True when ACTUAL is SHIPPED (the content of glibc's rpm, which ours
+    has too) with exactly the lines Conary adds."""
     if shipped and not shipped.endswith("\n"):
         shipped += "\n"
-    return actual == shipped + LD_SO_CONF_LINE + "\n"
+    return actual in [shipped + lines for lines in LD_SO_CONF_LINES]
 
 
 SAMPLE = 5
@@ -120,36 +119,40 @@ def fmt(t):
     return "%s-%s:%s-%s.%s" % t
 
 
-def nevra_diff(entries, rpm_qa_text, exclude=()):
+def read_members(text):
+    """{name: "label/version"} of members.txt (commit-group.sh)."""
+    out = {}
+    for line in text.splitlines():
+        name, eq, spec = line.partition("=")
+        if not eq or name in out or spec.count("/") != 1:
+            raise ValueError("bad member line %r" % line)
+        out[name] = spec
+    if not out:
+        raise ValueError("no member is listed")
+    return out
+
+
+def from_source(members):
+    """NAME=label/version of our own packages: they are pinned at the full
+    version, a capsule and conary at the upstream one."""
+    return ["%s=%s" % (n, spec) for n, spec in sorted(members.items())
+            if source_state.FULL_RE.match(spec.split("/")[1])]
+
+
+def nevra_diff(entries, rpm_qa_text, members=None):
     """(missing, extra): sorted NEVRA strings, manifest vs installed.
 
-    ``exclude`` names source-built packages (source-built.txt): installed as
-    ordinary troves they have no rpm database entry, so a missing one is not a
-    difference.  An rpm of that name that is present is still compared.
+    ``members``: only the manifest's packages that are capsules of the group
+    are wanted; the rpm of one that a package of ours replaces is extra.
     """
-    want = {t for t in manifest_nevras(entries)}
+    if members is not None:
+        ours = {m.partition("=")[0] for m in from_source(members)}
+        entries = [e for e in entries
+                   if e.name in members and e.name not in ours]
+    want = manifest_nevras(entries)
     have = read_nevras(rpm_qa_text)
-    have_names = {t[0] for t in have}
-    want = {t for t in want if t[0] not in exclude or t[0] in have_names}
     return (sorted(fmt(t) for t in want - have),
             sorted(fmt(t) for t in have - want))
-
-
-def source_built_installed(query_troves_text, name):
-    """True when ``conary query NAME --troves`` shows NAME installed without a
-    :rpm component, that is as a source build and not as a capsule."""
-    for n, _, comps in source_state.parse_troves(query_troves_text):
-        if n == name:
-            return "rpm" not in comps
-    return False
-
-
-def missing_source_built(installed_text, names):
-    """The NAMES that are not in INSTALLED_TEXT (one name per line): in
-    hosted mode each name of source-built.txt must be installed as a
-    non-capsule trove."""
-    have = {l.strip() for l in installed_text.splitlines() if l.strip()}
-    return [n for n in names if n not in have]
 
 
 def count_troves(text):
@@ -208,7 +211,7 @@ def parse_verify(text):
 def classify_verify(diffs, ghosts=frozenset(), accepted=None,
                     allow_ld_so_conf=False):
     """(accepted, rejected): lists of (kind, path[, reason]).  allow_ld_so_conf:
-    the root holds a source-built trove and /etc/ld.so.conf has the expected
+    the root holds a package of ours and /etc/ld.so.conf has the expected
     content (ld_so_conf_ok())."""
     table = ACCEPTED if accepted is None else accepted
     ok, bad = [], []
@@ -342,30 +345,27 @@ def passwd_problems(users, groups):
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     cmd = argv[0] if argv else ""
-    if cmd == "nevra-diff" and (len(argv) == 2 or argv[2:3] == ["--exclude"]):
+    if cmd in ("nevra-diff", "count") and len(argv) == 3:
+        with open(argv[2 if cmd == "nevra-diff" else 1]) as fh:
+            members = read_members(fh.read())
+    if cmd == "nevra-diff" and len(argv) == 3:
         entries = manifest.read_manifest(argv[1])
-        exclude = set(argv[3:])
-        missing, extra = nevra_diff(entries, sys.stdin.read(), exclude)
-        print("manifest %d, missing %d, extra %d"
-              % (len(entries), len(missing), len(extra)))
-        if exclude:
-            print("excluded %d source-built name(s) from the missing list: %s"
-                  % (len(exclude), " ".join(sorted(exclude))))
+        missing, extra = nevra_diff(entries, sys.stdin.read(), members)
+        print("manifest %d, from source %d, missing %d, extra %d"
+              % (len(entries), len(from_source(members)), len(missing),
+                 len(extra)))
         for m in missing:
             print("missing %s" % m)
         for e in extra:
             print("extra   %s" % e)
         return 1 if missing or extra else 0
-    if cmd == "source-built" and len(argv) == 2:
-        return 0 if source_built_installed(sys.stdin.read(), argv[1]) else 1
-    if cmd == "require-source-built" and len(argv) >= 2:
-        missing = missing_source_built(sys.stdin.read(), argv[1:])
-        for n in missing:
-            sys.stderr.write("source-built %s is not installed as a "
-                             "non-capsule trove\n" % n)
-        return 1 if missing else 0
+    if cmd == "from-source" and len(argv) == 2:
+        with open(argv[1]) as fh:
+            for spec in from_source(read_members(fh.read())):
+                print(spec)
+        return 0
     if cmd == "count" and len(argv) == 3:
-        want = len(manifest.read_manifest(argv[1])) + int(argv[2])
+        want = len(members) + int(argv[2])
         have = count_troves(sys.stdin.read())
         print("troves %d, expected %d" % (have, want))
         return 0 if have == want else 1

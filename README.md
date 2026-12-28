@@ -56,10 +56,9 @@ What works, on aarch64:
   built by an earlier Warren compiler. Upstream's test suites run during the
   build. The results and the tests that do not run are in
   [docs/build-notes.md](docs/build-notes.md).
-- `group-bootstrap` installs a complete system into an empty root: 222 Fedora 45
-  RPMs, wrapped as Conary packages ("capsules"), our zlib-ng-compat and Conary.
-- glibc, the gcc libraries, gmp and mpfr are built and are being moved into that
-  image next.
+- `group-bootstrap` installs a complete system into an empty root: 214 Fedora 45
+  RPMs, wrapped as Conary packages ("capsules"), our glibc, gcc libraries, gmp,
+  mpfr and zlib-ng-compat in place of Fedora's, and Conary.
 - The disk image made from that root boots under QEMU and Lima and checks its
   own package count.
 - Packages can add users, directories and systemd services. Updates and
@@ -109,14 +108,15 @@ It ends with `ALL STAGES PASSED`. A full run took about 10 minutes with the
 local repository. The image is `work/image.raw`. In this mode every package
 except Conary is a Fedora capsule.
 
-The image with zlib-ng-compat built from source needs the repository server in a
-VM:
+The image with packages built from source needs the repository server in a VM:
 
     ./repo-vm.sh up
     ./run-proof.sh --repo hosted
 
-The `source` stage needs the build tools that `commit-devel.sh` puts on the server;
-[docs/build-notes.md](docs/build-notes.md) has the commands.
+The `source` stage needs the build tools that `commit-devel.sh` puts on the server.
+The `group` stage needs our own builds of the packages in `image-sources.txt`.
+There is no public copy of those, so this build cannot be repeated from a fresh
+clone without building the toolchain first.
 
 ## How it fits together
 
@@ -127,7 +127,7 @@ The `source` stage needs the build tools that `commit-devel.sh` puts on the serv
 | `repo` | commits and builds every recipe into the repository |
 | `conary` | builds Conary from the sibling checkout |
 | `source` | commits Conary for the build chroots and builds zlib-ng-compat for the Fedora label with rMake (hosted repository only) |
-| `group` | builds `group-bootstrap` with dependency checks on |
+| `group` | builds `group-bootstrap` with dependency checks on; `image-sources.txt` names our packages that replace capsules (hosted repository only) |
 | `root` | installs the group into an empty root and checks it |
 | `image` | makes a bootable GPT disk image |
 | `boot-qemu`, `boot-lima` | boot the image and check the result |

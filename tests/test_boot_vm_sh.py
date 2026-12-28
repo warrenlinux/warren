@@ -80,7 +80,9 @@ def env(tmp_path):
     stub.mkdir()
     work = tmp_path / "work"
     work.mkdir()
-    (work / "manifest.tsv").write_text("a\t0\nb\t0\n")  # expected = 4
+    (work / "group-bootstrap").mkdir()
+    (work / "group-bootstrap" / "members.txt").write_text(
+        "a=l/1\nb=l/1\nconary=l/1\n")                    # expected = 4
     (tmp_path / "image.raw").write_bytes(b"IMAGE")
     (tmp_path / "code.fd").write_bytes(b"CODE")
     (tmp_path / "vars.fd").write_bytes(b"VARS")
@@ -137,7 +139,7 @@ def wait_dead(pid):
 
 def leftovers(env):
     """Anything in WORK that is not a log: clones, vars copies, yaml."""
-    keep = ("manifest.tsv", "boot-qemu.log", "boot-lima.log", "boot-lima-shell.log",
+    keep = ("group-bootstrap", "boot-qemu.log", "boot-lima.log", "boot-lima-shell.log",
             "boot-lima-list-before.txt", "boot-lima-list-after.txt",
             "boot-lima-services.log")
     return sorted(n for n in os.listdir(env["WORK"]) if n not in keep)
@@ -151,13 +153,13 @@ def test_usage(env):
                           capture_output=True).returncode == 2
 
 
-def test_missing_image_and_manifest(env):
+def test_missing_image_and_members(env):
     r = subprocess.run(["bash", SCRIPT, "qemu", "/nonexistent.raw"], env=env,
                        capture_output=True, text=True)
     assert r.returncode == 1 and "no image" in r.stderr
-    os.remove(os.path.join(env["WORK"], "manifest.tsv"))
+    os.remove(os.path.join(env["WORK"], "group-bootstrap", "members.txt"))
     r = boot(env, "qemu")
-    assert r.returncode == 1 and "manifest.tsv" in r.stderr
+    assert r.returncode == 1 and "members.txt" in r.stderr
 
 
 def test_bad_timeout(env):

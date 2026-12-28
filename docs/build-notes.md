@@ -441,17 +441,33 @@ manifest line (220) plus `conary`.
   comment); there is none. The later `conary update` checks conflicts itself,
   so an exception here would not weaken that check, but there should be none.
 - **Verify.** After the cook,
-  `conary rq group-bootstrap=localhost@bootstrap:fc45 --troves` lists the
-  group and its members (`name=version-source-build`, two-space indent, no
-  components); `group_state.py verify` requires exactly the manifest names
-  plus conary at the pinned versions and prints
-  `group-bootstrap members: 221 (220 capsules + conary)`. Warnings in the
+  `conary rq group-bootstrap=localhost@bootstrap:fc45 --troves --full-versions`
+  lists the group and its members (`name=/LABEL/version-source-build`, two-space
+  indent, no components); `group_state.py verify` requires exactly the pinned
+  names, labels and versions and prints
+  `group-bootstrap members: 220 (214 capsules + 5 from source + conary)`. The
+  label is compared because our gmp and the capsule of gmp are both
+  `6.3.0-1-1`. Warnings in the
   cook log are counted per class (`capsule_state.py warnings`).
 - **NON_CAPSULE.** `capsule_state.NON_CAPSULE` is `{conary, group-bootstrap}`:
   `commit-capsules.sh`'s verify does not count or report them.
 - Log: `$BOOT/logs/group.log`. Tests: `tests/test_group_state.py` (generator,
   AST shape, digest, plan, verify) and `tests/test_commit_group.py` (slow:
   tiny capsules, cook, skip, resync, an unresolved dependency fails the cook).
+
+- **Our packages (`image-sources.txt`, hosted repository only).** Each line names
+  a package of `repo.warrenlinux.org@warren:1`, the components the image gets and
+  the capsules it replaces. The group takes the newest version on that label and
+  pins it in full, so a new build gives a new group version. A listed package
+  that is not on the label stops the stage: the capsule is never used in its
+  place. In local mode the list is not read and the group has capsules only.
+- **`work/group-bootstrap/members.txt`** holds the exact list, `NAME=LABEL/VERSION`
+  per line. `install-root.sh` and `boot-vm.sh` check against it.
+- **Dry run.** `DRY_RUN=1` cooks the group into
+  `$DRY_DIR/group-bootstrap.ccs` (default `/build/bootstrap-dry`) with all checks
+  on and commits nothing. `install-root.sh` installs it with
+  `ROOT_CHANGESET=/build/bootstrap-dry/group-bootstrap.ccs`. A dry run also rewrites the
+  recipe and `members.txt` in `work/group-bootstrap`.
 
 ### Result on the first 220 capsules
 
@@ -488,17 +504,18 @@ ever removed. To reset by hand: `devenv/run --root bash /distro/install-root.sh
 any failed; logs in `$BOOT/logs/install-root*.log`, the raw `conary verify`
 output in `ir-verify.txt`/`ir-verify.err`):
 
-1. `conary query --root` lists manifest lines + 2 troves (220 capsules, conary,
-   group-bootstrap = 222).
+1. `conary query --root` lists the lines of `members.txt` and the group.
 2. `rpm --root -qa` NEVRAs (`%{EPOCHNUM}`, 0 for no epoch, like the manifest)
-   equal the manifest's exactly; missing and extra ones are listed.
+   equal the manifest's, without the capsules that our packages replace; missing
+   and extra ones are listed. Each package of ours is installed once, from the
+   label and at the version that the group pins.
 3. `conary verify --all --root`: every difference is explained or the stage
    fails (below).
 4. `/etc/passwd` and `/etc/group` (parsed, not grepped) hold root, sshd, at
    least one `systemd-*` user, and the groups of the same names.
 5. `chroot /build/root conary --version` prints 2.5.9... (the conary of the
    group, run with the root's `/usr/bin/python3`) and `chroot ... conary query`
-   lists 222 troves.
+   lists the same number of troves.
 
 **Accepted verify differences.** `conary verify` reports the files that rpm
 owns but did not install, and files the scriptlets rewrote.
@@ -665,8 +682,8 @@ removes the clone on every exit path.
     ./boot-vm.sh qemu work/image.raw     # QEMU/HVF, powers itself off
     ./boot-vm.sh lima work/image.raw     # Lima vz instance, stays up, then is deleted
 
-The expected trove count is N+2: the lines of `work/manifest.tsv` (N RPM
-capsules) plus the `conary` trove and `group-bootstrap`. It is never hard-coded
+The expected trove count is N+1: the lines of `work/group-bootstrap/members.txt`
+plus `group-bootstrap`. It is never hard-coded
 (`EXPECTED=<n>` overrides it for demonstrations only). Exit codes: 0 ok; 1 FAIL
 line, count mismatch, duplicate line, qemu exited without a line, no poweroff,
 `limactl start` failed; 2 usage; 124 timeout (`TIMEOUT`, default 300 s).
@@ -729,7 +746,7 @@ vmType vz, aarch64, the clone as the only image, 2 CPUs, 2 GiB, 10 GiB disk,
 `limactl start --name=<instance> --tty=false --timeout=10m`, waits for the
 selftest line in `~/.lima/<instance>/serial*.log` (copied to
 `work/boot-lima.log`), then `limactl shell <instance> sudo conary query | wc -l`
-must equal N+2 and the guest must still be reachable (it stays up). The
+must equal N+1 and the guest must still be reachable (it stays up). The
 `systemctl --failed` and `cloud-init status --long` output goes to
 `work/boot-lima-shell.log`, `limactl list` before and after to
 `work/boot-lima-list-before.txt` and `-after.txt`. The instance name is
@@ -1273,16 +1290,10 @@ so the recipe names those packages without a component. TLS is verified against
 `work/repo-vm/ca.crt` everywhere; there is no switch to turn it off. The
 password goes only into 0600 files in a scratch directory of the container.
 
-**The group.** The source build has the capsule's upstream version, so
-`group_state.py --source NAME=FULLVERSION` pins the full version
-(`.../2.3.3-2-1`), which also changes the group's digest so that `commit-group.sh`
-recooks, and `verify` checks the full version of the member.
-`commit-group.sh` finds the pin on the label: the highest binary of that
-upstream version without a `:rpm` component. No such binary, no pin: the capsule
-stays. `install-root.sh` check 2 (rpm -qa equals the manifest) leaves out the
-names of `source-built.txt` that the root holds as ordinary troves; it reads that
-from the root. Checks 1 and 5 count packages (manifest lines + 2) and are
-unchanged.
+**The group.** Since 2026-12-28 the image takes zlib-ng-compat from
+`repo.warrenlinux.org@warren:1` (`image-sources.txt`, "The group" above). The
+build on the Fedora label that this section describes is no longer a member of
+the hosted group.
 
 **Capsule dependencies.** No capsule of the set requires `zlib` or
 `zlib-ng-compat` by name; the `libz.so.1` requirements are sonames, which the
@@ -4188,3 +4199,69 @@ Results (2026-12-28):
 | bison | 3.8.2-1-1 | 551 passed, 225 skipped |
 
 A rerun skips all sixteen packages of the list.
+
+## The toolchain's libraries in the image (2026-12-28)
+
+The image takes glibc, the gcc libraries, gmp, mpfr and zlib-ng-compat from
+`repo.warrenlinux.org@warren:1`. They replace eight capsules: glibc,
+glibc-common, glibc-minimal-langpack, libgcc, libstdc++, libgomp, gmp and mpfr.
+zlib-ng-compat replaces a ninth. The compiler (`gcc:runtime`), headers and static
+libraries are left out.
+
+What only the capsules had: caches, licence files, the FIPS checksums of gmp
+(`.hmac`), the dated file name of libgcc and `.pyc` files.
+
+The dependency check finds a package that is too new for our libraries. Two
+broken groups were tried: without gmp the check names `libgmp.so.10`, and without
+`glibc:lib` it names the missing `GLIBC_` symbol versions.
+`tests/test_commit_group.py` has a capsule that needs `GLIBC_2.99`: the group
+fails with that name.
+
+### ldconfig
+
+An update of an empty root installs `glibc:lib` several jobs before
+`glibc:runtime`, which holds ldconfig and requires bash. Conary reported
+"/sbin/ldconfig is not available", never ran it and exited with 1. Conary now
+runs ldconfig in the first later job that has it, and reports the error only if
+none does.
+
+### Results of the dry run (2026-12-28)
+
+Nothing is committed yet. The group was cooked with `DRY_RUN=1` and installed from
+its changeset.
+
+| Step | Result |
+|---|---|
+| group | 220 members: 214 capsules, 5 from source, conary |
+| install | all root checks pass, 221 troves, 25249 `conary verify` differences accepted, 0 unexplained |
+| QEMU | `OK troves=221`, no failed unit |
+| Lima | `limactl shell` works, 221 troves, no failed unit |
+| in the guest | `ldd (GNU libc) 2.44`; rpm has no glibc, libgcc, gmp or mpfr |
+
+### File requirements
+
+The root has 14 different `file:` requirements, all met by capsules:
+
+| Path | Components that require it | Provided by |
+|---|---|---|
+| `/bin/sh` | 24 | bash |
+| `/usr/bin/sh` | 18 | bash |
+| `/usr/bin/bash` | 12 | bash |
+| `/usr/bin/python3` | 11 | python3 |
+| `/usr/bin/systemd-sysusers` | 2 | systemd-sysusers |
+| `/etc/crypto-policies/back-ends/krb5.config` | 1 | crypto-policies |
+| `/sbin/nologin` | 1 | util-linux |
+| `/usr/bin/alternatives` | 1 | alternatives |
+| `/usr/bin/gpg2` | 1 | gnupg2 |
+| `/usr/bin/kernel-install` | 1 | systemd-udev |
+| `/usr/bin/nc` | 1 | netcat |
+| `/usr/bin/pkg-config` | 1 | pkgconf-pkg-config |
+| `/usr/bin/python3.15` | 1 | python3 |
+| `/usr/sbin/useradd` | 1 | shadow-utils |
+
+`/bin/sh` and `/sbin/nologin` are not real paths: `/bin` and `/sbin` are links.
+A package built from source provides `/usr/bin/sh` but cannot provide `/bin/sh`.
+`r.Provides('file: /bin/sh', PATH)` is accepted by Conary and ignores the name: it
+only marks PATH as provided under its own name. Conary needs a change before bash
+and util-linux can come from source. `tests/test_commit_group.py` holds the
+present behaviour: the group fails and names `file: /bin/sh`.

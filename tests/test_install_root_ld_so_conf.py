@@ -1,6 +1,6 @@
 """install-root.sh check 3: --ld-so-conf is passed only for a root with a
-source-built trove. The c3 function text is extracted from the script and run
-with repo_conary, source_built_names, shipped_ld_so_conf and rpm stubbed."""
+package of ours. The c3 function text is extracted from the script and run
+with repo_conary, shipped_ld_so_conf and rpm stubbed."""
 import os
 import re
 import subprocess
@@ -39,10 +39,10 @@ def run_c3(tmp_path, source_built):
         "sys.path.insert(0, %r)\n"
         "runpy.run_path(%r, run_name='__main__')\n"
         % (str(boot / "checks.args"), CHECKS, HERE, CHECKS))
-    names = "echo zlib-ng-compat" if source_built else ":"
+    ours = "zlib-ng-compat=l/1-1-1" if source_built else ""
     script = f"""set -euo pipefail
 export BOOT={boot} ROOT={root} WORK={tmp_path}/work CHECKS={wrapper}
-source_built_names() {{ {names}; }}
+from_source='{ours}'
 shipped_ld_so_conf() {{ touch "$BOOT/shipped.called"; printf 'include ld.so.conf.d/*.conf\\n'; }}
 repo_conary() {{ echo "$*" >> "$BOOT/conary.args"; cat "$BOOT/verify.out"; }}
 rpm() {{ :; }}

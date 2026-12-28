@@ -58,11 +58,11 @@ def test_failed_units(text, want):
 
 
 @pytest.mark.parametrize("text, want", [
-    ("", 2),
-    ("a\t0\n", 3),
-    ("a\t0\n\nb\t0\n", 4),     # blank lines are not troves
-    ("a\t0\nb\t0", 4),
-    ("a\t0\n  \t\nb\t0\n", 4),
+    ("", 1),
+    ("a=l/1\n", 2),
+    ("a=l/1\n\nb=l/1\n", 3),     # blank lines are not troves
+    ("a=l/1\nb=l/1", 3),
+    ("a=l/1\n  \t\nb=l/1\n", 3),
 ])
 def test_expected_troves(text, want):
     assert bc.expected_troves(text) == want
@@ -124,8 +124,8 @@ def test_cli_check_reads_invalid_utf8(tmp_path):
 
 
 def test_cli_expected_and_same_count_and_yaml(tmp_path):
-    m = tmp_path / "m.tsv"
-    m.write_text("a\t0\nb\t0\n")
+    m = tmp_path / "members.txt"
+    m.write_text("a=l/1\nb=l/1\nconary=l/1\n")
     assert cli("expected", str(m)).stdout == "4\n"
     assert cli("same-count", " 4\n", "4").returncode == 0
     assert cli("same-count", "5", "4").returncode == 1
@@ -170,7 +170,7 @@ def test_an_open_control_string_does_not_swallow_later_lines():
 
 @pytest.mark.parametrize("extra, want", [([], "4"), (["4"], "8")])
 def test_cli_expected_with_extra_troves(tmp_path, extra, want):
-    (tmp_path / "m").write_text("a\nb\n")
+    (tmp_path / "m").write_text("a\nb\nc\n")
     p = subprocess.run([sys.executable, bc.__file__, "expected",
                         str(tmp_path / "m")] + extra,
                        capture_output=True, text=True)

@@ -26,7 +26,6 @@ give the same version and any change gives a new one.
 """
 import hashlib
 import os
-import re
 import sys
 
 import capsule_state
@@ -38,35 +37,10 @@ GROUP_NAME = "group-warren-test"
 CLASS_NAME = "GroupWarrenTest"
 BASE = (group_state.GROUP_NAME, group_state.DEFAULT_LABEL)
 
-# a line of rq --full-versions: NAME=/label/version, indented below a group
-LINE_RE = re.compile(r"^(?P<indent>\s*)(?P<name>[^=\s:]+)="
-                     r"/(?P<label>[^/\s]+)/(?P<ver>[^/\s\[]+)\Z")
-
 
 def members(services_text):
     """[(name, label)]: group-bootstrap, then the packages of services.txt."""
     return [BASE] + source_state.read_stage_list(services_text, "test")
-
-
-def _lines(text):
-    out = []
-    for line in text.splitlines():
-        if not line.strip():
-            continue
-        m = LINE_RE.match(line)
-        if not m or not source_state.FULL_RE.match(m.group("ver")):
-            raise ValueError("cannot parse rq line: %r" % line)
-        out.append(m)
-    return out
-
-
-def pin(rq_text, name, label):
-    """The one full version of NAME on LABEL that rq printed."""
-    found = [m for m in _lines(rq_text) if not m.group("indent")]
-    if len(found) != 1 or found[0].group("name", "label") != (name, label):
-        raise ValueError("want exactly one %s on %s, rq printed %r"
-                         % (name, label, rq_text))
-    return found[0].group("ver")
 
 
 def pins(services_text, rqdir):
@@ -74,7 +48,7 @@ def pins(services_text, rqdir):
     out = []
     for name, label in members(services_text):
         with open(os.path.join(rqdir, "rq-%s.txt" % name)) as fh:
-            out.append((name, label, pin(fh.read(), name, label)))
+            out.append((name, label, group_state.pin(fh.read(), name, label)))
     return out
 
 
@@ -122,13 +96,7 @@ def plan(version, rq_text, label=LABEL):
 
 def verify(pinned, troves_text, label=LABEL):
     """Problems of the cooked group's member list against the pins."""
-    found = _lines(troves_text)
-    top = [m.group("name", "label") for m in found if not m.group("indent")]
-    if top != [(GROUP_NAME, label)]:
-        raise ValueError("want the one line %s on %s, got %r"
-                         % (GROUP_NAME, label, top))
-    have = sorted(m.group("name", "label", "ver")
-                  for m in found if m.group("indent"))
+    have = group_state.group_members(troves_text, GROUP_NAME, label)
     want = sorted(pinned)
     return (["missing: %s=%s/%s" % p for p in want if p not in have]
             + ["extra: %s=%s/%s" % p for p in have if p not in want]

@@ -74,7 +74,7 @@ TROVE_RE = re.compile(r"^(?P<indent>\s*)(?P<name>[^=\s]+)="
 FULL_RE = re.compile(r"^(?P<up>[A-Za-z0-9._+~^]+)-(?P<src>\d+)-(?P<bld>\d+)\Z")
 
 
-def _lines(text):
+def list_lines(text):
     """The lines of a list file without comments and blank lines."""
     for raw in text.splitlines():
         line = raw.split("#", 1)[0].strip()
@@ -85,7 +85,7 @@ def _lines(text):
 def read_names(text):
     """Names of a source-built.txt: one per line, '#' starts a comment."""
     names = []
-    for line in _lines(text):
+    for line in list_lines(text):
         if not NAME_RE.match(line):
             raise ValueError("bad name in the source-built list: %r" % line)
         names.append(line)
@@ -129,7 +129,7 @@ def _list_entries(text, stage, kinds):
     """[(name, kind)] of a stage list: ``NAME [KIND]`` per line, '#' starts a
     comment; KIND is one of ``kinds``, the first the default."""
     out = []
-    for line in _lines(text):
+    for line in list_lines(text):
         parts = line.split()
         name = parts[0]
         kind = parts[1] if len(parts) == 2 else kinds[0]
@@ -396,7 +396,7 @@ def read_allowed_capsules(text):
     """{name: None or the packages it is allowed for} of
     fedora-build-capsules.txt: ``NAME [PACKAGE...]``, '#' starts a comment."""
     allowed = {}
-    for line in _lines(text):
+    for line in list_lines(text):
         name, *packages = line.split()
         if not all(NAME_RE.match(n) for n in [name] + packages):
             raise ValueError("bad line in the list of allowed capsules: %r"

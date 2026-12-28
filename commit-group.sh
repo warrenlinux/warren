@@ -1,8 +1,15 @@
 #!/bin/bash
-# Generate, commit and cook group-bootstrap: the 220 capsules plus conary.
+# Generate, commit and cook group-bootstrap: the capsules of the manifest, our
+# packages in place of the capsules that image-sources.txt names, and conary.
 #
 # Usage (in the container):  commit-group.sh WORKDIR
-#   devenv/run bash /distro/commit-group.sh /distro/work
+#   devenv/run env REPO_MODE=hosted DRY_RUN=1 bash /distro/commit-group.sh /distro/work
+#   devenv/run env REPO_MODE=hosted bash /distro/commit-group.sh /distro/work
+#
+# DRY_RUN=1 cooks the recipe FILE into $DRY_DIR/group-bootstrap.ccs and commits
+# nothing.  Both runs write WORKDIR/group-bootstrap/: the recipe and
+# members.txt, NAME=label/version of each member, which install-root.sh and
+# boot-vm.sh compare the root and the guest with.
 #
 # WORKDIR holds manifest.tsv.  The recipe is generated into
 # WORKDIR/group-bootstrap/group-bootstrap.recipe (group_state.py render): one
@@ -12,8 +19,11 @@
 # the cooked conary.  The group version is a content digest (group_state.py
 # version): the same content prints "skip", a changed manifest, conary or
 # recipe setting recooks.  Dependency checking and path-conflict checking are
-# on (see docs/build-notes.md).  After the cook the group's members must be the
-# manifest names plus conary.  Log: $BOOT/logs/group.log.
+# on (see docs/build-notes.md).  After the cook the group's members must be
+# exactly the pinned ones.  In local mode there are no builds of our own and
+# every member is a capsule.
+#
+# Environment: DRY_DIR (/build/bootstrap-dry).  Log: $BOOT/logs/group.log.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -26,6 +36,12 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [ -d "$1" ] || { echo "no directory $1" >&2; exit 2; }
 WORK=$(cd "$1" && pwd)
 MANIFEST=$WORK/manifest.tsv
+# anything but these is refused: a mistyped dry run must not commit
+case ${DRY_RUN:-0} in
+0 | 1) ;;
+*) echo "commit-group: DRY_RUN must be 0 or 1, not '$DRY_RUN'" >&2; exit 2 ;;
+esac
+: "${DRY_DIR:=/build/bootstrap-dry}"
 [ -f "$MANIFEST" ] || { echo "no manifest $MANIFEST" >&2; exit 2; }
 STATE=$HERE/group_state.py
 OUT=$WORK/group-bootstrap
@@ -54,70 +70,61 @@ conary_version=$(python3 "$STATE" conary "$REPO_LABEL" ${head_version:+"$head_ve
 if [ "$conary_version" != "$head_version" ]; then
     echo "commit-group: WARNING: conary on the label is $conary_version, the checkout at $SRC is ${head_version:-unknown}; the group pins the label's" >&2
 fi
-# Source-built members (source-built.txt, build-source.sh): same name and upstream
-# version as the capsule, so the group pins the full version of the build that
-# is not a capsule, which also changes the digest.  No source build on the
-# label in local mode (the source stage is skipped there): the capsule stays;
-# in hosted mode that is an error, and so is a failed query.
-pins=()
-while read -r sname; do
-    upstream=$(python3 "$STATE" upstream "$MANIFEST" "$sname" 2> /dev/null) || {
-        echo "commit-group: $sname (source-built.txt) is not in $MANIFEST; not pinning it" >&2
-        continue
-    }
-    qrc=0
-    repo_conary rq "$sname" --troves --all-versions --install-label "$REPO_LABEL" \
-        > "$BOOT/rq-source-$sname.txt" 2> "$BOOT/rq-source-$sname.err" || qrc=$?
-    case $(python3 "$HERE/source_state.py" query-status "$qrc" "$BOOT/rq-source-$sname.err") in
-    ok) ;;
-    notfound) : > "$BOOT/rq-source-$sname.txt" ;;
-    *)
-        cat "$BOOT/rq-source-$sname.err" >&2
-        echo "commit-group: the query for $sname on $REPO_LABEL failed (exit $qrc); not pinning the capsule instead" >&2
-        exit 1 ;;
-    esac
-    full=$(python3 "$HERE/source_state.py" version "$sname" "$upstream" "$BOOT/rq-source-$sname.txt")
-    # hosted: the source stage has run, so the build must be there
-    python3 "$HERE/source_state.py" require-build "$REPO_MODE" "$sname" "$full" || exit 1
-    if [ -n "$full" ]; then
-        pins+=(--source "$sname=$full")
-        echo "commit-group: $sname is source-built: $full"
-    fi
-done < <(python3 "$HERE/source_state.py" names "$HERE/source-built.txt")
-version=$(python3 "$STATE" ${pins[@]+"${pins[@]}"} version "$MANIFEST" "$conary_version" "$REPO_LABEL")
+# Our packages (image-sources.txt), each pinned to its latest version by
+# Conary's order (no --all-versions).  A failed query stops the script: the
+# capsule is never pinned instead.
+sources=()
+if [ "$REPO_MODE" = hosted ]; then
+    listed=$(python3 "$STATE" sources "$HERE/image-sources.txt")
+    while read -r spec; do
+        repo_conary rq "$spec" --full-versions < /dev/null > "$BOOT/rq-source-${spec%%=*}.txt" || {
+            echo "commit-group: the query for $spec failed" >&2
+            exit 1
+        }
+    done <<< "$listed"
+    sources=(--sources "$HERE/image-sources.txt" "$BOOT")
+fi
+# state COMMAND: group_state.py COMMAND for the members of this run
+state() {
+    python3 "$STATE" ${sources[@]+"${sources[@]}"} "$1" "$MANIFEST" "$conary_version" "$REPO_LABEL"
+}
+version=$(state version)
 echo "commit-group: $GROUP $version (conary $conary_version)"
+
+mkdir -p "$OUT"
+for kind in render members; do
+    case $kind in render) file=$OUT/$GROUP.recipe ;; members) file=$OUT/members.txt ;; esac
+    state "$kind" > "$file.part"
+    mv "$file.part" "$file"
+done
+
+# the dry run ends here: nothing below it is reached
+if [ "${DRY_RUN:-0}" = 1 ]; then
+    group_dry_cook "$GROUP" "$OUT/$GROUP.recipe" "$version" "$DRY_DIR" "$LOG"
+    exit 0
+fi
 
 # the cooked group's members against the manifest; prints the count line
 verify_group() {
-    repo_conary rq "$GROUP=$REPO_LABEL" --troves > "$BOOT/rq-group-troves.txt" &&
-        python3 "$STATE" ${pins[@]+"${pins[@]}"} verify "$MANIFEST" "$conary_version" \
-            < "$BOOT/rq-group-troves.txt"
+    repo_conary rq "$GROUP=$REPO_LABEL" --troves --full-versions \
+        > "$BOOT/rq-group-troves.txt" && state verify < "$BOOT/rq-group-troves.txt"
 }
 
 action=$(python3 "$STATE" plan "$version" "$REPO_LABEL" < "$RQ")
 if [ "$action" = skip ]; then
     echo "commit-group: skip, $GROUP=$version is already on $REPO_LABEL"
-    verify_group || { echo "FAILED $GROUP: members do not match the manifest" >&2; exit 1; }
+    verify_group || { echo "FAILED $GROUP: members do not match the pins" >&2; exit 1; }
     exit 0
 fi
 echo "commit-group: $action"
 
-# every step is chained with && / || return: the caller runs it in an `if`
-do_one() {
-    mkdir -p "$OUT" || return 1
-    python3 "$STATE" ${pins[@]+"${pins[@]}"} render "$MANIFEST" "$conary_version" "$REPO_LABEL" \
-        > "$OUT/$GROUP.recipe.part" &&
-        mv "$OUT/$GROUP.recipe.part" "$OUT/$GROUP.recipe" || return 1
-    group_commit_cook "$GROUP" "$OUT/$GROUP.recipe" "$version" "$action"
-}
-
-if ! do_one > "$LOG" 2>&1; then
+if ! group_commit_cook "$GROUP" "$OUT/$GROUP.recipe" "$version" "$action" > "$LOG" 2>&1; then
     echo "FAILED $GROUP, log $LOG" >&2
     exit 1
 fi
 echo "commit-group: cooked $GROUP=$version, log $LOG"
 if ! verify_group; then
-    echo "FAILED $GROUP: members do not match the manifest" >&2
+    echo "FAILED $GROUP: members do not match the pins" >&2
     exit 1
 fi
 echo "commit-group: cook warnings (count per class, from $LOG):"

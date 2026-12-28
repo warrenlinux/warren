@@ -6,15 +6,15 @@
 #   boot-vm.sh lima IMAGE    Lima (vz) instance; stays up, then is deleted
 #
 # Both runners boot a clone (cp -c) of IMAGE, never IMAGE itself, and remove it
-# on every exit path.  The expected trove count is N+2 from work/manifest.tsv
-# (N RPM capsules + the conary trove + group-bootstrap), never hard-coded.
+# on every exit path.  The expected trove count is that of work/group-bootstrap/members.txt
+# (written by commit-group.sh) plus the group itself, never hard-coded.
 # Exit: 0 ok, 1 FAIL / count mismatch / no poweroff / start failed,
 #       2 usage, 124 timeout.
 #
 # Environment (defaults in parentheses):
 #   WORK (this directory's work/)   logs, clones, the Lima yaml
 #   TIMEOUT (300)                   seconds to the selftest line
-#   EXPECTED (manifest lines + 2)   test override of the expected count only
+#   EXPECTED (members + 1)          test override of the expected count only
 #   POLL (1)  SHUTDOWN_WAIT (60)  KILL_GRACE (5)   seconds
 #   QEMU (qemu-system-aarch64)  QEMU_SHARE (/opt/homebrew/share/qemu)
 #   EDK2_CODE  EDK2_VARS (from QEMU_SHARE)             qemu runner
@@ -62,7 +62,8 @@ IMAGE=$2
 case $runner in qemu | lima) ;; *) usage ;; esac
 case $TIMEOUT in '' | *[!0-9]*) die "TIMEOUT must be a number of seconds" ;; esac
 [ -f "$IMAGE" ] || die "no image $IMAGE"
-[ -f "$WORK/manifest.tsv" ] || die "no $WORK/manifest.tsv (run fetch-rpms.sh)"
+MEMBERS=$WORK/group-bootstrap/members.txt
+[ -s "$MEMBERS" ] || die "no $MEMBERS (run commit-group.sh)"
 IMAGE=$(cd "$(dirname "$IMAGE")" && pwd)/$(basename "$IMAGE")
 mkdir -p "$WORK"
 WORK=$(cd "$WORK" && pwd)
@@ -80,12 +81,12 @@ fi
 if [ -n "${EXPECTED:-}" ]; then
     expected=$EXPECTED
 else
-    expected=$("$PY" "$CHECK" expected "$WORK/manifest.tsv" "$extra")
+    expected=$("$PY" "$CHECK" expected "$MEMBERS" "$extra")
 fi
 if [ "$extra" -eq 0 ]; then
-    say "expecting $expected troves (manifest lines + conary + group-bootstrap)"
+    say "expecting $expected troves (members + group-bootstrap)"
 else
-    say "expecting $expected troves (manifest lines + conary + group-bootstrap + $extra of $BOOT_EXTRAS)"
+    say "expecting $expected troves (members + group-bootstrap + $extra of $BOOT_EXTRAS)"
 fi
 
 # check_started LOG: the units of BOOT_STARTED, when set

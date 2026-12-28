@@ -11,6 +11,7 @@ import os
 import pytest
 
 import scratch_conary
+import group_state
 import service_group as sg
 import source_state
 from script_stub import HERE, run_copy, script_copy
@@ -73,7 +74,7 @@ def test_pins_recipe_and_version(tmp_path):
 ], ids=["nothing", "message", "two", "label", "source-version", "short"])
 def test_pin_refuses_anything_but_one_binary(text):
     with pytest.raises(ValueError):
-        sg.pin(text, "chrony", TEST)
+        group_state.pin(text, "chrony", TEST)
 
 
 def test_extras_leaves_out_group_bootstrap():

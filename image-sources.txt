@@ -1,0 +1,13 @@
+# Packages of repo.warrenlinux.org@warren:1 that the image takes in place of
+# Fedora capsules:
+#
+#   PACKAGE COMPONENT[,COMPONENT...] CAPSULE [CAPSULE...]
+#
+# group-bootstrap (commit-group.sh) installs only the named components of
+# PACKAGE, at its latest version on the label, and leaves the capsules out.
+# Development files, compilers and debug information stay out of the image.
+glibc           runtime,lib,config,data,locale  glibc glibc-common glibc-minimal-langpack
+gcc             lib,data                        libgcc libstdc++ libgomp
+gmp             lib                             gmp
+mpfr            lib                             mpfr
+zlib-ng-compat  lib                             zlib-ng-compat

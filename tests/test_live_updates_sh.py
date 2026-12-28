@@ -231,8 +231,10 @@ def test_an_image_that_cannot_be_cloned_is_never_booted(env, script):
     with open(write_stub, "w") as f:
         f.write("#!/bin/sh\nexit 1\n")
     os.chmod(write_stub, 0o755)
-    with open(os.path.join(env["WORK"], "manifest.tsv"), "w") as f:
-        f.write("one\n")
+    members = os.path.join(env["WORK"], "group-bootstrap", "members.txt")
+    os.makedirs(os.path.dirname(members), exist_ok=True)
+    with open(members, "w") as f:
+        f.write("one=l/1\n")
     env = dict(env, PATH=env["STUB_DIR"] + ":" + env["PATH"])
     args = [] if script == SCRIPT else ["lima", env["WORK"] + "/image.raw"]
     r = subprocess.run(["bash", script] + args, env=env, capture_output=True,

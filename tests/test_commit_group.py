@@ -50,7 +50,7 @@ def test_group_cooks_verifies_and_the_rerun_skips(tmp_path, tiny_rpms):
 
     first = run_group(gw, boot, port)
     assert first.returncode == 0, first.stderr
-    assert "group-bootstrap members: 3 (2 capsules + conary)" in first.stdout
+    assert "group-bootstrap members: 3 (2 capsules + 0 from source + conary)" in first.stdout
     assert "commit-group: cooked group-bootstrap=" in first.stdout
     recipe = (gw / "group-bootstrap" / "group-bootstrap.recipe").read_text()
     assert "r.add('aaa-one', 'localhost@bootstrap:fc45/1.0')" in recipe
@@ -64,7 +64,7 @@ def test_group_cooks_verifies_and_the_rerun_skips(tmp_path, tiny_rpms):
     second = run_group(gw, boot, port)
     assert second.returncode == 0, second.stderr
     assert "commit-group: skip, group-bootstrap=" in second.stdout
-    assert "group-bootstrap members: 3 (2 capsules + conary)" in second.stdout
+    assert "group-bootstrap members: 3 (2 capsules + 0 from source + conary)" in second.stdout
     assert no_listener(port)
 
     # the capsule stage still accepts the group on the label
@@ -88,22 +88,65 @@ def test_manifest_change_resyncs_the_group(tmp_path, tiny_rpms):
     # the cooked bbb-two is now an extra member of the label, not of the group
     assert second.returncode == 0, second.stderr
     assert "commit-group: resync" in second.stdout
-    assert "group-bootstrap members: 2 (1 capsules + conary)" in second.stdout
+    assert "group-bootstrap members: 2 (1 capsules + 0 from source + conary)" in second.stdout
 
 
 @pytest.mark.slow
+@pytest.mark.parametrize("requires,named", [
+    ("no-such-capability", "no-such-capability"),
+    # a capsule built against a newer glibc than ours: the symbol is named
+    ("libc.so.6(GLIBC_2.99)(64bit)", "GLIBC_2.99")])
 def test_unresolved_dependency_fails_the_cook_and_is_not_resolved(
-        tmp_path, tiny_rpms):
+        tmp_path, tiny_rpms, requires, named):
     work, boot, port = cooked(
         tmp_path, tiny_rpms, ["aaa-one", "conary"],
-        requires={"aaa-one": ["no-such-capability"]})
+        requires={"aaa-one": [requires]})
     gw = group_workdir(tmp_path, work)
     result = run_group(gw, boot, port)
     assert result.returncode != 0
     assert "FAILED group-bootstrap, log " in result.stderr
     log = (boot / "logs" / "group.log").read_text()
     assert "Dependency failure" in log
-    assert "no-such-capability" in log
+    assert named in log
+    assert no_listener(port)
+
+
+# a package that is not a capsule, with /usr/bin/sh as a link to its program
+SHELL_RECIPE = """class Shell(PackageRecipe):
+    name = 'bbb-two'
+    version = '1.0'
+    clearBuildReqs()
+
+    def setup(r):
+        r.Create('%(bindir)s/bash', contents='x', mode=0o755)
+        r.Symlink('bash', '%(bindir)s/sh')
+"""
+COOK = """set -e
+. "$0/lib/repo.sh"; . "$0/lib/group_commit.sh"
+repo_init; trap repo_stop EXIT; repo_start
+group_commit_cook bbb-two "$1" 1.0 full
+"""
+
+
+@pytest.mark.slow
+def test_usr_bin_sh_does_not_satisfy_bin_sh(tmp_path, tiny_rpms):
+    """Fedora's capsules need file: /bin/sh.  A package with /usr/bin/sh does
+    not provide that path, and the group says so instead of passing."""
+    work, boot, port = cooked(tmp_path, tiny_rpms, ["aaa-one", "conary"],
+                              requires={"aaa-one": ["/bin/sh"]})
+    recipe = tmp_path / "bbb-two.recipe"
+    recipe.write_text(SHELL_RECIPE)
+    env = dict(os.environ, BOOT=str(boot), REPO_PORT=str(port))
+    p = subprocess.run(["bash", "-c", COOK, HERE, str(recipe)], env=env,
+                       capture_output=True, text=True, timeout=300)
+    assert p.returncode == 0, p.stdout + p.stderr
+    gw = group_workdir(tmp_path, work)
+    entries = manifest.read_manifest(str(gw / "manifest.tsv"))
+    manifest.write_manifest(entries + [entries[0]._replace(name="bbb-two")],
+                            str(gw / "manifest.tsv"))
+    result = run_group(gw, boot, port)
+    assert result.returncode != 0
+    assert "file: /bin/sh" in (boot / "logs" / "group.log").read_text()
     assert no_listener(port)
 
 

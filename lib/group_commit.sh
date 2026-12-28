@@ -1,7 +1,26 @@
 # shellcheck shell=bash
 # Put a generated group recipe on the build label and cook the group, for
 # commit-group.sh and commit-test-group.sh.  Source it after lib/repo.sh; it
-# defines a function and does nothing else.
+# defines functions and does nothing else.
+
+# group_dry_cook GROUP RECIPE VERSION DIR LOG: cook the recipe FILE into
+# DIR/GROUP.ccs; nothing is committed
+group_dry_cook() {
+    local group=$1 recipe=$2 version=$3 dir=$4 log=$5 scratch=$BOOT/tmp/dry-$1
+    rm -rf "${scratch:?}"
+    mkdir -p "$scratch" "$dir" || return 1
+    rm -f "${dir:?}/$group.ccs"
+    cp "$recipe" "$scratch"/ || return 1
+    # a recipe FILE: cvc writes a changeset and commits nothing
+    if ! (cd "$scratch" && repo_cvc cook "./$group.recipe") > "$log" 2>&1; then
+        tail -40 "$log" >&2
+        echo "FAILED $group (dry run), log $log" >&2
+        return 1
+    fi
+    mv "$scratch/$group-$version.ccs" "$dir/$group.ccs" || return 1
+    rm -rf "${scratch:?}"
+    echo "dry run, nothing committed: $dir/$group.ccs"
+}
 
 # group_commit_cook GROUP RECIPE VERSION ACTION: ACTION is the plan: full (new
 # source), resync (new commit of the source) or cook (the source is there).

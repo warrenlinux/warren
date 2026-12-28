@@ -5,20 +5,21 @@
 #   devenv/run --root bash /distro/install-root.sh /distro/work [--force]
 #
 # Needs the repository filled by commit-capsules.sh, commit-conary.sh and
-# commit-group.sh.  ROOT is /build/root (the ROOT environment variable
+# commit-group.sh, and the members.txt the last one wrote.  ROOT is /build/root (the ROOT environment variable
 # overrides it, for the tests).  It must be absent or empty; --force removes
 # and recreates it (lib/root_guard.sh; nothing else is ever removed).
 #
 # Runs `conary update group-bootstrap=LABEL --root ROOT` with dependency
 # checking on (no --no-deps, no --resolve), then the checks of root_checks.py:
-#   1. conary query --root lists manifest lines + 2 troves
-#   2. rpm --root -qa NEVRAs equal the manifest's (source-built packages,
-#      source-built.txt, installed as non-capsule troves, have no rpm entry)
+#   1. conary query --root lists the members and the group
+#   2. rpm --root -qa NEVRAs equal the manifest's, without the capsules that our
+#      packages replace (image-sources.txt), and each of ours is installed at
+#      the version the group pins
 #   3. conary verify --all --root: no difference except rpm %ghost files and
 #      the accepted ones (root_checks.py ACCEPTED, each with its reason)
 #   4. /etc/passwd and /etc/group hold root, sshd and the systemd-* users
 #   5. chroot conary --version prints the version, chroot conary query lists
-#      manifest lines + 2 troves
+#      the same number of troves
 # Every check is run and printed; the exit status is 1 if any failed.
 # On success it writes the marker $ROOT.ok (removed first thing on every run);
 # make-image.sh needs it.
@@ -68,6 +69,8 @@ done
 WORK=$(cd "${args[0]}" && pwd)
 MANIFEST=$WORK/manifest.tsv
 [ -f "$MANIFEST" ] || { echo "no manifest $MANIFEST" >&2; exit 2; }
+MEMBERS=$WORK/group-bootstrap/members.txt
+[ -s "$MEMBERS" ] || { echo "no $MEMBERS (run commit-group.sh)" >&2; exit 2; }
 [ "$(id -u)" -eq 0 ] || { echo "install-root: run as root (devenv/run --root)" >&2; exit 2; }
 ROOT=${ROOT:-/build/root}
 CHECKS=$HERE/root_checks.py
@@ -89,8 +92,10 @@ if [ -n "${ROOT_CHANGESET:-}" ]; then
     esac || { echo "install-root: ROOT_CHANGESET must be an absolute path of a changeset file, not '$ROOT_CHANGESET'" >&2; exit 2; }
     TARGET=$ROOT_CHANGESET
 fi
-# group-bootstrap's root holds the manifest, conary and the group
-troves=$((2 + ${#extras[@]}))
+# group-bootstrap's root holds the members and the group
+troves=$((1 + ${#extras[@]}))
+
+from_source=$(python3 "$CHECKS" from-source "$MEMBERS")
 
 # a failed or interrupted install must not leave a root that looks complete
 root_ok_clear "$ROOT"
@@ -136,32 +141,25 @@ check() {
 # failure fails the check instead of being hidden in a pipe
 c1() {
     repo_conary query --root "$ROOT" > "$BOOT/logs/ir-query.txt" &&
-        python3 "$CHECKS" count "$MANIFEST" "$troves" < "$BOOT/logs/ir-query.txt"
+        python3 "$CHECKS" count "$MEMBERS" "$troves" < "$BOOT/logs/ir-query.txt"
 }
-# The names of source-built.txt that the root holds as ordinary troves (no :rpm
-# component) have no rpm database entry; this is read from the root, not from a
-# mode, so a root with the capsule is checked in full.
-source_built_names() {
-    local n
-    while read -r n; do
-        [ -n "$n" ] || continue
-        repo_conary query "$n" --troves --root "$ROOT" 2> /dev/null |
-            python3 "$CHECKS" source-built "$n" && echo "$n"
-    done < <(python3 "$HERE/source_state.py" names "$HERE/source-built.txt")
-    return 0
+# installed_at SPEC...: each trove is installed once, at its version where the
+# spec, NAME[=label/version], gives one
+installed_at() {
+    local spec bad=0
+    for spec in "$@"; do
+        repo_conary query "${spec%%=*}" --full-versions --root "$ROOT" \
+            > "$BOOT/logs/ir-extra.txt" &&
+            python3 "$CHECKS" pinned "$spec" < "$BOOT/logs/ir-extra.txt" || bad=1
+    done
+    return "$bad"
 }
 c2() {
-    local excl want
-    excl=$(source_built_names) || return 1
-    # hosted: the source stage ran, so every name of source-built.txt must be
-    # installed as a build from source, not as the Fedora capsule
-    if [ "$REPO_MODE" = hosted ]; then
-        mapfile -t want < <(python3 "$HERE/source_state.py" names "$HERE/source-built.txt")
-        python3 "$CHECKS" require-source-built "${want[@]}" <<< "$excl" || return 1
-    fi
+    # shellcheck disable=SC2086 # the specs are words
     rpm --root "$ROOT" -qa --qf '%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\n' \
         > "$BOOT/logs/ir-rpmqa.txt" &&
-        python3 "$CHECKS" nevra-diff "$MANIFEST" ${excl:+--exclude $excl} < "$BOOT/logs/ir-rpmqa.txt"
+        python3 "$CHECKS" nevra-diff "$MANIFEST" "$MEMBERS" < "$BOOT/logs/ir-rpmqa.txt" &&
+        installed_at $from_source
 }
 # The shipped /etc/ld.so.conf of glibc, from the rpm of the work directory
 shipped_ld_so_conf() {
@@ -178,9 +176,9 @@ verify_nonempty=
 [ ${#extras[@]} -eq 0 ] || verify_nonempty=1
 c3() {
     local vrc=0 ldopt=()
-    # /etc/ld.so.conf is explained only for a root with a source-built trove
-    # and the file equal to the shipped one plus the /usr/lib64 line
-    if [ -n "$(source_built_names)" ]; then
+    # /etc/ld.so.conf is explained only for a root with a package of ours and
+    # the file equal to the shipped one plus the lines Conary adds
+    if [ -n "$from_source" ]; then
         shipped_ld_so_conf > "$BOOT/logs/ir-ld.so.conf.shipped" || {
             echo "cannot read glibc's shipped /etc/ld.so.conf from $WORK/rpms" >&2
             return 1
@@ -209,20 +207,11 @@ c5() {
     chroot "$ROOT" conary --version > "$BOOT/logs/ir-version.txt" 2>&1 &&
         python3 "$CHECKS" version 2.5.9 < "$BOOT/logs/ir-version.txt" &&
         chroot "$ROOT" conary query > "$BOOT/logs/ir-chroot-query.txt" 2>&1 &&
-        python3 "$CHECKS" count "$MANIFEST" "$troves" < "$BOOT/logs/ir-chroot-query.txt"
+        python3 "$CHECKS" count "$MEMBERS" "$troves" < "$BOOT/logs/ir-chroot-query.txt"
 }
-# each extra trove is installed once, at its version where the file gives one
-c6() {
-    local spec bad=0
-    for spec in "${extras[@]}"; do
-        repo_conary query "${spec%%=*}" --full-versions --root "$ROOT" \
-            > "$BOOT/logs/ir-extra.txt" &&
-            python3 "$CHECKS" pinned "$spec" < "$BOOT/logs/ir-extra.txt" || bad=1
-    done
-    return "$bad"
-}
+c6() { installed_at "${extras[@]}"; }
 c7() { python3 "$CHECKS" service-root "$ROOT"; }
-check "1 conary query --root lists manifest + $troves troves" c1
+check "1 conary query --root lists the members + $troves troves" c1
 check "2 rpm -qa NEVRAs equal the manifest" c2
 check "3 conary verify $verify_what: only accepted differences" c3
 check "4 /etc/passwd and /etc/group" c4

@@ -161,15 +161,17 @@ def test_read_colon_file_rejects_a_malformed_line(tmp_path):
 def test_cli_exit_codes(tmp_path, monkeypatch, capsys):
     mf = tmp_path / "m.tsv"
     manifest.write_manifest(ENTRIES, str(mf))
+    mem = tmp_path / "members.txt"
+    mem.write_text("".join("%s=a@b:c/1\n" % e.name for e in ENTRIES))
     monkeypatch.setattr(sys, "stdin", io.StringIO(GOOD))
-    assert rc.main(["nevra-diff", str(mf)]) == 0
+    assert rc.main(["nevra-diff", str(mf), str(mem)]) == 0
     monkeypatch.setattr(sys, "stdin", io.StringIO(GOOD + "x\t0\t1\t1\tnoarch\n"))
-    assert rc.main(["nevra-diff", str(mf)]) == 1
+    assert rc.main(["nevra-diff", str(mf), str(mem)]) == 1
     assert "extra   x-0:1-1.noarch" in capsys.readouterr().out
     monkeypatch.setattr(sys, "stdin", io.StringIO("a\nb\nc\nd\n"))
-    assert rc.main(["count", str(mf), "2"]) == 0
+    assert rc.main(["count", str(mem), "2"]) == 0
     monkeypatch.setattr(sys, "stdin", io.StringIO("a\nb\nc\n"))
-    assert rc.main(["count", str(mf), "2"]) == 1
+    assert rc.main(["count", str(mem), "2"]) == 1
     gh = tmp_path / "ghosts"
     gh.write_text(GHOSTS)
     monkeypatch.setattr(sys, "stdin", io.StringIO(
@@ -189,49 +191,58 @@ def test_cli_exit_codes(tmp_path, monkeypatch, capsys):
     assert rc.main(["bogus"]) == 2
 
 
-# ---- source-built names (6.9) -------------------------------------------------
+# ---- our packages in place of capsules --------------------------------------
 
-def test_nevra_diff_excludes_a_source_built_name_the_rpmdb_does_not_hold():
-    qa = "bash\t0\t5.3\t1.fc45\taarch64\n"
-    assert rc.nevra_diff(ENTRIES, qa) == (["tzdata-2:2026a-1.fc45.noarch"], [])
-    assert rc.nevra_diff(ENTRIES, qa, exclude={"tzdata"}) == ([], [])
-
-
-def test_an_excluded_name_that_is_in_the_rpmdb_is_still_compared():
-    # an exclusion only forgives a missing rpm, not a wrong one
-    qa = GOOD.replace("2026a", "2026b")
-    missing, extra = rc.nevra_diff(ENTRIES, qa, exclude={"tzdata"})
-    assert extra == ["tzdata-2:2026b-1.fc45.noarch"]
-    assert missing == ["tzdata-2:2026a-1.fc45.noarch"]
+MEMBERS = ("bash=localhost@bootstrap:fc45/5.3\n"
+           "conary=localhost@bootstrap:fc45/2.5.9_git1\n"
+           "tzdata=repo.warrenlinux.org@warren:1/2026a-1-1\n")
 
 
-def test_cli_exclude(tmp_path, monkeypatch, capsys):
-    mf = tmp_path / "m.tsv"
+def test_members_file():
+    members = rc.read_members(MEMBERS)
+    assert rc.from_source(members) == [
+        "tzdata=repo.warrenlinux.org@warren:1/2026a-1-1"]
+    for bad in ("", "bash\n", "bash=x\n", "bash=a/b/c\n",
+                "bash=a/1\nbash=a/2\n"):
+        with pytest.raises(ValueError):
+            rc.read_members(bad)
+
+
+def test_nevra_diff_wants_no_rpm_of_a_replaced_capsule():
+    bash = "bash\t0\t5.3\t1.fc45\taarch64\n"
+    members = rc.read_members(MEMBERS)
+    assert rc.nevra_diff(ENTRIES, bash) == (["tzdata-2:2026a-1.fc45.noarch"], [])
+    assert rc.nevra_diff(ENTRIES, bash, members) == ([], [])
+    # the capsule is there after all, and a capsule under another name
+    assert rc.nevra_diff(ENTRIES, GOOD, members) == (
+        [], ["tzdata-2:2026a-1.fc45.noarch"])
+    del members["tzdata"]
+    assert rc.nevra_diff(ENTRIES, bash, members) == ([], [])
+    assert rc.nevra_diff(ENTRIES, "", members)[0] == ["bash-0:5.3-1.fc45.aarch64"]
+
+
+def test_cli_members(tmp_path, monkeypatch, capsys):
+    mf, mem = tmp_path / "m.tsv", tmp_path / "members.txt"
     manifest.write_manifest(ENTRIES, str(mf))
-    qa = "bash\t0\t5.3\t1.fc45\taarch64\n"
-    monkeypatch.setattr(sys, "stdin", io.StringIO(qa))
-    assert rc.main(["nevra-diff", str(mf)]) == 1
-    monkeypatch.setattr(sys, "stdin", io.StringIO(qa))
-    assert rc.main(["nevra-diff", str(mf), "--exclude", "tzdata"]) == 0
-    assert "excluded 1 source-built" in capsys.readouterr().out
-    monkeypatch.setattr(sys, "stdin", io.StringIO(qa))
-    assert rc.main(["nevra-diff", str(mf), "--exclude", "nope"]) == 1
-
-
-def test_source_built_in_root_picks_names_conary_holds_without_an_rpm():
-    # conary query --troves lists :rpm for a capsule, other components otherwise
-    capsule = "zlib-ng-compat=2.3.3-1-1\n  zlib-ng-compat:rpm=2.3.3-1-1\n"
-    built = "zlib-ng-compat=2.3.3-2-1\n  zlib-ng-compat:lib=2.3.3-2-1\n"
-    assert rc.source_built_installed(capsule, "zlib-ng-compat") is False
-    assert rc.source_built_installed(built, "zlib-ng-compat") is True
-    assert rc.source_built_installed("", "zlib-ng-compat") is False
+    mem.write_text(MEMBERS)
+    for qa, code in (("bash\t0\t5.3\t1.fc45\taarch64\n", 0), (GOOD, 1)):
+        monkeypatch.setattr(sys, "stdin", io.StringIO(qa))
+        assert rc.main(["nevra-diff", str(mf), str(mem)]) == code
+    assert "from source 1" in capsys.readouterr().out
+    assert rc.main(["from-source", str(mem)]) == 0
+    assert capsys.readouterr().out == \
+        "tzdata=repo.warrenlinux.org@warren:1/2026a-1-1\n"
+    for lines, code in ((4, 0), (3, 1), (5, 1)):
+        monkeypatch.setattr(sys, "stdin", io.StringIO("x=1\n" * lines))
+        assert rc.main(["count", str(mem), "1"]) == code
 
 
 def test_ld_so_conf_content_check():
     assert rc.ld_so_conf_ok(SHIPPED_LD, SHIPPED_LD + "/usr/lib64\n")
+    assert rc.ld_so_conf_ok(SHIPPED_LD, SHIPPED_LD + "/usr/lib64\n/usr/lib\n")
     assert rc.ld_so_conf_ok(SHIPPED_LD.rstrip("\n"), SHIPPED_LD + "/usr/lib64\n")
     for bad in (SHIPPED_LD, "", SHIPPED_LD + "/usr/lib64\n/opt/x\n",
-                SHIPPED_LD + "/opt/x\n", "/usr/lib64\n" + SHIPPED_LD,
+                SHIPPED_LD + "/usr/lib\n", SHIPPED_LD + "/opt/x\n", "/usr/lib64\n" + SHIPPED_LD,
                 SHIPPED_LD + "/usr/lib64\n/usr/lib64\n"):
         assert not rc.ld_so_conf_ok(SHIPPED_LD, bad)
 
@@ -240,7 +251,7 @@ def test_ld_so_conf_is_accepted_only_when_the_root_checks_out():
     ok, bad = rc.classify_verify([("Mod", "/etc/ld.so.conf")], set(),
                                  allow_ld_so_conf=True)
     assert ok and not bad
-    assert "ldconfig" in ok[0][2]
+    assert "shared library" in ok[0][2]
     # capsule-only root, or other content: not explained
     ok, bad = rc.classify_verify([("Mod", "/etc/ld.so.conf")], set())
     assert bad == [("Mod", "/etc/ld.so.conf")] and not ok
@@ -271,18 +282,6 @@ def test_cli_ld_so_conf_accepted_and_rejected(tmp_path, monkeypatch, capsys):
     assert _classify(tmp_path, monkeypatch, capsys, good + "/evil\n", "x") == 1
     # no source-built trove in the root: the option is not given
     assert _classify(tmp_path, monkeypatch, capsys, good) == 1
-
-
-def test_require_source_built_reports_names_missing_from_the_root(
-        monkeypatch, capsys):
-    assert rc.missing_source_built("zlib-ng-compat\n", ["zlib-ng-compat"]) == []
-    assert rc.missing_source_built("", ["zlib-ng-compat", "x"]) == [
-        "zlib-ng-compat", "x"]
-    monkeypatch.setattr(sys, "stdin", io.StringIO("zlib-ng-compat\n"))
-    assert rc.main(["require-source-built", "zlib-ng-compat"]) == 0
-    monkeypatch.setattr(sys, "stdin", io.StringIO(""))
-    assert rc.main(["require-source-built", "zlib-ng-compat"]) == 1
-    assert "zlib-ng-compat is not installed" in capsys.readouterr().err
 
 
 # captured from `conary query NAME --full-versions --root` of an installed root

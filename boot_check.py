@@ -5,10 +5,10 @@
                                        exit 0 ok, 1 FAIL/mismatch/duplicate,
                                        3 no result line yet
   boot_check.py failed-units LOG       "none", "a.service,b.socket" or "unknown"
-  boot_check.py expected MANIFEST [EXTRA]
-                                       troves in the group: manifest lines + 2
-                                       (the conary trove and group-bootstrap),
-                                       plus EXTRA of another group
+  boot_check.py expected MEMBERS [EXTRA]
+                                       troves in the root: the lines of
+                                       members.txt (commit-group.sh) and the
+                                       group, plus EXTRA of another group
   boot_check.py started LOG UNIT...    exit 0 when the serial log says
                                        "Started UNIT" for each and the failed
                                        units are none, else 1
@@ -89,9 +89,9 @@ def not_started(text, units):
     return problems
 
 
-def expected_troves(manifest):
-    """The RPMs of the manifest, plus the conary trove and group-bootstrap."""
-    return sum(1 for line in manifest.splitlines() if line.strip()) + 2
+def expected_troves(members):
+    """The members of group-bootstrap (members.txt) and the group itself."""
+    return sum(1 for line in members.splitlines() if line.strip()) + 1
 
 
 def same_count(got, expected):

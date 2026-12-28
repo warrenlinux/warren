@@ -3,8 +3,8 @@
 A byte copy of the script runs against a stub lib/repo.sh and PATH stubs for
 id (so the root gate passes unprivileged), rpm and chroot; see script_stub.py.
 The fixture is green in local mode (the positive control), so each failure
-test fails only through the guard it names.  The source-built name s is
-installed as a capsule, so check 3 never needs glibc's rpm.
+test fails only through the guard it names.  Every member is a capsule unless a
+test says otherwise, so check 3 never needs glibc's rpm.
 """
 import os
 import subprocess
@@ -40,8 +40,7 @@ repo_conary() {
     "verify group-warren-test --root $ROOT" | "verify --all --root $ROOT")
         [ -n "${VERIFY_EMPTY:-}" ] || cat "$BOOT/stub-verify.txt" ;;
     "query --root $ROOT") cat "$BOOT/stub-query.txt" ;;
-    "query s --troves --root $ROOT") printf 's=2.0-1-1\n  s:rpm=2.0-1-1\n' ;;
-    "query aaa --troves --root $ROOT") printf 'aaa=1.0-1-1\n  aaa:rpm=1.0-1-1\n' ;;
+    "query s --full-versions --root $ROOT") echo "s=/$S_INSTALLED" ;;
     *) return 99 ;;
     esac
 }
@@ -56,15 +55,19 @@ TOOLS = {
 
 
 def run_script(tmp_path, mode, update_rc=0, stale_marker=False, verify="",
-               extra_query=(), stub_root=None, env_extra=None):
+               extra_query=(), stub_root=None, env_extra=None, s_member=None,
+               s_rpm=True):
     """Run install-root.sh; returns (process, calls.log text, ROOT.ok path)."""
     w = script_copy(tmp_path, "install-root.sh", STUB_REPO,
                     links=("lib/root_guard.sh", "root_checks.py",
                            "source_state.py"))
-    (w / "source-built.txt").write_text("s\n")
     work = tmp_path / "work"
     work.mkdir()
     manifest.write_manifest(ENTRIES, str(work / "manifest.tsv"))
+    (work / "group-bootstrap").mkdir()
+    (work / "group-bootstrap" / "members.txt").write_text(
+        "aaa=%s/1.0\ns=%s\nconary=%s/2.5.9\n"
+        % (LABEL, s_member or LABEL + "/2.0", LABEL))
     boot = tmp_path / "boot"
     boot.mkdir()
     (boot / "stub-query.txt").write_text(
@@ -77,7 +80,7 @@ def run_script(tmp_path, mode, update_rc=0, stale_marker=False, verify="",
     (boot / "stub-rpmqa.txt").write_text(
         "".join("%s\t%s\t%s\t%s\t%s\n" % (e.name, e.epoch, e.version,
                                           e.release, e.arch)
-                for e in ENTRIES))
+                for e in ENTRIES if e.name != "s" or s_rpm))
     root = tmp_path.resolve() / "root"     # the update stub fills it
     marker = tmp_path.resolve() / "root.ok"
     if stale_marker:
@@ -110,13 +113,36 @@ def test_failed_update_leaves_no_marker_and_runs_no_check(tmp_path, mode):
         assert later not in calls
 
 
-def test_hosted_capsule_instead_of_source_build_leaves_no_marker(tmp_path):
-    p, calls, marker = run_script(tmp_path, "hosted", stale_marker=True)
-    assert p.returncode == 1
-    assert "source-built s is not installed as a non-capsule trove" in p.stdout
-    assert "CHECK FAILED: 2 rpm -qa NEVRAs equal the manifest" in p.stdout
-    assert "install-root: 1 check(s) FAILED" in p.stderr
-    assert not marker.exists()
+OURS = "repo.warrenlinux.org@warren:1/2.0-1-1"
+
+
+@pytest.mark.parametrize("mode", ["local", "hosted"])
+@pytest.mark.parametrize("s_rpm,installed,said", [
+    (False, OURS, None),
+    (True, OURS, "extra   s-0:2.0-1.fc45.aarch64"),
+    (False, LABEL + "/2.0-1-1", "want s=%s once" % OURS)])
+def test_our_package_in_place_of_a_capsule(tmp_path, mode, s_rpm, installed,
+                                           said):
+    p, _, marker = run_script(tmp_path, mode, stale_marker=True,
+                              s_member=OURS, s_rpm=s_rpm,
+                              env_extra={"S_INSTALLED": installed})
+    if said:
+        assert "CHECK FAILED: 2 rpm -qa NEVRAs" in p.stdout and said in p.stdout
+    else:
+        assert "check ok: 2 rpm -qa NEVRAs equal the manifest" in p.stdout
+    # check 3 needs glibc's rpm, which this work directory does not have
+    assert "cannot read glibc's shipped /etc/ld.so.conf" in p.stdout
+    assert p.returncode == 1 and not marker.exists()
+
+
+def test_no_members_file_stops_before_the_root_is_touched(tmp_path):
+    w = script_copy(tmp_path, "install-root.sh", STUB_REPO,
+                    links=("lib/root_guard.sh", "root_checks.py"))
+    (tmp_path / "manifest.tsv").write_text("")
+    p, calls = run_copy(w, "install-root.sh", tmp_path, [tmp_path],
+                        ROOT=str(tmp_path / "root"))
+    assert p.returncode == 2 and "run commit-group.sh" in p.stderr
+    assert "repo_" not in calls
 
 
 # --- another group's root -----------------------------------------------------
@@ -232,7 +258,6 @@ root_ok_clear() { echo "repo_guard_passed $1" >> "$BOOT/calls.log"; exit 9; }
 def test_another_group_never_gets_the_default_root(tmp_path, name, root):
     w = script_copy(tmp_path, "install-root.sh", STUB_REPO)
     (w / "lib" / "root_guard.sh").write_text(STUB_GUARD)
-    (tmp_path / "manifest.tsv").write_text("")
     env = {name: "x", "ROOT": root,
            "PATH": str(stub_tools(tmp_path, TOOLS)) + os.pathsep
            + os.environ["PATH"]}
@@ -258,11 +283,14 @@ def test_state_directory_of_another_group(tmp_path, group, boot):
     """Without BOOT: the default of lib/repo.sh, never for another group."""
     w = script_copy(tmp_path, "install-root.sh",
                     'REPO_LABEL=x\nrepo_init() { echo "BOOT=$BOOT"; exit 7; }\n',
-                    links=("lib/root_guard.sh",))
+                    links=("lib/root_guard.sh", "root_checks.py",
+                           "source_state.py"))
     # the stub library wants BOOT: give it the empty default here
     stub = w / "lib" / "repo.sh"
     stub.write_text(stub.read_text().replace(': "${BOOT:?}"', ': "${BOOT:=}"'))
     (tmp_path / "manifest.tsv").write_text("")
+    (tmp_path / "group-bootstrap").mkdir()
+    (tmp_path / "group-bootstrap" / "members.txt").write_text("a=l/1\n")
     env = dict(os.environ, ROOT=str(tmp_path.resolve() / "root"),
                PATH=str(stub_tools(tmp_path, TOOLS)) + os.pathsep
                + os.environ["PATH"])

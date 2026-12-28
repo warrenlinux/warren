@@ -40,8 +40,10 @@ def rq(*lines):
 
 def test_members_are_sorted_mapped_and_include_conary():
     assert group_state.members(ENTRIES, CONARY) == [
-        ("bash", "5.3.15"), ("conary", CONARY), ("glibc", "2.43"),
-        ("weird", "1.0_20260101git"), ("zlib-ng-compat", "2.3.1")]
+        ("bash", LABEL + "/5.3.15", None), ("conary", LABEL + "/" + CONARY, None),
+        ("glibc", LABEL + "/2.43", None),
+        ("weird", LABEL + "/1.0_20260101git", None),
+        ("zlib-ng-compat", LABEL + "/2.3.1", None)]
 
 
 def test_members_are_independent_of_the_input_order():
@@ -259,32 +261,30 @@ def test_conary_several_uses_the_head_one_or_fails():
 
 # ---- verify the cooked members -------------------------------------------
 
-def troves(version="fc45_0123456789ab", entries=ENTRIES, conary=CONARY):
-    # the shape of ``conary rq group-bootstrap=LABEL --troves``, captured
-    lines = ["group-bootstrap=%s-1-1" % version]
-    for name, v in group_state.members(entries, conary):
-        lines.append("  %s=%s-1-1" % (name, v))
+def troves(version="fc45_0123456789ab", sources=()):
+    # the shape of ``conary rq group-bootstrap=LABEL --troves --full-versions``
+    lines = ["group-bootstrap=/%s/%s-1-1" % (LABEL, version)]
+    for name, spec, _ in group_state.members(ENTRIES, CONARY, LABEL, sources):
+        full = spec if name in {x.name for x in sources} else spec + "-1-1"
+        lines.append("  %s=/%s" % (name, full))
     return rq(*lines)
 
 
-def test_parse_members_reads_the_indented_trove_list():
-    assert group_state.parse_members(troves()) == {
-        n: [v] for n, v in group_state.members(ENTRIES, CONARY)}
-
-
-@pytest.mark.parametrize("line", ["garbage", "  x=/other@l:t/1-1-1",
-                                  "  x=1", "  x:runtime=1-1-1",
-                                  "other-group=1-1-1"])
-def test_parse_members_rejects_unknown_lines(line):
+@pytest.mark.parametrize("line", ["garbage", "  x=/other@l:t/x/1-1-1",
+                                  "  x=1-1-1", "  x=/a@b:c/1",
+                                  "  x:runtime=/a@b:c/1-1-1",
+                                  "other-group=/a@b:c/1-1-1"])
+def test_verify_rejects_unknown_lines(line):
     with pytest.raises(ValueError):
-        group_state.parse_members(troves() + line + "\n")
+        group_state.verify(ENTRIES, CONARY, troves() + line + "\n")
 
 
-def test_parse_members_needs_the_group_line():
-    with pytest.raises(ValueError):
-        group_state.parse_members("  a=1-1-1\n")
-    with pytest.raises(ValueError):
-        group_state.parse_members("")
+def test_verify_needs_the_group_line_first():
+    group, rest = troves().split("\n", 1)
+    for text in ("", rest, rest + group + "\n",
+                 troves().replace(LABEL, "a@b:c", 1)):
+        with pytest.raises(ValueError):
+            group_state.verify(ENTRIES, CONARY, text)
 
 
 def test_verify_accepts_the_exact_set():
@@ -294,7 +294,7 @@ def test_verify_accepts_the_exact_set():
 
 def test_verify_reports_missing_extra_and_wrong_version():
     text = troves().replace("  bash=", "  bashx=")
-    text = text.replace("  glibc=2.43-", "  glibc=2.44-")
+    text = text.replace("/2.43-", "/2.44-")
     n, problems = group_state.verify(ENTRIES, CONARY, text)
     assert "missing: bash" in problems
     assert "extra: bashx" in problems
@@ -302,7 +302,7 @@ def test_verify_reports_missing_extra_and_wrong_version():
 
 
 def test_verify_reports_a_duplicate_member():
-    text = troves() + "  bash=5.3.15-1-2\n"
+    text = troves() + "  bash=/%s/5.3.15-1-2\n" % LABEL
     _, problems = group_state.verify(ENTRIES, CONARY, text)
     assert any(p.startswith("duplicate: bash") for p in problems)
 
@@ -329,9 +329,9 @@ def test_cli_render_version_plan_verify(tmp_path, capsys, monkeypatch):
     assert capsys.readouterr().out.strip() == "full"
     monkeypatch.setattr("sys.stdin", io.StringIO(troves(v)))
     assert group_state.main(["verify", m, CONARY]) == 0
-    assert "group-bootstrap members: 5 (4 capsules + conary)" in \
+    assert "group-bootstrap members: 5 (4 capsules + 0 from source + conary)" in \
         capsys.readouterr().out
-    monkeypatch.setattr("sys.stdin", io.StringIO(troves(v) + "  zz=x\n"))
+    monkeypatch.setattr("sys.stdin", io.StringIO(troves(v) + "  zz=/a@b:c/1-1-1\n"))
     assert group_state.main(["verify", m, CONARY]) == 1
     monkeypatch.setattr("sys.stdin", io.StringIO(
         "conary=%s/%s-1-1\n" % (LABEL, CONARY)))
@@ -343,64 +343,117 @@ def test_cli_usage_error():
     assert group_state.main([]) == 2
 
 
-# ---- source-built members (6.9) --------------------------------------------
-# zlib-ng-compat's source build has the upstream version of the capsule, so
-# the group pins the full version: otherwise commit-group would skip and keep
-# the capsule.
+# ---- our packages in place of capsules (image-sources.txt) -----------------
 
-SRC = {"zlib-ng-compat": "2.3.1-2-1"}
+ONE = "repo.warrenlinux.org@warren:1"
+LIST = """# comment
+glibc  lib,runtime  glibc weird   # two capsules
+zlib-ng-compat  lib  zlib-ng-compat
+"""
+# zlib-ng-compat has the very version of the capsule: only the label differs
+SRC = [group_state.Source("glibc", ["lib", "runtime"], ["glibc", "weird"],
+                          "2.44-1-1"),
+       group_state.Source("zlib-ng-compat", ["lib"], ["zlib-ng-compat"],
+                          "2.3.1-1-1")]
 
 
-def test_a_source_pin_replaces_the_upstream_version_in_the_add():
+def test_the_image_source_list_is_read():
+    assert group_state.read_image_sources(LIST) == [
+        ("glibc", ["lib", "runtime"], ["glibc", "weird"]),
+        ("zlib-ng-compat", ["lib"], ["zlib-ng-compat"])]
+
+
+@pytest.mark.parametrize("line", [
+    "", "# only a comment", "glibc", "glibc lib", "glibc lib, glibc", "glibc li'b glibc",
+    "glibc lib glib'c", "gl:ibc lib glibc", "glibc lib glibc glibc",
+    "gmp lib gmp\ngmp lib mpfr", "gmp lib gmp\nmpfr lib gmp"])
+def test_a_bad_image_source_list_is_refused(line):
+    with pytest.raises(ValueError):
+        group_state.read_image_sources(line + "\n")
+
+
+def test_the_tracked_list_leaves_development_files_out():
+    with open(os.path.join(HERE, "image-sources.txt")) as f:
+        listed = {n: (c, r) for n, c, r in group_state.read_image_sources(f.read())}
+    assert {n: r for n, (_, r) in listed.items()} == {
+        "glibc": ["glibc", "glibc-common", "glibc-minimal-langpack"],
+        "gcc": ["libgcc", "libstdc++", "libgomp"], "gmp": ["gmp"],
+        "mpfr": ["mpfr"], "zlib-ng-compat": ["zlib-ng-compat"]}
+    # gcc:runtime is the compiler
+    assert "runtime" not in listed["gcc"][0]
+    for comps, _ in listed.values():
+        assert "lib" in comps
+        assert not {"devel", "devellib", "debuginfo"} & set(comps)
+
+
+def test_our_package_replaces_its_capsules():
     text = group_state.render_recipe(ENTRIES, CONARY, LABEL, sources=SRC)
-    assert "r.add('zlib-ng-compat', 'localhost@bootstrap:fc45/2.3.1-2-1')" in text
-    assert "r.add('bash', 'localhost@bootstrap:fc45/5.3.15')" in text
-    assert "'localhost@bootstrap:fc45/2.3.1')" not in text
+    assert adds(ast.parse(text)) == [
+        ("bash", LABEL + "/5.3.15"), ("conary", LABEL + "/" + CONARY),
+        ("glibc", ONE + "/2.44-1-1"), ("zlib-ng-compat", ONE + "/2.3.1-1-1")]
+    assert ("r.add('glibc', '%s/2.44-1-1', components=['lib', 'runtime'])" % ONE
+            in text)
 
 
-def test_the_group_version_changes_with_the_source_build_version():
-    base = group_state.group_version(ENTRIES, CONARY, LABEL)
-    one = group_state.group_version(ENTRIES, CONARY, LABEL, sources=SRC)
-    two = group_state.group_version(ENTRIES, CONARY, LABEL,
-                                    sources={"zlib-ng-compat": "2.3.1-3-1"})
-    assert len({base, one, two}) == 3
-    # no pins: the digest is the one it was before the source stage existed
-    assert group_state.group_version(ENTRIES, CONARY, LABEL, sources={}) == base
+def test_the_group_version_changes_with_a_source_version_and_component():
+    versions = {group_state.group_version(ENTRIES, CONARY, LABEL, sources=s)
+                for s in ((), SRC, [SRC[0], SRC[1]._replace(version="2.3.1-2-1")],
+                          [SRC[0], SRC[1]._replace(components=["lib", "doc"])])}
+    assert len(versions) == 4
 
 
-def test_a_source_pin_for_a_name_not_in_the_manifest_is_refused():
+@pytest.mark.parametrize("source", [
+    SRC[0]._replace(capsules=["glibc", "nope"]),     # not in the manifest
+    SRC[0]._replace(capsules=["weird"]),             # the glibc capsule stays
+    SRC[0]._replace(version="2.44"),
+    SRC[0]._replace(version="2.44-x-1")])
+def test_a_bad_source_is_refused(source):
     with pytest.raises(ValueError):
-        group_state.members(ENTRIES, CONARY, sources={"nope": "1.0-2-1"})
+        group_state.members(ENTRIES, CONARY, LABEL, [source])
 
 
-@pytest.mark.parametrize("bad", ["2.3.1", "2.3.1-2", "a b-1-1", "2.3.1-x-1",
-                                 "2.3.2-2-1"])
-def test_a_bad_source_pin_is_refused(bad):
+def test_verify_tells_our_build_from_the_capsule_of_the_same_version():
+    def problems(text):
+        return group_state.verify(ENTRIES, CONARY, text, LABEL, SRC)[1]
+    ok = troves(sources=SRC)
+    assert problems(ok) == []
+    assert problems(ok.replace("%s/2.3.1-1-1" % ONE, "%s/2.3.1-1-1" % LABEL)) == [
+        "version: zlib-ng-compat has ['%s/2.3.1-1-1'], wanted %s/2.3.1-1-1"
+        % (LABEL, ONE)]
+    assert problems(ok.replace("2.44-1-1", "2.44-2-1"))
+    assert "extra: weird" in problems(
+        ok + "  weird=/%s/1.0_20260101git-1-1\n" % LABEL)
+
+
+@pytest.mark.parametrize("text", [
+    "", "glibc=/%s/2.44-1-1\n" % LABEL, "gcc=/%s/2.44-1-1\n" % ONE,
+    ("glibc=/%s/2.44-1-1\n" % ONE) * 2])
+def test_a_pin_needs_exactly_the_package_on_our_label(text):
+    assert group_state.pin("glibc=/%s/2.44-1-1\n" % ONE, "glibc", ONE) == \
+        "2.44-1-1"
     with pytest.raises(ValueError):
-        group_state.members(ENTRIES, CONARY, sources={"zlib-ng-compat": bad})
+        group_state.pin(text, "glibc", ONE)
 
 
-def test_verify_checks_the_full_version_of_a_source_built_member():
-    ok = troves(entries=ENTRIES).replace("zlib-ng-compat=2.3.1-1-1",
-                                         "zlib-ng-compat=2.3.1-2-1")
-    assert group_state.verify(ENTRIES, CONARY, ok, sources=SRC)[1] == []
-    # the capsule (count 1) passes the upstream check but not the source one
-    assert group_state.verify(ENTRIES, CONARY, troves(), sources=SRC)[1] == [
-        "version: zlib-ng-compat has ['2.3.1-1-1'], wanted 2.3.1-2-1"]
-    assert group_state.verify(ENTRIES, CONARY, troves())[1] == []
-
-
-def test_cli_source_option_pins_render_version_and_verify(tmp_path, capsys,
-                                                         monkeypatch):
+def test_cli_sources(tmp_path, capsys, monkeypatch):
     m = write(tmp_path)
-    assert group_state.main(["--source", "zlib-ng-compat=2.3.1-2-1",
-                             "render", m, CONARY]) == 0
-    assert "2.3.1-2-1" in capsys.readouterr().out
-    assert group_state.main(["--source", "zlib-ng-compat=2.3.1-2-1",
-                             "version", m, CONARY]) == 0
-    v = capsys.readouterr().out.strip()
-    assert v == group_state.group_version(ENTRIES, CONARY, LABEL, sources=SRC)
-    monkeypatch.setattr("sys.stdin", io.StringIO(troves(v)))
-    assert group_state.main(["--source", "zlib-ng-compat=2.3.1-2-1",
-                             "verify", m, CONARY]) == 1
-    assert group_state.main(["--source", "bad", "render", m, CONARY]) == 1
+    (tmp_path / "list").write_text(LIST)
+    for x in SRC:
+        (tmp_path / ("rq-source-%s.txt" % x.name)).write_text(
+            "%s=/%s/%s\n" % (x.name, ONE, x.version))
+    opts = ["--sources", str(tmp_path / "list"), str(tmp_path)]
+    assert group_state.main(["sources", str(tmp_path / "list")]) == 0
+    assert capsys.readouterr().out == \
+        "glibc=%s\nzlib-ng-compat=%s\n" % (ONE, ONE)
+    assert group_state.main(opts + ["render", m, CONARY]) == 0
+    assert capsys.readouterr().out == group_state.render_recipe(
+        ENTRIES, CONARY, LABEL, SRC)
+    assert group_state.main(opts + ["members", m, CONARY]) == 0
+    assert capsys.readouterr().out == (
+        "bash=%s/5.3.15\nconary=%s/%s\nglibc=%s/2.44-1-1\n"
+        "zlib-ng-compat=%s/2.3.1-1-1\n" % (LABEL, LABEL, CONARY, ONE, ONE))
+    for text, code in ((troves(sources=SRC), 0), (troves(), 1)):
+        monkeypatch.setattr("sys.stdin", io.StringIO(text))
+        assert group_state.main(opts + ["verify", m, CONARY]) == code
+    assert "members: 4 (1 capsules + 2 from source + conary)" in \
+        capsys.readouterr().out
