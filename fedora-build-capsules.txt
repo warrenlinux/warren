@@ -18,16 +18,16 @@ tar perl make patch pkgconf gperf flex autoconf automake libtool tar
 bzip2 tar
 libcap-devel chrony
 libpkgconf chrony
-libseccomp chrony
+libseccomp chrony warren-test-service
 libseccomp-devel chrony
 pkgconf chrony
 pkgconf-m4 chrony
 pkgconf-pkg-config chrony
-systemd chrony
+systemd chrony warren-test-service
 util-linux-core tcl
 libsmartcols tcl
-libblkid tcl chrony
-libmount tcl chrony
+libblkid tcl chrony warren-test-service
+libmount tcl chrony warren-test-service
 
 # What conary, conary-policy, python3 and the shell tools are, and what these
 # need: in every build root.

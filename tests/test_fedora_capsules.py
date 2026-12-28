@@ -13,7 +13,8 @@ FC45 = "localhost@bootstrap:fc45"
 ONE = "repo.warrenlinux.org@warren:1"
 
 # The list of 2026-12-28.  Lines leave the file as packages are built from
-# source; nothing is added here without a decision of the user.
+# source; nothing is added here without a decision of the user (the four of
+# warren-test-service: 2026-12-28).
 ANY_BUILD = """
 alternatives audit-libs bash bzip2-libs ca-certificates coreutils
 coreutils-common crypto-policies curl cyrus-sasl-lib diffutils elfutils-libelf
@@ -36,18 +37,18 @@ systemd-libs systemd-shared systemd-sysusers tpm2-tss tzdata xz xz-libs
 """.split()
 ONE_BUILD = {
     "bzip2": "tar",
-    "libblkid": "chrony tcl",
+    "libblkid": "chrony tcl warren-test-service",
     "libcap-devel": "chrony",
-    "libmount": "chrony tcl",
+    "libmount": "chrony tcl warren-test-service",
     "libpkgconf": "chrony",
-    "libseccomp": "chrony",
+    "libseccomp": "chrony warren-test-service",
     "libseccomp-devel": "chrony",
     "libsmartcols": "tcl",
     "make": "make perl",
     "pkgconf": "chrony",
     "pkgconf-m4": "chrony",
     "pkgconf-pkg-config": "chrony",
-    "systemd": "chrony",
+    "systemd": "chrony warren-test-service",
     "tar": "autoconf automake flex gperf libtool make "
            "patch perl pkgconf tar",
     "util-linux-core": "tcl",
