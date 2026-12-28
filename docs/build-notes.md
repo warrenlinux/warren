@@ -1432,6 +1432,32 @@ What this gives up: the bootstrap from the Fedora capsules is proven once, on
 `localhost`, and not repeated. Build records of the new stage 1 name
 `localhost` troves; those of stage 2 name them only for Fedora tools.
 
+Result (2026-12-28): all 12 packages on the label as `-1-1`, about 2 h 20 min of
+building (gcc 25 min per build, glibc 16, bison 11, each built twice: the dry
+run and the job). No toolchain capsule in any build root, every package built by
+gcc 16.2.0-2 of `localhost@warren:1-stage1`. `check-stage1-chroot.sh` passes, a
+second `STAGE=1` run skips everything in 16 s.
+
+Test counts against the first stage 1, from the build logs in the `:debuginfo`
+components: the same for m4, gmp, mpfr, libmpc, tcl, expect, dejagnu and gcc
+(kernel-headers has no tests). Three run more tests now, and nothing fails that
+is not in an `expected-fail.txt`:
+
+| Package | First stage 1 | Now |
+|---------|---------------|-----|
+| binutils, ld | 1899 passes, 6 accepted failures, 25 untested | 2271 passes, 4 accepted failures, 3 untested |
+| bison | 377 successful, 399 skipped | 551 successful, 225 skipped |
+| glibc | 6024 PASS, 264 UNSUPPORTED | 6095 PASS, 243 UNSUPPORTED |
+
+The likely reason is the C++ compiler, which fc45-devel does not have and the
+first stage 1 does; the extra tests were not compared by name.
+
+tcl's `socket_inet-11.2` failed once, in the job after a dry run that passed it.
+The test takes a free port, closes it and expects it to be free a moment later
+(`randport`), so another socket can take it; the detail of the failure was not
+kept, so this is the probable cause, not a proven one. The build was repeated
+unchanged and passed. The test is not in `expected-fail.txt`.
+
 #### kernel-headers (first package of stage 1)
 
 `recipes/kernel-headers/kernel-headers.recipe` is written by hand from the
