@@ -10,38 +10,86 @@ The name: "conery" is an old English word for a rabbit warren.
 Warren and the Python 3 port of Conary were written with Claude, Anthropic's AI
 model.
 
+## Why another distribution
+
+Warren exists to bring Conary back as something you can run. Foresight Linux,
+the community distribution built on it, has ended, and Conary's own code stopped
+at Python 2. Lance Haig packaged applications for Foresight, misses working that
+way, and started Warren to have it again.
+
+A package manager needs a distribution to prove that it works. Conary was made to
+manage a whole system: it builds the packages, stores them and installs them.
+Porting the client to Python 3 shows little until it can install a system that
+boots, and update it.
+
+What Conary does differently:
+
+- **A repository keeps history.** Packages and their recipes are stored in
+  versions and branches, as source code is. Every installed package names the
+  repository and branch it came from.
+- **Updates can be undone.** Conary records each update and can roll it back.
+- **Updates carry only changes.** A client gets the differences between two
+  versions. Local edits to configuration files are merged.
+- **A group describes a system.** The whole image is one versioned package,
+  `group-bootstrap`. Installing it gives the exact versions that were tested
+  together.
+
+The long-term goal is a distribution in which every package is built from source
+with Conary's own tools. Fedora's packages are the starting point, and they are
+replaced from the bottom up: first the toolchain, then the base system.
+
+Warren is an experiment. For a computer you depend on, use an established
+distribution.
+
 ## Status
 
 Warren is a proof of concept. There is nothing to download or install yet.
 
 What works, on aarch64:
 
-- 223 Fedora 45 RPMs, wrapped as Conary packages ("capsules") and committed to
-  a Conary repository.
-- Conary itself, ported to Python 3 and built from source as a Conary package.
-- One group, `group-bootstrap`, that installs all of it into an empty root.
-- A disk image made from that root, which boots under QEMU and Lima and checks
-  its own package count.
-- The same build from a repository server in a VM: PostgreSQL, gunicorn and
-  nginx, with verified TLS.
+- Conary and rMake, its build service, run on Python 3.
+- 27 packages are built from source with rMake, each in a clean chroot. They
+  are the toolchain (gcc, glibc, binutils and the libraries gcc needs), 16
+  build tools such as perl, make, autoconf and meson, and zlib-ng-compat,
+  chrony and Warren's own service handlers.
+- The toolchain builds itself. The compiler that builds the other packages was
+  built by an earlier Warren compiler. Upstream's test suites run during the
+  build. The results and the tests that do not run are in
+  [docs/build-notes.md](docs/build-notes.md).
+- `group-bootstrap` installs a complete system into an empty root: 222 Fedora 45
+  RPMs, wrapped as Conary packages ("capsules"), our zlib-ng-compat and Conary.
+- glibc, the gcc libraries, gmp and mpfr are built and are being moved into that
+  image next.
+- The disk image made from that root boots under QEMU and Lima and checks its
+  own package count.
+- Packages can add users, directories and systemd services. Updates and
+  removals of a service are tested on a running system.
+- The repository server runs in a VM with PostgreSQL, gunicorn and nginx, over
+  verified TLS. It has an encrypted off-site backup, and a restore has been
+  tested.
 
 What is missing:
 
-- No installer and no desktop.
-- No public package repository.
-- No x86_64 build.
-- The packages are Fedora's binaries. The plan is to replace them with packages
-  built from source.
+- There is no installer and no desktop.
+- There is no public package repository. The packages are named
+  `repo.warrenlinux.org`, but no server answers there yet.
+- Packages are not signed.
+- There is no x86_64 build.
+- Most of the image is still Fedora's binaries. The base libraries, the shell,
+  the core tools and the login programs are the next to be built from source.
+- The packages built so far have no SELinux support. It is planned as a build
+  option.
 
 ## Build it
 
 The build runs on an Apple silicon Mac. It needs Docker Desktop, QEMU and
 [Lima](https://lima-vm.io), and network access to the Fedora mirrors.
 
-Clone the three repositories next to each other:
+Clone the four repositories next to each other:
 
     git clone https://github.com/warrenlinux/conary.git
     git clone https://github.com/warrenlinux/conary-policy.git
+    git clone https://github.com/warrenlinux/rmake.git
     git clone https://github.com/warrenlinux/warren.git
 
 Build Conary in its Fedora container (the first run also builds the container
@@ -58,12 +106,17 @@ Run the whole build, from fetching the RPMs to booting the image:
     ./run-proof.sh
 
 It ends with `ALL STAGES PASSED`. A full run took about 10 minutes with the
-local repository. The image is `work/image.raw`.
+local repository. The image is `work/image.raw`. In this mode every package
+except Conary is a Fedora capsule.
 
-To use the repository server in a VM instead:
+The image with zlib-ng-compat built from source needs the repository server in a
+VM:
 
     ./repo-vm.sh up
     ./run-proof.sh --repo hosted
+
+The `source` stage needs the build tools that `commit-devel.sh` puts on the server;
+[docs/build-notes.md](docs/build-notes.md) has the commands.
 
 ## How it fits together
 
@@ -73,21 +126,32 @@ To use the repository server in a VM instead:
 | `recipes` | writes one Conary recipe per RPM |
 | `repo` | commits and builds every recipe into the repository |
 | `conary` | builds Conary from the sibling checkout |
-| `source` | builds zlib-ng-compat from source with rMake (hosted repository only) |
+| `source` | commits Conary for the build chroots and builds zlib-ng-compat for the Fedora label with rMake (hosted repository only) |
 | `group` | builds `group-bootstrap` with dependency checks on |
 | `root` | installs the group into an empty root and checks it |
 | `image` | makes a bootable GPT disk image |
 | `boot-qemu`, `boot-lima` | boot the image and check the result |
 
-The toolchain stages (`STAGE=1`, `2`) and the service stages (`STAGE=test`,
-`release`) are stages of `build-source.sh`, not of `run-proof.sh`.
+`build-source.sh` builds the packages of `recipes/` and commits them to the
+server. It runs apart from `run-proof.sh`, one stage at a time:
+
+| `STAGE=` | list | builds |
+|----------|------|--------|
+| `1` | `toolchain-stage1.txt` | the toolchain, with an earlier Warren toolchain |
+| `2` | `toolchain-stage2.txt` | the toolchain again, with the one of stage 1 |
+| `3` | `packages-stage3.txt` | the build tools, with the one of stage 2 |
+| `test`, `release` | `services.txt` | service packages, first for the test label |
+
+A package is built in a dry run before anything is committed.
+`fedora-build-capsules.txt` lists the Fedora packages that a build of stage 3 or
+a service package may use.
 
 `./live-updates.sh` (hosted repository) boots a clone of the image and tries
 updates of a test service on its running systemd.
 
 `commit-test-group.sh` (hosted repository) makes `group-warren-test`,
-`group-bootstrap` plus the service packages, on `repo.warrenlinux.org@warren:1-test`. Its
-root, image and boot checks are options of `install-root.sh`, `make-image.sh`
+`group-bootstrap` plus the service packages, on `repo.warrenlinux.org@warren:1-test`.
+Its root, image and boot checks are options of `install-root.sh`, `make-image.sh`
 and `boot-vm.sh`; the commands are in
 [docs/build-notes.md](docs/build-notes.md), "Boot proof of the service
 packages".
