@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""Compare what two changesets provide: soname dependencies and file paths.
+"""Compare what two builds provide: soname dependencies, file paths, functions.
 
   provides_diff.py CAPSULE.ccs SOURCE.ccs   -> the differences, one a line;
                                                exit 1 if there are any
+  provides_diff.py --symbols ROOT TREE      -> the same for the dynamic symbols
+                                               of the shared libraries in TREE,
+                                               a source build, and those of the
+                                               same soname in ROOT
 
-Runs ``conary showcs --all --all-troves --file-deps --lsl`` on both (conary
+Many libraries have no symbol versions, so a missing function shows in no
+dependency: --symbols compares the names (nm and readelf of binutils).
+
+The first form runs ``conary showcs --all --all-troves --file-deps --lsl`` on both (conary
 from $CONARY_SRC, default /src) and parses the text.  Components are not
 compared: all the components of a changeset are taken together, because the
 capsule keeps everything in :rpm and the source build splits :lib, :devel and
@@ -69,6 +76,41 @@ def showcs(path):
     return res.stdout
 
 
+def output(*command):
+    return subprocess.run(command, capture_output=True, text=True, check=True,
+                          env=dict(os.environ, LC_ALL="C")).stdout
+
+
+def libraries(root):
+    """{soname: path} of the shared libraries below ROOT/usr/lib64."""
+    out = {}
+    for d, _, names in sorted(os.walk(os.path.join(root, "usr/lib64"))):
+        for name in sorted(names):
+            path = os.path.join(d, name)
+            if ".so" not in name or os.path.islink(path):
+                continue
+            with open(path, "rb") as f:
+                if f.read(4) != b"\x7fELF":
+                    continue
+            m = re.search(r"Library soname: \[(.*)\]", output("readelf", "-d", path))
+            if m and m.group(1) not in out:
+                out[m.group(1)] = path
+    return out
+
+
+def symbols(root, only=None):
+    """{'symbol': {"SONAME: NAME[@VERSION]"}}, of the sonames in ``only``."""
+    found = set()
+    for soname, path in libraries(root).items():
+        if only is None or soname in only:
+            for line in output("nm", "-D", "--defined-only", path).splitlines():
+                # "ADDRESS TYPE NAME"; type A is the version itself
+                kind, name = line.split()[-2:]
+                if kind != "A":
+                    found.add("%s: %s" % (soname, name.replace("@@", "@")))
+    return {"symbol": found}
+
+
 def report(d, name_a="capsule", name_b="source"):
     """The differences as lines; empty if there are none."""
     lines = []
@@ -80,10 +122,17 @@ def report(d, name_a="capsule", name_b="source"):
 
 
 def main(argv):
-    if len(argv) != 3:
+    if argv[1:2] == ["--symbols"] and len(argv) == 4:
+        only = libraries(argv[3])
+        if not only:
+            raise SystemExit("no shared library in %s" % argv[3])
+        capsule, source = symbols(argv[2], only), symbols(argv[3])
+    elif len(argv) == 3 and not argv[1].startswith("-"):
+        capsule, source = (parse(showcs(p)) for p in argv[1:])
+    else:
         print(__doc__, file=sys.stderr)
         return 2
-    lines = report(diff(parse(showcs(argv[1])), parse(showcs(argv[2]))))
+    lines = report(diff(capsule, source))
     print("\n".join(lines))
     return 1 if lines else 0
 

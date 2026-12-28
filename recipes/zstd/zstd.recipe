@@ -1,0 +1,123 @@
+# Zstandard, built from the upstream release tarball.  Not generated: written
+# by hand for Warren, tracked by hand.
+#
+# Source: zstd-1.6.0.tar.gz from github.com/facebook/zstd, the version of
+# Fedora 45.  The SHA-256 below was computed from the download; it is the same
+# file as the one in Fedora's source package.  Conary's source actions have no
+# SHA-256 keyword, so the recipe checks the pinned hash itself, before the
+# tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none (Fedora's one is for the tests on s390x).  Built with
+# upstream's makefiles; the program is linked to the shared library, as in
+# Fedora.  Left out: pzstd, which zstd -T replaces and whose tests need gtest,
+# support for gzip, xz and lz4 files in the zstd program, and the static
+# library.
+#
+# Not run: "make test" as a whole.  Its first step wants the program "file",
+# which no label has, so the scripts it starts are started here.  Of the tests
+# of the command line one is left out, zstdless: it needs the program "less".
+
+
+class Zstd(CPackageRecipe):
+    name = 'zstd'
+    version = '1.6.0'
+    sha256 = '2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/facebook/zstd/releases/download/v%(version)s/'
+                    'zstd-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  zstd-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf zstd-%(version)s.tar.gz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        # in the environment: the makefiles add their own flags to CFLAGS
+        r.macros.env = "CFLAGS='%(cflags)s'"
+        # ZSTD_NO_ASM: the one assembly file is for x86-64 and empty here, but
+        # its property note has no GCS, which would unmark the whole library
+        r.macros.opts = ('ZSTD_NO_ASM=1 HAVE_ZLIB=0 HAVE_LZMA=0 HAVE_LZ4=0 '
+                         'PREFIX=%(prefix)s LIBDIR=%(libdir)s '
+                         'MANDIR=%(mandir)s')
+        r.Run('%(env)s make -j8 -C lib %(opts)s libzstd')
+        r.Run('%(env)s make -j8 -C programs %(opts)s zstd-dll')
+        r.Run('%(env)s make -j8 -C tests %(opts)s datagen fullbench '
+              'fuzzer zstreamtest legacy decodecorpus poolTests '
+              'invalidDictionaries')
+        r.Run('export LD_LIBRARY_PATH=$PWD/lib && cd tests && '
+              'ZSTD_BIN=../programs/zstd DATAGEN_BIN=./datagen ./playTests.sh')
+        # one test asks which(1) for a path, and the build root has none
+        r.Run("printf '#!/bin/sh\\ncommand -v \"$1\"\\n' > "
+              'tests/cli-tests/bin/which && '
+              'chmod 755 tests/cli-tests/bin/which')
+        # needs less, which the build root does not have
+        r.Run('rm tests/cli-tests/cltools/zstdless.sh*')
+        r.Run('export LD_LIBRARY_PATH=$PWD/lib && cd tests && '
+              './cli-tests/run.py --zstd=../programs/zstd --datagen=./datagen')
+        r.Run('%(env)s make -j4 -C tests %(opts)s test-fullbench '
+              'test-fuzzer test-zstream test-invalidDictionaries '
+              'test-legacy test-decodecorpus test-pool')
+        r.Run('%(env)s make -C lib %(opts)s DESTDIR=%(destdir)s install-pc '
+              'install-shared install-includes')
+        r.Run('%(env)s make -C programs %(opts)s DESTDIR=%(destdir)s '
+              '-o zstd install')
+        # the program that is installed uses the shared library
+        r.Run('readelf -d %(destdir)s%(bindir)s/zstd | grep -q "libzstd.so.1"')
+        # required by the dracut, systemd and libcurl capsules
+        r.Provides('rpm: zstd', '%(bindir)s/zstd')
+        r.Provides('rpm: libzstd.so.1[64bit]',
+                   '%(libdir)s/libzstd.so.%(version)s')
+        r.Provides('rpm: libzstd[aarch-64]',
+                   '%(libdir)s/libzstd.so.%(version)s')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

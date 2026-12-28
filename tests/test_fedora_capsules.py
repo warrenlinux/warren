@@ -128,9 +128,9 @@ def test_command(tmp_path, capsys):
 
 
 def test_the_build_stops_before_the_commit(tmp_path):
-    # the recorded root of a service build, with one package more
+    # the recorded root of a real build, with one package more
     with open(os.path.join(HERE, "tests", "fixtures",
-                           "rmake-installing-service.log")) as f:
+                           "rmake-installing-final.log")) as f:
         text = f.read()
     line = "    pcre2-syntax=%s/10.49-1-1\n" % FC45
     assert line in text

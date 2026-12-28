@@ -1,0 +1,93 @@
+# libffi, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: libffi-3.5.2.tar.gz from github.com/libffi/libffi, the version of
+# Fedora 45.  The SHA-256 below was computed from the download; it is the same
+# file as the one in Fedora's source package.  Conary's source actions have no
+# SHA-256 keyword, so the recipe checks the pinned hash itself, before the
+# tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none, as in Fedora.
+
+
+class Libffi(CPackageRecipe):
+    name = 'libffi'
+    version = '3.5.2'
+    sha256 = 'f3a3082a23b37c293a4fcd1053147b371f2ff91fa7ea1b2a52e335676bac82dc'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'branch-protection-exceptions.txt':
+            '6cb1901d7ef7363eb9ecf15ca38ba08dafc2eb774bda29becde86306c68bc07b',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'dejagnu:runtime',
+        'expect:runtime',
+        'tcl:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/libffi/libffi/releases/download/v%(version)s/'
+                    'libffi-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  libffi-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf libffi-%(version)s.tar.gz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu --disable-static '
+                    '--disable-multi-os-directory')
+        r.Make()
+        r.Run('make -j8 check || { cat */testsuite/libffi.sum; false; }')
+        r.MakeInstall()
+        r.Remove('%(infodir)s/dir', allowNoMatch=True)
+        # required by the ca-certificates capsule
+        r.Provides('rpm: libffi', '%(libdir)s/libffi.so.8.*')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s '
+              'branch-protection-exceptions.txt')

@@ -159,9 +159,9 @@ STAGE3_ILP = STAGE2_ILP.replace("1-stage1", "1 repo.warrenlinux.org@warren:1-dev
 # the installing blocks the stub rMake reports: an invented stage-1 job, and
 # for stage 2, whose chroot is checked, those of real jobs
 STAGE_INFO = {"1": "rmake-installing.log", "2": "rmake-installing-stage2-m4.log",
-              "3": "rmake-installing-service.log",
-              "test": "rmake-installing-service.log",
-              "release": "rmake-installing-service.log"}
+              "3": "rmake-installing-final.log",
+              "test": "rmake-installing-final.log",
+              "release": "rmake-installing-final.log"}
 CAPSULE_INFO = "rmake-installing-stage1-glibc.log"
 BUILT_TROVES = "gmp=6.3.0-1-1\n  gmp:runtime=6.3.0-1-1\n  gmp:devel=6.3.0-1-1\n"
 RECIPE = "class Gmp(AutoPackageRecipe):\n    version = '6.3.0'\n"

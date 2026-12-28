@@ -2368,7 +2368,8 @@ two large builds have been run side by side since.
 went to `:1-test` with `STAGE=test` and then to `:1` with `STAGE=release`.
 `warren-test-service` was left out, by running `STAGE=test` from a copy of this
 directory whose `services.txt` does not name it; `STAGE=release` leaves it out
-by itself. No build root held a toolchain capsule.
+by itself. Its versions 1 to 6 followed later on the same day, with `systemd`,
+`libmount`, `libblkid` and `libseccomp` of Fedora allowed in its build root. No build root held a toolchain capsule.
 
 | Package | Compared with | Paths | Identical | Different |
 |---|---|---|---|---|
@@ -4111,13 +4112,70 @@ is a comment. The recipe has to keep `/etc/pki/tls` as OpenSSL's directory, beca
   `fedora-build-capsules.txt`.
 - bzip2, zstd, lz4, ncurses, readline, libedit, gdbm, sqlite and others have no symbol
   versions, so Conary's dependencies do not show a missing function. The exported functions
-  have to be compared as well; `provides_diff.py` does not do that yet.
+  have to be compared as well: `provides_diff.py --symbols ROOT TREE`.
 - Fedora's packages of bzip2, lz4, ncurses, readline, libmnl, keyutils and libedit have
   no `%check` section, and that of libseccomp is off by default. For these the source decides what can be run.
 
 **Order.** The build tools are all on `:1-devel`, so only the libraries' own needs
 count: attr before acl; ncurses before readline and libedit; readline before gdbm and
 sqlite; xz, bzip2 and zstd before file and elfutils.
+
+### The first eleven base libraries (2026-12-28)
+
+xz 5.8.3, bzip2 1.0.8, zstd 1.6.0, lz4 1.10.0, expat 2.11.0, popt 1.19, libmnl
+1.0.5, keyutils 1.6.3, libffi 3.5.2, attr 2.6.0 and acl 2.4.0 are on
+`repo.warrenlinux.org@warren:1`, built with `STAGE=3`. Versions and tarballs are
+those of Fedora 45.
+
+| Package | Tests in the build | Not run |
+|---|---|---|
+| xz | 19 passed | none |
+| bzip2 | the 6 samples of `make check`, and 3 again with the shared program | none |
+| zstd | `playTests.sh`, 63 command line tests, seven test programs | `zstdless` (needs `less`), the large data tests, pzstd |
+| lz4 | `make test` | none |
+| expat | 1 passed | none |
+| popt | 1 passed | none |
+| libmnl | two of upstream's example programs list the network links | no test suite exists |
+| keyutils | the 44 functions of `keyutils.h` are in the library | upstream's tests need root and the kernel's key rings |
+| libffi | 1658 passed | none |
+| attr | 2 passed, 1 skipped | the skipped one needs root |
+| acl | 10 passed, 2 expected failures, 4 skipped | the skipped ones need root |
+
+Compared with the capsules in the image (`provides_diff.py --symbols`, and the file
+lists of the components in `image-sources.txt`):
+
+- Ten libraries export the same functions with the same versions.
+- zstd hides 210 internal functions that Fedora's cmake build exports. None is in a
+  public header. Of the programs in the image and in the build container only
+  Fedora's own `zstd` uses any (four), and ours replaces it.
+- Left out: `/usr/bin/pzstd` and Fedora's `/etc/profile.d/colorxzgrep.*`. Our
+  `/etc/xattr.conf` is upstream's, without Fedora's line for NFSv4 access lists.
+- More than Fedora: the `lz*` commands of xz, and four cmake files of expat, which
+  Conary puts into `:lib`.
+- `keyutils:lib` requires `:config` and `:data` of its package, so the image has
+  `/etc/request-key.conf` and a debug script without the programs that use them.
+
+Points of the recipes:
+
+- zstd is built with `ZSTD_NO_ASM=1`. Its one assembly file is for x86-64 and empty on
+  aarch64, but its property note names BTI and PAC only, which removes the GCS mark
+  from the whole library. libffi has the same gap in code that is used; it is a named
+  exception.
+- The makefiles of zstd and lz4 add to `CFLAGS`, so the flags go in through the
+  environment. On the make command line they would replace the makefile's own.
+- git.kernel.org refuses Conary's download of keyutils (403). The same file comes from
+  Fedora's source archive.
+- Conary compresses manual pages with `gzip`, which has to be a build requirement of
+  every package that has any.
+
+The build root of acl, the last one, held 106 Fedora packages; that of xz, the first,
+115. Ten names left `fedora-build-capsules.txt`. `libacl` stays until a build root shows
+that it is gone.
+
+`group-bootstrap=fc45_14e3d1b7bd17` has 218 members: 201 capsules, 16 packages from
+source and Conary. `install-root.sh` passes its checks (219 troves, 25251 differences
+accepted, 0 unexplained). The image boots in QEMU and Lima with 219 troves and no failed
+unit.
 
 ## Stage 3: packages built by the final toolchain (packages-stage3.txt)
 

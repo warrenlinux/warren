@@ -1,5 +1,7 @@
 """provides_diff: parsing showcs output, and capsule against source build."""
 import os
+import subprocess
+import sys
 
 import pytest
 
@@ -60,6 +62,67 @@ def test_report_lists_every_difference():
     assert provides_diff.report(d) == [
         "file only in capsule: /a", "file only in source: /c",
         "soname only in capsule: s2"]
+
+
+def library(root, name, code, version=None):
+    """A shared library with soname NAME.so.1 below ROOT."""
+    d = root / "usr" / "lib64"
+    d.mkdir(parents=True, exist_ok=True)
+    (root / "a.c").write_text(code)
+    extra = []
+    if version:
+        (root / "a.map").write_text(version)
+        extra = ["-Wl,--version-script=%s" % (root / "a.map")]
+    out = d / ("%s.so.1.0" % name)
+    subprocess.run(["gcc", "-shared", "-fPIC", "-Wl,-soname,%s.so.1" % name,
+                    "-o", str(out), str(root / "a.c")] + extra, check=True)
+    (d / ("%s.so.1" % name)).symlink_to(out.name)
+
+
+def run_symbols(root, tree):
+    return subprocess.run([sys.executable, provides_diff.__file__, "--symbols",
+                           str(root), str(tree)], capture_output=True, text=True)
+
+
+def test_symbols_names_a_missing_function_of_the_same_library(tmp_path):
+    root, tree = tmp_path / "root", tmp_path / "tree"
+    library(root, "libone", "int a(void){return 1;} int gone(void){return 2;}")
+    library(root, "libtwo", "int other(void){return 1;}")
+    library(tree, "libone", "int a(void){return 1;} int new(void){return 2;}")
+    p = run_symbols(root, tree)
+    # libtwo is not in the source build and does not count
+    assert (p.returncode, p.stdout.splitlines()) == (1, [
+        "symbol only in capsule: libone.so.1: gone",
+        "symbol only in source: libone.so.1: new"]), p.stderr
+
+
+def test_symbols_of_equal_libraries_do_not_differ(tmp_path):
+    for t in ("root", "tree"):
+        library(tmp_path / t, "libone", "int a(void){return 1;}")
+    p = run_symbols(tmp_path / "root", tmp_path / "tree")
+    assert (p.returncode, p.stdout.strip()) == (0, ""), p.stderr
+
+
+def test_symbols_compares_the_version_as_well(tmp_path):
+    for t, v in (("root", "ONE_1"), ("tree", "ONE_2")):
+        library(tmp_path / t, "libone", "int a(void){return 1;}",
+                "%s { global: a; local: *; };" % v)
+    p = run_symbols(tmp_path / "root", tmp_path / "tree")
+    assert p.stdout.splitlines() == [
+        "symbol only in capsule: libone.so.1: a@ONE_1",
+        "symbol only in source: libone.so.1: a@ONE_2"]
+
+
+def test_symbols_reports_a_library_that_the_capsules_do_not_have(tmp_path):
+    (tmp_path / "root").mkdir()
+    library(tmp_path / "tree", "libone", "int a(void){return 1;}")
+    p = run_symbols(tmp_path / "root", tmp_path / "tree")
+    assert p.returncode == 1 and "only in source: libone.so.1: a" in p.stdout
+
+
+def test_symbols_without_a_library_is_an_error(tmp_path):
+    p = run_symbols(tmp_path, tmp_path)
+    assert p.returncode == 1 and "no shared library in" in p.stderr
 
 
 # Differences between the Fedora capsule and the source build that are

@@ -1,0 +1,123 @@
+# bzip2, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: bzip2-1.0.8.tar.gz from sourceware.org, the version of Fedora 45.
+# The SHA-256 below was computed from the download; it is the same file as the
+# one in Fedora's source package.  Conary's source actions have no SHA-256
+# keyword, so the recipe checks the pinned hash itself, before the tarball is
+# extracted; a mismatch fails the cook.
+#
+# The makefile for the shared library names it libbz2.so.1.0.  Fedora and the
+# other distributions use libbz2.so.1, and Fedora's packages require that
+# name. The programs are linked to the shared library; no static library is
+# installed. Upstream has no pkg-config file; the one here has the contents of
+# Fedora's.
+
+
+class Bzip2(CPackageRecipe):
+    name = 'bzip2'
+    version = '1.0.8'
+    sha256 = 'ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://sourceware.org/pub/bzip2/'
+                    'bzip2-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  bzip2-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf bzip2-%(version)s.tar.gz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Replace('libbz2.so.1.0 -o', 'libbz2.so.1 -o', 'Makefile-libbz2_so')
+        r.macros.flags = '%(cflags)s -D_FILE_OFFSET_BITS=64'
+        # the static build is for the test suite and for bzip2recover
+        r.Run("make CFLAGS='%(flags)s' bzip2 bzip2recover")
+        r.Run('make check && rm -f *.o')
+        r.Run("make -f Makefile-libbz2_so CFLAGS='%(flags)s -fPIC'")
+        # the same samples with the program that is installed
+        r.Run('ln -s libbz2.so.%(version)s libbz2.so.1 && '
+              'export LD_LIBRARY_PATH=$PWD && for i in 1 2 3; do '
+              './bzip2-shared -$i < sample$i.ref > new.bz2 && '
+              'cmp new.bz2 sample$i.bz2 && '
+              './bzip2-shared -d < new.bz2 > new.ref && '
+              'cmp new.ref sample$i.ref || exit 1; done')
+        r.Install('bzip2-shared', '%(bindir)s/bzip2', mode=0o755)
+        r.Install('bzip2recover', 'bzgrep', 'bzdiff', 'bzmore', '%(bindir)s/',
+                  mode=0o755)
+        for new, old in (('bunzip2', 'bzip2'), ('bzcat', 'bzip2'),
+                         ('bzcmp', 'bzdiff'), ('bzless', 'bzmore'),
+                         ('bzegrep', 'bzgrep'), ('bzfgrep', 'bzgrep')):
+            r.Symlink(old, '%(bindir)s/' + new)
+            r.Symlink(old + '.1', '%(mandir)s/man1/' + new + '.1')
+        r.Install('bzip2.1', 'bzgrep.1', 'bzdiff.1', 'bzmore.1',
+                  '%(mandir)s/man1/')
+        r.Install('bzlib.h', '%(includedir)s/', mode=0o644)
+        r.Install('libbz2.so.%(version)s', '%(libdir)s/', mode=0o755)
+        r.Symlink('libbz2.so.%(version)s', '%(libdir)s/libbz2.so.1')
+        r.Symlink('libbz2.so.1', '%(libdir)s/libbz2.so')
+        r.Create('%(libdir)s/pkgconfig/bzip2.pc', contents=(
+            'prefix=/usr\n'
+            'exec_prefix=/usr\n'
+            'bindir=/usr/bin\n'
+            'libdir=%(libdir)s\n'
+            'includedir=/usr/include\n'
+            '\n'
+            'Name: bzip2\n'
+            'Description: A file compression library\n'
+            'Version: %(version)s\n'
+            'Libs: -L${libdir} -lbz2\n'
+            'Cflags: -I${includedir}\n'))
+        # required by the libsemanage capsule
+        r.Provides('rpm: bzip2-libs', '%(libdir)s/libbz2.so.%(version)s')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

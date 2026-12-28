@@ -34,7 +34,6 @@ libmount tcl chrony warren-test-service
 alternatives
 audit-libs
 bash
-bzip2-libs
 ca-certificates
 coreutils
 coreutils-common
@@ -44,7 +43,6 @@ cyrus-sasl-lib
 diffutils
 elfutils-libelf
 elfutils-libs
-expat
 fedora-gpg-keys
 fedora-release
 fedora-release-common
@@ -68,12 +66,10 @@ grep
 gzip
 ima-evm-utils-libs
 json-c
-keyutils-libs
 krb5-libs
 libacl
 libarchive
 libassuan
-libattr
 libbrotli
 libcap
 libcap-ng
@@ -82,7 +78,6 @@ libcom_err
 libcurl
 libeconf
 libevent
-libffi
 libfido2
 libfsverity
 libgcrypt
@@ -106,9 +101,7 @@ libuuid
 libverto
 libxcrypt
 libxml2
-libzstd
 lua-libs
-lz4-libs
 mpdecimal
 ncurses-base
 ncurses-libs
@@ -123,7 +116,6 @@ p11-kit-trust
 pam-libs
 pcre2
 pcre2-syntax
-popt
 publicsuffix-list-dafsa
 python-pip-wheel
 python3
@@ -146,5 +138,3 @@ systemd-shared
 systemd-sysusers
 tpm2-tss
 tzdata
-xz
-xz-libs

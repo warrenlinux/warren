@@ -378,7 +378,12 @@ def test_the_tracked_list_leaves_development_files_out():
     assert {n: r for n, (_, r) in listed.items()} == {
         "glibc": ["glibc", "glibc-common", "glibc-minimal-langpack"],
         "gcc": ["libgcc", "libstdc++", "libgomp"], "gmp": ["gmp"],
-        "mpfr": ["mpfr"], "zlib-ng-compat": ["zlib-ng-compat"]}
+        "mpfr": ["mpfr"], "zlib-ng-compat": ["zlib-ng-compat"],
+        "xz": ["xz", "xz-libs"], "bzip2": ["bzip2-libs"],
+        "zstd": ["zstd", "libzstd"], "lz4": ["lz4-libs"],
+        "expat": ["expat"], "popt": ["popt"], "libmnl": ["libmnl"],
+        "keyutils": ["keyutils-libs"], "libffi": ["libffi"],
+        "attr": ["libattr"], "acl": ["libacl"]}
     # gcc:runtime is the compiler
     assert "runtime" not in listed["gcc"][0]
     for comps, _ in listed.values():

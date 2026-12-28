@@ -126,7 +126,8 @@ def logs_the_toolchain(text):
     build = [i for i, (n, a, _) in enumerate(calls)
              if n in ("Configure", "Make")
              or n == "Run" and any(t in a[0] for t in (
-                 "../configure", "configure.py --bootstrap", "run-unit-tests.py"))]
+                 "../configure", "configure.py --bootstrap", "run-unit-tests.py",
+                 "make CFLAGS=", "make %(opts)s", "make -j8 -C lib"))]
     assert len(log) == 1 and build and log[0] < build[0]
 
 

@@ -11,3 +11,14 @@ gcc             lib,data                        libgcc libstdc++ libgomp
 gmp             lib                             gmp
 mpfr            lib                             mpfr
 zlib-ng-compat  lib                             zlib-ng-compat
+xz              runtime,lib,locale              xz xz-libs
+bzip2           lib                             bzip2-libs
+zstd            runtime,lib                     zstd libzstd
+lz4             lib                             lz4-libs
+expat           runtime,lib                     expat
+popt            lib,locale                      popt
+libmnl          lib                             libmnl
+keyutils        lib,config,data                 keyutils-libs
+libffi          lib                             libffi
+attr            lib,config                      libattr
+acl             lib                             libacl

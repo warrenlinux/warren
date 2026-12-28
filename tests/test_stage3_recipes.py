@@ -79,6 +79,75 @@ PINNED = {
               ["ninja:runtime", "patch:runtime", "pkgconf:runtime",
                "flex:runtime", "m4:runtime", "tar:runtime"] + ZLIB,
               "run-unit-tests.py 8", ["not-run.txt", "run-unit-tests.py"]),
+    "xz": ("5.8.3",
+        "3d3a1b973af218114f4f889bbaa2f4c037deaae0c8e815eec381c3d546b974a0",
+        "https://github.com/tukaani-project/xz/releases/download/v5.8.3/xz-5.8.3.tar.gz",
+        ["make:runtime", "tar:runtime"],
+        "check", [BP]),
+    "bzip2": ("1.0.8",
+        "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269",
+        "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz",
+        ["make:runtime", "tar:runtime"],
+        "make check", [BP]),
+    "zstd": ("1.6.0",
+        "2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8",
+        "https://github.com/facebook/zstd/releases/download/v1.6.0/zstd-1.6.0.tar.gz",
+        ["make:runtime", "tar:runtime"],
+        "./playTests.sh", [BP]),
+    "lz4": ("1.10.0",
+        "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b",
+        "https://github.com/lz4/lz4/archive/v1.10.0/lz4-1.10.0.tar.gz",
+        ["make:runtime", "tar:runtime"],
+        "make -C tests test", [BP]),
+    "expat": ("2.11.0",
+        "b3e3fcbb629e4d357a9cc0af5b146b85959bcf1cefe87e529d2c0a9234be737f",
+        "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.gz",
+        ["make:runtime", "tar:runtime"],
+        "check", [BP]),
+    "popt": ("1.19",
+        "c25a4838fc8e4c1c8aacb8bd620edb3084a3d63bf8987fdad3ca2758c63240f9",
+        "http://ftp.rpm.org/popt/releases/popt-1.x/popt-1.19.tar.gz",
+        ["make:runtime", "tar:runtime"],
+        "make check", [BP]),
+    "libmnl": ("1.0.5",
+        "274b9b919ef3152bfb3da3a13c950dd60d6e2bcd54230ffeca298d03b40d0525",
+        "https://netfilter.org/projects/libmnl/files/libmnl-1.0.5.tar.bz2",
+        ["make:runtime", "bzip2:runtime", "tar:runtime"],
+        "rtnl-link-dump > links", [BP]),
+    "keyutils": ("1.6.3",
+        "a61d5706136ae4c05bd48f86186bcfdbd88dd8bd5107e3e195c924cfc1b39bb4",
+        "https://src.fedoraproject.org/repo/pkgs/rpms/keyutils/"
+        "keyutils-1.6.3.tar.gz/sha512/"
+        "f65965b8566037078b8eeffa66c6fdbe121c8c2bea7fa5bce04cf7ba5ccc50d5"
+        "b48e51f4a67ca91e4d5d9a12469e7e3eb3036c920ab25e3feba6e93b4c149cf9/"
+        "keyutils-1.6.3.tar.gz",
+        ["make:runtime", "tar:runtime"],
+        "keyctl --version", [BP]),
+    "libffi": ("3.5.2",
+        "f3a3082a23b37c293a4fcd1053147b371f2ff91fa7ea1b2a52e335676bac82dc",
+        "https://github.com/libffi/libffi/releases/download/v3.5.2/libffi-3.5.2.tar.gz",
+        ["make:runtime", "dejagnu:runtime", "expect:runtime", "tcl:runtime", "tar:runtime"],
+        "make -j8 check", [BP, "branch-protection-exceptions.txt"]),
+    "attr": ("2.6.0",
+        "6c8a2148a7b85043b68492bce43316b0e2e214fc4e628c7ede078e76e216330b",
+        "https://download.savannah.nongnu.org/releases/attr/attr-2.6.0.tar.xz",
+        ["make:runtime", "perl:runtime", "xz:runtime", "tar:runtime"],
+        "make check", [BP]),
+    "acl": ("2.4.0",
+        "73c853c3d44e1f693e5a96a986f1bd19d3d0dac2c7d453e796177774bc4e5f6a",
+        "https://download.savannah.nongnu.org/releases/acl/acl-2.4.0.tar.gz",
+        ["make:runtime", "perl:runtime", "attr:lib", "attr:devel", "attr:devellib", "tar:runtime"],
+        "make check", [BP]),
+}
+LIBRARIES = ["xz", "bzip2", "zstd", "lz4", "expat", "popt", "libmnl",
+             "keyutils", "libffi", "attr", "acl"]
+# what a Fedora package of the image asks for by the name of the rpm; the build
+# finds library names by itself
+RPM_NAMES = {
+    "xz": ["xz"], "bzip2": ["bzip2-libs"],
+    "zstd": ["zstd", "libzstd.so.1[64bit]", "libzstd[aarch-64]"],
+    "popt": ["popt[aarch-64]"], "keyutils": ["keyutils-libs"],
+    "libffi": ["libffi"],
 }
 # built in stage 1 too, from the same recipe (tests/test_stage1_recipes.py)
 STAGE1_TOO = ["tcl", "expect", "dejagnu", "bison"]
@@ -102,6 +171,10 @@ PATCHES = {
 INSTEAD_OF_MAKE = {
     "ninja": ("configure.py --bootstrap", "Install"),
     "meson": ("sha256sum -c -", "%(destdir)s"),
+    "bzip2": ("bzip2 bzip2recover", "Install"),
+    "zstd": ("zstd-dll", "DESTDIR="),
+    "lz4": ("make -j8 -C lib", "DESTDIR="),
+    "keyutils": ("make %(opts)s", "DESTDIR="),
 }
 
 
@@ -126,7 +199,23 @@ def test_the_build_tools_go_to_the_build_only_label():
     assert listed() == [(n, "repo.warrenlinux.org@warren:1-devel") for n in (
         "perl", "make", "patch", "pkgconf", "gperf", "flex", "autoconf",
         "automake", "libtool", "tar", "ninja", "meson", "tcl", "expect",
-        "dejagnu", "bison")]
+        "dejagnu", "bison")] + [
+        (n, "repo.warrenlinux.org@warren:1") for n in LIBRARIES]
+
+
+@pytest.mark.parametrize("name", LIBRARIES)
+def test_the_libraries_provide_the_rpm_names_the_image_needs(name):
+    _, _, calls = recorded_setup(load_recipe(name))
+    given = [a[0] for n, a, _ in calls if n == "Provides"]
+    assert given == ["rpm: " + n for n in RPM_NAMES.get(name, [])]
+
+
+@pytest.mark.parametrize("name", LIBRARIES)
+def test_the_libraries_install_no_static_library(name):
+    text = load_recipe(name)
+    assert ("--disable-static" in text) == (
+        name not in ("bzip2", "zstd", "lz4", "keyutils"))
+    assert "install-static" not in text and "NO_ARLIB=0" not in text
 
 
 def test_version_source_and_hash_are_pinned(name):
@@ -204,7 +293,10 @@ def test_the_files_of_the_directory_are_pinned_and_added(name):
 
 def test_compiled_packages_end_with_the_branch_protection_check(name):
     last = steps(name)[-1]
-    if BP in PINNED[name][5]:
+    if name == "libffi":
+        assert last == ("Run", "sh check-branch-protection.sh %(destdir)s "
+                               "branch-protection-exceptions.txt")
+    elif BP in PINNED[name][5]:
         assert last == ("Run", "sh check-branch-protection.sh %(destdir)s")
     else:
         # scripts only: the check fails when there is nothing to look at

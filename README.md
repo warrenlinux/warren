@@ -48,17 +48,18 @@ Warren is a proof of concept. There is nothing to download or install yet.
 What works, on aarch64:
 
 - Conary and rMake, its build service, run on Python 3.
-- 27 packages are built from source with rMake, each in a clean chroot. They
+- 38 packages are built from source with rMake, each in a clean chroot. They
   are the toolchain (gcc, glibc, binutils and the libraries gcc needs), 16
-  build tools such as perl, make, autoconf and meson, and zlib-ng-compat,
-  chrony and Warren's own service handlers.
+  build tools such as perl, make, autoconf and meson, 11 base libraries such as
+  xz, bzip2, zstd and libffi, and zlib-ng-compat, chrony and Warren's own
+  service handlers.
 - The toolchain builds itself. The compiler that builds the other packages was
   built by an earlier Warren compiler. Upstream's test suites run during the
   build. The results and the tests that do not run are in
   [docs/build-notes.md](docs/build-notes.md).
-- `group-bootstrap` installs a complete system into an empty root: 214 Fedora 45
-  RPMs, wrapped as Conary packages ("capsules"), our glibc, gcc libraries, gmp,
-  mpfr and zlib-ng-compat in place of Fedora's, and Conary.
+- `group-bootstrap` installs a complete system into an empty root: 201 Fedora 45
+  RPMs, wrapped as Conary packages ("capsules"), 16 of our own packages in place
+  of Fedora's (glibc, the gcc libraries and base libraries), and Conary.
 - The disk image made from that root boots under QEMU and Lima and checks its
   own package count.
 - Packages can add users, directories and systemd services. Updates and
@@ -74,7 +75,7 @@ What is missing:
   `repo.warrenlinux.org`, but no server answers there yet.
 - Packages are not signed.
 - There is no x86_64 build.
-- Most of the image is still Fedora's binaries. The base libraries, the shell,
+- Most of the image is still Fedora's binaries. The other base libraries, the shell,
   the core tools and the login programs are the next to be built from source.
 - The packages built so far have no SELinux support. It is planned as a build
   option.

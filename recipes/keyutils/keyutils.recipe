@@ -1,0 +1,103 @@
+# keyutils, built from the upstream release tarball.  Not generated: written
+# by hand for Warren, tracked by hand.
+#
+# Source: keyutils-1.6.3.tar.gz from Fedora's source archive, the version of
+# Fedora 45.  The SHA-256 below was computed from the download; it is the same
+# file as the one in Fedora's source package.  Conary's source actions have no
+# SHA-256 keyword, so the recipe checks the pinned hash itself, before the
+# tarball is extracted; a mismatch fails the cook.
+#
+# Upstream's file is the snapshot of the tag at git.kernel.org, which refuses
+# the download by Conary.  Patches: none, as in Fedora.  Left out: the static
+# library.
+#
+# Not run: upstream's tests.  They need root and the key rings of the kernel,
+# which a build root does not have.  The cook starts the program and compares
+# the functions of the library with those the header declares.
+
+
+class Keyutils(CPackageRecipe):
+    name = 'keyutils'
+    version = '1.6.3'
+    sha256 = 'a61d5706136ae4c05bd48f86186bcfdbd88dd8bd5107e3e195c924cfc1b39bb4'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://src.fedoraproject.org/repo/pkgs/rpms/keyutils/keyutils-%(version)s.tar.gz/'
+                    'sha512/f65965b8566037078b8eeffa66c6fdbe121c8c2bea7fa5bce04cf7ba5ccc50d5'
+                    'b48e51f4a67ca91e4d5d9a12469e7e3eb3036c920ab25e3feba6e93b4c149cf9/'
+                    'keyutils-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  keyutils-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf keyutils-%(version)s.tar.gz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.macros.opts = ("CFLAGS='-Wall %(cflags)s' NO_ARLIB=1 "
+                         'NO_GLIBC_KEYERR=1 ETCDIR=%(sysconfdir)s '
+                         'LIBDIR=%(libdir)s USRLIBDIR=%(libdir)s '
+                         'BINDIR=%(bindir)s SBINDIR=%(bindir)s '
+                         'MANDIR=%(mandir)s INCLUDEDIR=%(includedir)s '
+                         'SHAREDIR=%(datadir)s/keyutils')
+        r.Run('make %(opts)s')
+        r.Run('LD_LIBRARY_PATH=$PWD ./keyctl --version')
+        r.Run("sed -n 's/^extern .*[ *]\\([a-z_A-Z0-9]*\\)(.*/\\1/p' "
+              'keyutils.h | LC_ALL=C sort -u > want.txt && '
+              'test -s want.txt && '
+              'nm -D --defined-only libkeyutils.so.1.* | '
+              "awk '$2 ~ /[TW]/ {sub(/@.*/, \"\", $3); print $3}' | "
+              'LC_ALL=C sort -u > have.txt && diff want.txt have.txt')
+        r.Run('make %(opts)s DESTDIR=%(destdir)s install')
+        # required by the krb5-libs capsule
+        r.Provides('rpm: keyutils-libs', '%(libdir)s/libkeyutils.so.1.*')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

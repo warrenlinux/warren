@@ -27,3 +27,18 @@ tcl devel
 expect devel
 dejagnu devel
 bison devel
+#
+# The base libraries: each takes the place of Fedora's for the packages after it
+# and, through image-sources.txt, in the image.  attr is packed with xz and
+# libmnl with bzip2; acl links attr.
+xz
+bzip2
+zstd
+lz4
+expat
+popt
+libmnl
+keyutils
+libffi
+attr
+acl
