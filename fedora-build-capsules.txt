@@ -41,14 +41,11 @@ crypto-policies
 curl
 cyrus-sasl-lib
 diffutils
-elfutils-libelf
-elfutils-libs
 fedora-gpg-keys
 fedora-release
 fedora-release-common
 fedora-release-identity-basic
 fedora-repos
-file-libs
 filesystem
 findutils
 fips-provider
@@ -69,12 +66,9 @@ krb5-libs
 libarchive
 libassuan
 libbrotli
-libcap
-libcap-ng
 libcbor
 libcom_err
 libcurl
-libeconf
 libevent
 libfido2
 libfsverity
@@ -124,7 +118,6 @@ rpm-sequoia
 rpm-sign-libs
 sed
 setup
-sqlite-libs
 systemd-libs
 systemd-shared
 systemd-sysusers

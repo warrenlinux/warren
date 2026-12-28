@@ -183,10 +183,51 @@ PINNED = {
         "https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz",
         ["make:runtime", "perl:runtime", "tar:runtime", "xz:runtime"],
         "make -j8 check", [BP]),
+    "libcap": ("2.78",
+        "2a2c705e382c413643a458b837575c0eb0989477ab6fb99c87adbe9a259612ad",
+        "https://www.kernel.org/pub/linux/libs/security/linux-privs/libcap2/libcap-2.78.tar.gz",
+        ["make:runtime", "gperf:runtime", "tar:runtime"],
+        "COPTS='%(cflags)s' test", [BP]),
+    "libcap-ng": ("1.0",
+        "c6d1d1bff16023846300bf73b6b06339a1c0753a9c0557500bc3d71e7764f865",
+        "https://github.com/stevegrubb/libcap-ng/archive/v1.0/libcap-ng-1.0.tar.gz",
+        ["make:runtime", "autoconf:runtime", "autoconf:data",
+         "automake:runtime", "automake:data", "libtool:runtime",
+         "libtool:data", "m4:runtime", "pkgconf:runtime", "pkgconf:devel",
+         "perl:runtime", "tar:runtime"],
+        "src/.libs make check", [BP]),
+    "libseccomp": ("2.6.1",
+        "501f66c667225d53791b97e1d7cf85ab764c297d04881f60f38f451c4b0ee1be",
+        "https://github.com/seccomp/libseccomp/releases/download/v2.6.1/libseccomp-2.6.1.tar.gz",
+        ["make:runtime", "gperf:runtime", "tar:runtime"],
+        "make -j8 check", [BP]),
+    "libeconf": ("0.7.9",
+        "0605f8d8a2f4668cb16e279ebcad8002cc83f44610633157e9c4b8fc183a479b",
+        "https://github.com/openSUSE/libeconf/archive/v0.7.9/libeconf-0.7.9.tar.gz",
+        ["make:runtime", "meson:runtime", "meson:data", "ninja:runtime",
+         "pkgconf:runtime", "tar:runtime"],
+        "meson test -C build", [BP]),
+    "file": ("5.48",
+        "ed14656883b23a364b4057c05595d93252da9bc473d30106519519d0da141283",
+        "https://astron.com/pub/file/file-5.48.tar.gz",
+        ["make:runtime", "patch:runtime", "zlib-ng-compat:lib",
+         "zlib-ng-compat:devel", "zlib-ng-compat:devellib", "tar:runtime"],
+        "make -C tests check", [BP]),
+    "elfutils": ("0.197",
+        "1fdf525f22dcf796d99a99ba3ea00a1f7b1ae5421bc62e8443a708920b99b904",
+        "https://sourceware.org/pub/elfutils/0.197/elfutils-0.197.tar.bz2",
+        ["make:runtime", "m4:runtime", "pkgconf:runtime",
+         "zlib-ng-compat:lib", "zlib-ng-compat:devel",
+         "zlib-ng-compat:devellib", "bzip2:lib", "bzip2:devel",
+         "bzip2:devellib", "xz:lib", "xz:devel", "xz:devellib", "zstd:lib",
+         "zstd:devel", "zstd:devellib", "zstd:runtime", "tar:runtime",
+         "bzip2:runtime"],
+        "make -j8 check", [BP]),
 }
 LIBRARIES = ["xz", "bzip2", "zstd", "lz4", "expat", "popt", "libmnl",
              "keyutils", "libffi", "attr", "acl", "ncurses", "readline",
-             "libedit", "gdbm", "sqlite", "pcre2", "libxcrypt"]
+             "libedit", "gdbm", "sqlite", "pcre2", "libxcrypt", "libcap",
+             "libcap-ng", "libseccomp", "libeconf", "file", "elfutils"]
 # what a Fedora package of the image asks for by the name of the rpm; the build
 # finds library names by itself
 RPM_NAMES = {
@@ -194,6 +235,7 @@ RPM_NAMES = {
     "zstd": ["zstd", "libzstd.so.1[64bit]", "libzstd[aarch-64]"],
     "popt": ["popt[aarch-64]"], "keyutils": ["keyutils-libs"],
     "libffi": ["libffi"], "gdbm": ["gdbm"], "pcre2": ["pcre2"],
+    "libseccomp": ["libseccomp.so.2[64bit]"],
 }
 # built in stage 1 too, from the same recipe (tests/test_stage1_recipes.py)
 STAGE1_TOO = ["tcl", "expect", "dejagnu", "bison"]
@@ -216,6 +258,8 @@ PATCHES = {
              "66c6276c1cac75c6bc808f55c176026b4b0c52cc3c87d745a1dc04ac939024f0"),
     "sqlite": ("8dbeadd9a182f09db2e6d4f34d0e161724e63c60",
              "7dc6613f30b87b51d8fed5e93a5b9126d5e7763bd392cfb00c1d873c52f86b93"),
+    "file": ("d92e0521fbd4f9998a651a5b275481d07ac2757d",
+             "5c58cc42d3cb968655ff24fac98d73af07d2cb4ccd211909ce149dfb7be9e875"),
 }
 
 
@@ -229,6 +273,8 @@ INSTEAD_OF_MAKE = {
     "keyutils": ("make %(opts)s", "DESTDIR="),
     "ncurses": ("make -j8 -C wide/progs", "DESTDIR="),
     "sqlite": ("make -j8 all testfixture", "DESTDIR="),
+    "libcap": ("make %(options)s", "DESTDIR="),
+    "libeconf": ("ninja -v", "DESTDIR="),
 }
 
 
@@ -268,7 +314,8 @@ def test_the_libraries_provide_the_rpm_names_the_image_needs(name):
 def test_the_libraries_install_no_static_library(name):
     text = load_recipe(name)
     assert ("--disable-static" in text) == (
-        name not in ("bzip2", "zstd", "lz4", "keyutils", "ncurses"))
+        name not in ("bzip2", "zstd", "lz4", "keyutils", "ncurses",
+                 "libcap", "libeconf", "elfutils"))
     assert ("--without-normal" in text) == (name == "ncurses")
     assert "install-static" not in text and "NO_ARLIB=0" not in text
 
@@ -588,3 +635,33 @@ def test_libxcrypt_is_the_library_without_the_old_interface():
     # libcrypt.so.2; with the old functions it would be libcrypt.so.1
     for option in ("--enable-obsolete-api=no", "--enable-hashes=all"):
         assert option in text
+
+
+def test_no_program_of_libcap_needs_a_package_that_comes_later():
+    text = load_recipe("libcap")
+    # the module needs the headers of PAM, whatever the build root holds
+    assert "PAM_CAP=no" in text and "GOLANG=no" in text
+
+
+def test_a_static_library_that_is_installed_anyway_is_removed():
+    assert "rm %(destdir)s%(libdir)s/lib*.a" in load_recipe("libcap")
+    assert "rm %(destdir)s%(libdir)s/lib{elf,dw,asm}.a" in \
+        load_recipe("elfutils")
+
+
+def test_the_libraries_of_elfutils_are_in_lib():
+    # libelf-0.197.so is the library, libelf.so the link for the linker
+    _, _, calls = recorded_setup(load_recipe("elfutils"))
+    (component, pattern), = [a for n, a, _ in calls if n == "ComponentSpec"]
+    assert component == "lib"
+    pattern = re.compile(pattern.replace("%(libdir)s", "/usr/lib64").replace(
+        "%(version)s", PINNED["elfutils"][0]) + "$")
+    for lib in ("elf", "dw", "asm"):
+        assert pattern.match("/usr/lib64/lib%s-0.197.so" % lib)
+        assert not pattern.match("/usr/lib64/lib%s.so" % lib)
+
+
+def test_libmagic_needs_no_compression_library_but_zlib():
+    text = load_recipe("file")
+    for lib in ("bzlib", "xzlib", "zstdlib", "lzlib", "lrziplib"):
+        assert "--disable-" + lib in text

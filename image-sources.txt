@@ -29,3 +29,9 @@ gdbm            runtime,lib,locale              gdbm gdbm-libs
 sqlite          lib                             sqlite-libs
 pcre2           lib                             pcre2 pcre2-syntax
 libxcrypt       lib                             libxcrypt
+libcap          runtime,lib                     libcap
+libcap-ng       lib,data                        libcap-ng
+libseccomp      lib                             libseccomp
+libeconf        lib                             libeconf
+file            lib,data                        file-libs
+elfutils        lib,locale                      elfutils-libelf elfutils-libs

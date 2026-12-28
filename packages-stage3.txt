@@ -50,3 +50,10 @@ gdbm
 sqlite
 pcre2
 libxcrypt
+# elfutils comes last: its programs and tests use the compression libraries
+libcap
+libcap-ng
+libseccomp
+libeconf
+file
+elfutils

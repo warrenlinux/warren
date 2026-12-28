@@ -4226,6 +4226,52 @@ source and Conary. `install-root.sh` passes its checks (216 troves, 25251 differ
 accepted, 0 unexplained). The image boots in QEMU and Lima with 216 troves and no failed
 unit.
 
+### The third group: kernel interface, configuration and ELF libraries (2026-12-28)
+
+libcap 2.78, libcap-ng 1.0, libseccomp 2.6.1, libeconf 0.7.9, file 5.48 and elfutils
+0.197 are on `repo.warrenlinux.org@warren:1`, built with `STAGE=3`. Versions and source
+files are those of Fedora 45. json-c, the seventh of this group, waits for a decision
+about cmake's packages in `fedora-build-capsules.txt`.
+
+| Package | Tests in the build | Not run |
+|---|---|---|
+| libcap | `make test`: the libraries, libpsx with threads | `sudotest`, which needs root |
+| libcap-ng | 14 passed, 1 skipped | none |
+| libseccomp | 5118 passed | 126 that need valgrind; Fedora's package runs no tests |
+| libeconf | 71 passed, among them `tst-write-string-data`, which Fedora removes | none |
+| file | 84 samples | none |
+| elfutils | 260 passed, 11 skipped | the skipped ones: core files, 32 bit programs, and seven more that skip themselves |
+
+Compared with the capsules in the image:
+
+- The libraries export the same functions with the same versions. libcap has one more,
+  `__cap_lookup_name`, an internal function of its lookup table made by gperf.
+- Left out: `pam_cap.so`, which needs the headers of PAM. No file in `/etc/pam.d` names
+  it. libcap is built again after PAM.
+- file has one of Fedora's six patches, the fix for calling other programs inside its
+  sandbox. The others add `/etc/magic`, the package name in the description of an RPM
+  file and the volume_key format, correct the results of a test, and remove a size limit.
+
+Points of the recipes:
+
+- The systemd capsule requires `rpm: libseccomp.so.2[64bit]`, because it loads the
+  library itself. The dry run of `group-bootstrap` found it; libseccomp 2.6.1-2 provides
+  the name. zstd has the same line.
+- libtool's run path is removed, so the test programs of libseccomp and libcap-ng need
+  `LD_LIBRARY_PATH`.
+- `libelf-0.197.so` is the library and `libelf.so` the link for the linker. Conary puts
+  both into `:devellib` by their names; a `ComponentSpec` moves the first to `:lib`.
+- libcap-ng has no configure script. `autoreconf` needs the macro file of pkgconf
+  (`pkgconf:devel`).
+
+The last build root held 89 Fedora packages. Seven names left
+`fedora-build-capsules.txt`, `sqlite-libs` among them.
+
+`group-bootstrap=fc45_a9c7a650a50e` has 214 members: 184 capsules, 29 packages from
+source and Conary. `install-root.sh` passes its checks (215 troves, 25251 differences
+accepted, 0 unexplained). The image boots in QEMU and Lima with 215 troves and no failed
+unit.
+
 ## Stage 3: packages built by the final toolchain (packages-stage3.txt)
 
 `STAGE=3 build-source.sh WORKDIR` builds the packages of `packages-stage3.txt`
