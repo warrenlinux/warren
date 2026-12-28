@@ -4068,6 +4068,57 @@ What they showed:
   p11-kit-trust capsules, so that program stays when chkconfig goes. authselect
   is needed only by Fedora's PAM.
 
+### The base libraries: what the other packages need (2026-12-28)
+
+Read from the installed image (221 troves): for each of the 26 libraries, the
+requirements of packages of another source that its capsules meet.
+
+**Names to provide.** Library names and their versions are found automatically. These
+ten packages also need `r.Provides('rpm: ...')` lines:
+
+| Package | `rpm:` names | Required by |
+|---|---|---|
+| xz | `xz` | dracut |
+| bzip2 | `bzip2-libs` | libsemanage |
+| zstd | `zstd`, `libzstd.so.1[64bit]`, `libzstd[aarch-64]` | dracut, systemd, libcurl |
+| pcre2 | `pcre2` | libselinux |
+| popt | `popt[aarch-64]` | rpm |
+| openssl | `openssl`, `openssl-libs`, `openssl-libs[aarch-64]` | cloud-init, krb5-libs, openssh, systemd, libcurl |
+| libseccomp | `libseccomp.so.2[64bit]` | systemd |
+| gdbm | `gdbm` | pam |
+| keyutils | `keyutils-libs` | krb5-libs |
+| libffi | `libffi` | ca-certificates |
+
+**OpenSSL is not blocked.** Version and library names are the same (4.0.4,
+`libssl.so.4`, `libcrypto.so.4`, one version node `OPENSSL_4.0.0`). The programs of
+the image use 2264 of its functions. Upstream has all but
+`ossl_ctx_legacy_digest_signatures_allowed`, which only Fedora's own `libssl` uses.
+No other program contains Fedora's cipher keyword `PROFILE=SYSTEM`; in `ldap.conf` it
+is a comment. The recipe has to keep `/etc/pki/tls` as OpenSSL's directory, because
+`/etc/ssl/openssl.cnf` links there and the CA certificates are in
+`/etc/pki/tls/certs`. Its configuration file must not name the crypto policy.
+
+**Findings for the recipes**
+
+- ncurses: the capsule has the narrow and the wide libraries. The image uses only the
+  wide ones, but Fedora's cmake needs `libncurses.so.6` and `libform.so.6`. Both are
+  built.
+- libcap: `pam_cap.so` needs PAM, which comes later. No file in `/etc/pam.d` names
+  it. libcap is built without it first and again after PAM.
+- json-c: its only build system is cmake. Fedora's cmake brings `cmake-data`,
+  `cmake-filesystem`, `jsoncpp`, `libuv` and `rhash`, and possibly `emacs-filesystem`
+  and `vim-filesystem`. The dry run shows the exact list for
+  `fedora-build-capsules.txt`.
+- bzip2, zstd, lz4, ncurses, readline, libedit, gdbm, sqlite and others have no symbol
+  versions, so Conary's dependencies do not show a missing function. The exported functions
+  have to be compared as well; `provides_diff.py` does not do that yet.
+- Fedora's packages of bzip2, lz4, ncurses, readline, libmnl, keyutils and libedit have
+  no `%check` section, and that of libseccomp is off by default. For these the source decides what can be run.
+
+**Order.** The build tools are all on `:1-devel`, so only the libraries' own needs
+count: attr before acl; ncurses before readline and libedit; readline before gdbm and
+sqlite; xz, bzip2 and zstd before file and elfutils.
+
 ## Stage 3: packages built by the final toolchain (packages-stage3.txt)
 
 `STAGE=3 build-source.sh WORKDIR` builds the packages of `packages-stage3.txt`
@@ -4262,8 +4313,8 @@ The root has 14 different `file:` requirements, all met by capsules:
 | `/usr/sbin/useradd` | 1 | shadow-utils |
 
 `/bin/sh` and `/sbin/nologin` are not real paths: `/bin` and `/sbin` are links.
-A package built from source provides `/usr/bin/sh` but cannot provide `/bin/sh`.
-`r.Provides('file: /bin/sh', PATH)` is accepted by Conary and ignores the name: it
-only marks PATH as provided under its own name. Conary needs a change before bash
-and util-linux can come from source. `tests/test_commit_group.py` holds the
-present behaviour: the group fails and names `file: /bin/sh`.
+A package built from source provides `/usr/bin/sh` by itself and `/bin/sh` only when
+its recipe says so: `r.Provides('file: /bin/sh', '%(bindir)s/sh')`. Conary ignored
+the name in that line until 2026-12-28 (conary commit "feat(build): let r.Provides
+name the path of a file provision"). bash and util-linux need such a line, for `/bin/sh` and
+`/sbin/nologin`. `tests/test_commit_group.py` tests a group with and without it.

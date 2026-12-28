@@ -129,13 +129,17 @@ group_commit_cook bbb-two "$1" 1.0 full
 
 
 @pytest.mark.slow
-def test_usr_bin_sh_does_not_satisfy_bin_sh(tmp_path, tiny_rpms):
-    """Fedora's capsules need file: /bin/sh.  A package with /usr/bin/sh does
-    not provide that path, and the group says so instead of passing."""
+@pytest.mark.parametrize("provides", [False, True])
+def test_bin_sh_needs_an_explicit_provide(tmp_path, tiny_rpms, provides):
+    """Fedora's capsules need file: /bin/sh.  A package with /usr/bin/sh
+    satisfies it only when its recipe names /bin/sh; otherwise the group
+    fails and names the path."""
     work, boot, port = cooked(tmp_path, tiny_rpms, ["aaa-one", "conary"],
                               requires={"aaa-one": ["/bin/sh"]})
     recipe = tmp_path / "bbb-two.recipe"
-    recipe.write_text(SHELL_RECIPE)
+    recipe.write_text(SHELL_RECIPE + (
+        "        r.Provides('file: /bin/sh', '%(bindir)s/sh')\n"
+        if provides else ""))
     env = dict(os.environ, BOOT=str(boot), REPO_PORT=str(port))
     p = subprocess.run(["bash", "-c", COOK, HERE, str(recipe)], env=env,
                        capture_output=True, text=True, timeout=300)
@@ -145,8 +149,12 @@ def test_usr_bin_sh_does_not_satisfy_bin_sh(tmp_path, tiny_rpms):
     manifest.write_manifest(entries + [entries[0]._replace(name="bbb-two")],
                             str(gw / "manifest.tsv"))
     result = run_group(gw, boot, port)
-    assert result.returncode != 0
-    assert "file: /bin/sh" in (boot / "logs" / "group.log").read_text()
+    log = (boot / "logs" / "group.log").read_text()
+    if provides:
+        assert result.returncode == 0, result.stderr + log
+    else:
+        assert result.returncode != 0
+        assert "file: /bin/sh" in log
     assert no_listener(port)
 
 
