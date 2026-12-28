@@ -1,0 +1,89 @@
+# GNU patch, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: patch-2.8.1.tar.xz from ftp.gnu.org, the version of Fedora 45
+# (rpms/patch).  The SHA-256 below was computed from the download; its SHA512 is the
+# one in Fedora dist-git's "sources" file (branch f45).  Conary's source actions
+# have no SHA-256 keyword, so the recipe checks the pinned hash itself, before
+# the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none, as in Fedora.
+#
+# Without extended attributes: libattr comes with the base libraries, and a
+# build tool does not need them.  The test of ed scripts is skipped, there is no
+# ed in the chroot.
+
+
+class Patch(CPackageRecipe):
+    name = 'patch'
+    version = '2.8.1'
+    sha256 = '3240c7959c5347c8ed347e3c4201c0337bf4240d5cf09d68889e58eeaba30e17'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar',
+        'xz',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://ftp.gnu.org/gnu/patch/'
+                    'patch-%(version)s.tar.xz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  patch-%(version)s.tar.xz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xJf patch-%(version)s.tar.xz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu '
+                    '--disable-xattr')
+        r.Make()
+        r.Make('check')
+        r.MakeInstall()
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

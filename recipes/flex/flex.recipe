@@ -1,0 +1,96 @@
+# flex, built from the upstream release tarball.  Not generated: written by hand
+# for Warren, tracked by hand.
+#
+# Source: flex-2.6.4.tar.gz from github.com (westes/flex), the version of Fedora 45
+# (rpms/flex).  The SHA-256 below was computed from the download; its SHA512 is the
+# one in Fedora dist-git's "sources" file (branch f45).  Conary's source actions
+# have no SHA-256 keyword, so the recipe checks the pinned hash itself, before
+# the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none.  Fedora's one silences a warning in generated scanners and needs
+# autoreconf.
+#
+# Three of the 114 tests need bison and are skipped: bison is on :1-stage1 only,
+# which this stage does not search.
+
+
+class Flex(CPackageRecipe):
+    name = 'flex'
+    version = '2.6.4'
+    sha256 = 'e87aae032bf07c26f85ac0ed3250998c37621d95f8bd748b31f15b33c45ee995'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'm4:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar',
+        'xz',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/westes/flex/releases/download/v2.6.4/'
+                    'flex-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  flex-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf flex-%(version)s.tar.gz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu '
+                    '--disable-shared '
+                    'CFLAGS="-O2 -g -fPIC"')
+        r.Make()
+        r.Run('make -j8 check || { cat tests/test-suite.log; false; }')
+        r.MakeInstall()
+        r.Symlink('flex', '%(bindir)s/lex')
+        r.Symlink('flex.1', '%(mandir)s/man1/lex.1')
+        r.Symlink('libfl.a', '%(libdir)s/libl.a')
+        r.Remove('%(infodir)s/dir', allowNoMatch=True)
+        r.Requires('m4:runtime', '%(bindir)s/flex')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

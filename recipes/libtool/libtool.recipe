@@ -1,0 +1,117 @@
+# GNU Libtool, built from the upstream release tarball.  Not generated: written
+# by hand for Warren, tracked by hand.
+#
+# Source: libtool-2.5.4.tar.xz from ftp.gnu.org, the version of Fedora 45
+# (rpms/libtool).  The SHA-256 below was computed from the download; its SHA512 is the
+# one in Fedora dist-git's "sources" file (branch f45).  Conary's source actions
+# have no SHA-256 keyword, so the recipe checks the pinned hash itself, before
+# the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: one of Fedora's six, from the pinned dist-git commit below:
+#   libtool-2.4.5-rpath.patch   /usr/lib64 is a system library directory, so it
+#                               is not written into every program as a run path
+# It changes m4/libtool.m4, so configure is made again with autoreconf.  Not
+# applied: hardening flags for libltdl, 32-bit ARM, RISC-V, documentation, and
+# one that keeps duplicated compiler libraries.
+
+
+class Libtool(CPackageRecipe):
+    name = 'libtool'
+    version = '2.5.4'
+    sha256 = 'f81f5860666b0bc7d84baddefa60d1cb9fa6fceb2398cc3baca6afaa60266675'
+
+    fedora_commit = '53bc5c8c64bebb7566203686ee49655ea2361990'
+    # (file, SHA-256, patch -p level), in the order they are applied
+    fedora_patches = [
+        ('libtool-2.4.5-rpath.patch',
+         '670aca0b245090946ec5086798d8774b8a1c227d0d898f09d7cc6bdcd54db958', 1),
+    ]
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'autoconf:runtime',
+        'autoconf:data',
+        'automake:runtime',
+        'automake:data',
+        'make:runtime',
+        'm4:runtime',
+        'patch:runtime',
+        'perl:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar',
+        'xz',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.fedora_commit = r.fedora_commit
+        r.macros.sums = ''.join(
+            '%s  %s\\n' % (h, f) for f, h in
+            [(f, h) for f, h, _ in r.fedora_patches] +
+            sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://ftp.gnu.org/gnu/libtool/'
+                    'libtool-%(version)s.tar.xz')
+        for f, _, _ in r.fedora_patches:
+            r.addSource('https://src.fedoraproject.org/rpms/libtool/raw/'
+                        '%(fedora_commit)s/f/' + f)
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  libtool-%(version)s.tar.xz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xJf libtool-%(version)s.tar.xz --strip-components=1')
+        for f, _, level in r.fedora_patches:
+            r.Run('patch -p%d -i %s' % (level, f))
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Run('autoreconf -v')
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu')
+        r.Make()
+        r.Run('make check TESTSUITEFLAGS=-j8 || { '
+              'cat tests/testsuite.log; false; }')
+        r.MakeInstall()
+        r.Remove('%(infodir)s/dir', allowNoMatch=True)
+        # libtoolize copies these macro files; Conary would put them into
+        # :devel, and the programs require :data
+        r.ComponentSpec('data', '%(datadir)s/aclocal/.*')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

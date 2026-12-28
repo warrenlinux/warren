@@ -155,9 +155,11 @@ def test_hosted_stops_when_the_tools_are_only_on_rmake_support(tmp_path):
 STAGE2_ILP = ("repo.warrenlinux.org@warren:tools repo.warrenlinux.org@warren:1-stage1 "
               "localhost@bootstrap:fc45 localhost@bootstrap:fc45-devel")
 STAGE1_ILP = STAGE2_ILP.replace(" localhost", " %s localhost" % FIRST_STAGE1, 1)
+STAGE3_ILP = STAGE2_ILP.replace("1-stage1", "1 repo.warrenlinux.org@warren:1-devel")
 # the installing blocks the stub rMake reports: an invented stage-1 job, and
 # for stage 2, whose chroot is checked, those of real jobs
 STAGE_INFO = {"1": "rmake-installing.log", "2": "rmake-installing-stage2-m4.log",
+              "3": "rmake-installing-service.log",
               "test": "rmake-installing-service.log",
               "release": "rmake-installing-service.log"}
 CAPSULE_INFO = "rmake-installing-stage1-glibc.log"
@@ -263,6 +265,7 @@ def stage_run(tmp_path, stage, listing, recipes=("gmp",), troves=BUILT_TROVES,
     (w / "commit-source.sh").write_text(STUB_STAGE_COMMIT_SOURCE)
     if write_list:
         (w / ("services.txt" if stage in ("test", "release")
+              else source_state.STAGES[stage][0] if stage in ("1", "2", "3")
               else "toolchain-stage%s.txt" % stage if stage
               else "source-built.txt")).write_text(listing)
     if services is not None:
@@ -312,7 +315,8 @@ def stage_run(tmp_path, stage, listing, recipes=("gmp",), troves=BUILT_TROVES,
 
 @pytest.mark.parametrize("stage, label, ilp", [
     ("1", "repo.warrenlinux.org@warren:1-stage1", STAGE1_ILP),
-    ("2", "repo.warrenlinux.org@warren:1", STAGE2_ILP)])
+    ("2", "repo.warrenlinux.org@warren:1", STAGE2_ILP),
+    ("3", "repo.warrenlinux.org@warren:1", STAGE3_ILP)])
 def test_stage_builds_and_commits_to_its_label(tmp_path, stage, label, ilp):
     p, log = stage_run(tmp_path, stage, "gmp\n")
     assert p.returncode == 0, p.stderr
@@ -324,7 +328,8 @@ def test_stage_builds_and_commits_to_its_label(tmp_path, stage, label, ilp):
     # the build requirements per label, from the installing blocks
     counts = source_state.buildreq_labels(
         open(os.path.join(HERE, "tests", "fixtures", STAGE_INFO[stage])).read())
-    assert {"localhost@bootstrap:fc45", "repo.warrenlinux.org@warren:1-stage1",
+    toolchain = "1" if stage == "3" else "1-stage1"
+    assert {"localhost@bootstrap:fc45", "repo.warrenlinux.org@warren:" + toolchain,
             "repo.warrenlinux.org@warren:tools"} <= set(counts)
     for where, n in counts.items():
         assert "source: buildreqs from %d %s\n" % (n, where) in p.stdout
@@ -431,7 +436,7 @@ def test_stage_with_an_empty_or_absent_list_builds_nothing(tmp_path, listing, wr
 
 
 def test_unknown_stage_exits_2(tmp_path):
-    r = run(tmp_path, str(tmp_path), REPO_MODE="hosted", STAGE="3")
+    r = run(tmp_path, str(tmp_path), REPO_MODE="hosted", STAGE="4")
     assert r.returncode == 2 and "STAGE" in r.stderr
 
 
@@ -582,6 +587,21 @@ def test_only_stage_one_is_built_by_the_first_toolchain(tmp_path, stage, ok):
     p, log = stage_run(tmp_path, stage, "gmp\n", info=str(path))
     assert (p.returncode == 0) == ok, p.stderr
     assert ("rmake commit 7" in log) == ok
+
+
+def test_stage_three_builds_a_devel_package_to_the_build_only_label(tmp_path):
+    p, log = stage_run(tmp_path, "3", "gmp devel\n", state="commit")
+    assert p.returncode == 0, p.stderr
+    assert "commit-source commit gmp [label repo.warrenlinux.org@warren:1-devel]" in log
+    assert "rmake build --no-watch gmp=repo.warrenlinux.org@warren:1-devel\n" in log
+
+
+@pytest.mark.parametrize("info", [STAGE_INFO["2"], CAPSULE_INFO])
+def test_stage_three_refuses_the_stage_one_or_fedora_toolchain(tmp_path, info):
+    p, log = stage_run(tmp_path, "3", "gmp\n", state="commit", info=info)
+    assert p.returncode == 1
+    assert "toolchain" in p.stderr
+    assert "commit-source commit" not in log and "rmake commit" not in log
 
 
 def test_stage_one_refuses_a_toolchain_of_another_label(tmp_path):

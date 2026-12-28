@@ -1313,8 +1313,8 @@ capsule on the label (`--repo local`) is planned like any other capsule.
 `STAGE=1 build-source.sh WORKDIR` and `STAGE=2 build-source.sh WORKDIR` (hosted
 mode, the same container and checks as above) build the recipes of a list file
 and commit them to a Warren label instead of `localhost@bootstrap:fc45`. Unset
-`STAGE` is the zlib-ng-compat path above. `STAGE=test` and
-`STAGE=release` build the service packages (see "Service packages"). Any other
+`STAGE` is the zlib-ng-compat path above. `STAGE=3` builds everything else with
+the final toolchain (see "Stage 3"), `STAGE=test` and `STAGE=release` build the service packages (see "Service packages"). Any other
 value exits 2;
 with `--repo local` a staged run logs that and exits 0. `run-proof.sh` does not
 run a stage yet.
@@ -1327,6 +1327,7 @@ run a stage yet.
 | `repo.warrenlinux.org@warren:1` | released service packages | `STAGE=release` | tools, 1, 1-devel, fc45, fc45-devel |
 | `repo.warrenlinux.org@warren:1-test` | service packages to be tried | `STAGE=test` | tools, 1-test, 1, 1-devel, fc45, fc45-devel |
 | `repo.warrenlinux.org@warren:1-devel` | stage-2 build-only packages | `STAGE=2`, names declared `devel` | as `:1` |
+| `repo.warrenlinux.org@warren:1`, `:1-devel` | packages of `packages-stage3.txt` | `STAGE=3` | tools, 1, 1-devel, fc45, fc45-devel |
 
 (all `repo.warrenlinux.org@warren:`/`localhost@bootstrap:` labels are written in full in the
 configuration; `fc45` is `localhost@bootstrap:fc45`.) Only troves built from
@@ -1394,8 +1395,9 @@ back.
 | 2 | `STAGE=1` | the Fedora capsules of fc45 and fc45-devel | `toolchain-stage1.txt` on `:1-stage1` |
 | 3 | `STAGE=1 STAGE1_REBUILD=gcc` | the first stage-1 gcc | gcc again on `:1-stage1`, with branch protection |
 | 4 | `STAGE=2` | the toolchain on `:1-stage1` | `toolchain-stage2.txt` on `:1` and `:1-devel` |
+| 5 | `STAGE=3` | the toolchain on `:1` and `:1-devel` | `packages-stage3.txt` on `:1` and `:1-devel` |
 
-Steps 2 to 4 are this command with the settings of the table:
+Steps 2 to 5 are this command with the settings of the table:
 
     devenv/run-rmake --root env REPO_MODE=hosted SETTINGS \
         RMAKE_BUILD_TIMEOUT=14400 bash /distro/build-source.sh /distro/work
@@ -4054,3 +4056,79 @@ What they showed:
 - `alternatives` is called by the install scripts of the netcat and
   p11-kit-trust capsules, so that program stays when chkconfig goes. authselect
   is needed only by Fedora's PAM.
+
+## Stage 3: packages built by the final toolchain (packages-stage3.txt)
+
+`STAGE=3 build-source.sh WORKDIR` builds the packages of `packages-stage3.txt`
+(`NAME [runtime|devel]`, in build order) and commits them to
+`repo.warrenlinux.org@warren:1` or `:1-devel`. Everything in "The toolchain
+stages" holds, with two differences:
+
+- The toolchain is that of `:1` and `:1-devel`. A build root that holds a
+  toolchain package of `1-stage1`, or a Fedora one, stops the script before
+  anything is committed.
+- `:1` and `:1-devel` come before the Fedora labels on the install label path. A
+  package on them takes the place of Fedora's package of that name for every
+  later build.
+
+### The common build tools
+
+Ten packages on `:1-devel`: perl, make, patch, pkgconf, gperf, flex, autoconf,
+automake, libtool and tar. Versions are Fedora 45's; every tarball has the
+SHA512 of Fedora's `sources` file.
+
+Order: perl first, built with Fedora's make; then make, whose tests are a Perl
+program. The rest asks for `make:runtime`, which only ours has. tar is last,
+because its security patches change `Makefile.am` files and need the autotools.
+
+What differs from Fedora's packages:
+
+- **perl**: one interpreter without a shared libperl; no `crypt()`, gdbm or
+  Berkeley DB. It links the zlib of `:1`. bzip2 is Perl's own copy. Perl is built
+  again when libxcrypt and bzip2 are on `:1`.
+- **tar, patch**: no ACLs, extended attributes or SELinux. They are build tools;
+  the libraries come with the base libraries. `capabs_raw01`, the `xattr`, `acls`
+  and `selinux` tests of tar are skipped for that reason.
+- **tar** has Fedora's fixes for CVE-2025-45582, CVE-2026-5704 and
+  CVE-2026-18477, and the patches these stand on, but not Fedora's change of the
+  default for wildcards. The fix of CVE-2026-18477 needs
+  `tar-1.35-fix-absolute-one-top-level.patch`: without it renamed directories in
+  an incremental archive are deleted when it is extracted with
+  `--one-top-level` (test `rename09` fails). That patch is made on top of the
+  wildcard one, so `recipes/tar/one-top-level.patch` is a copy with the context of
+  one hunk changed.
+- **libtool** has one Fedora patch: `/usr/lib64` counts as a system directory
+  and is not written into programs as a run path.
+- **pkgconf**: upstream runs its tests with kyua and atf, which no label has.
+  `recipes/pkgconf/run-atf-tests.sh` runs the programs of upstream's `Kyuafile`.
+- **flex**: three tests need bison and are skipped; bison is on `:1-stage1`,
+  which this stage does not search.
+
+Results (2026-12-28), from the build log stored in each `:debuginfo`; no suite
+has an unexpected failure:
+
+| Package | Version | Tests |
+|---|---|---|
+| perl | 5.44.0-1-1 | all scripts of `make test_harness` successful |
+| make | 4.4.1-1-1 | 1431 in 133 categories |
+| patch | 2.8.1-1-1 | 46 passed, 2 expected failures, 1 skipped |
+| pkgconf | 2.5.1-1-1 | 163 passed |
+| gperf | 3.2.1-1-1 | `make check` passed (prints no count) |
+| flex | 2.6.4-1-1 | 111 passed, 3 skipped |
+| autoconf | 2.73-1-1 | 558 as expected, 71 skipped |
+| automake | 1.18.1-2-1 | 2427 passed, 36 expected failures, 291 skipped |
+| libtool | 2.5.4-1-1 | 144 as expected, 32 skipped; libltdl 4 passed, 2 skipped |
+| tar | 1.35-1-1 | 224 passed, 27 skipped |
+
+The skipped tests need something the build root does not have (other compilers,
+TeX, lzop, a zlib to link with) or root. A rerun skips all ten.
+
+automake has a second source commit: 1.18.1-1 had `/usr/share/aclocal` in
+`:devel`, where Conary puts it, and `aclocal` stops without that directory. The
+macro files of automake and libtool are in `:data`, which the programs require.
+`pkg.m4` is in `pkgconf:devel`: a package that runs `autoreconf` and uses
+`PKG_CHECK_MODULES` asks for `pkgconf:devel`.
+
+tar.info is the one of the tarball, without the text the patches add, because no
+label has `makeinfo`. The recipe makes it look newer than its sources; with
+`MAKEINFO=true` the build removes it and installs none.

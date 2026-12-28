@@ -186,8 +186,14 @@ def test_stage_config_labels_and_install_label_path():
         "toolchain-stage2.txt", "repo.warrenlinux.org@warren:1",
         "repo.warrenlinux.org@warren:tools repo.warrenlinux.org@warren:1-stage1 "
         "localhost@bootstrap:fc45 localhost@bootstrap:fc45-devel")
+    # stage 3 is built by the final toolchain and never sees 1-stage1
+    assert source_state.stage_config("3") == (
+        "packages-stage3.txt", "repo.warrenlinux.org@warren:1",
+        "repo.warrenlinux.org@warren:tools repo.warrenlinux.org@warren:1 "
+        "repo.warrenlinux.org@warren:1-devel "
+        "localhost@bootstrap:fc45 localhost@bootstrap:fc45-devel")
     with pytest.raises(ValueError):
-        source_state.stage_config("3")
+        source_state.stage_config("4")
 
 
 def test_only_stage_one_searches_the_first_toolchain():
@@ -199,14 +205,18 @@ def test_only_stage_one_searches_the_first_toolchain():
         assert (FIRST_STAGE1 in path) == (stage == "1"), stage
 
 
-def test_stage_list_runtime_is_the_default_and_devel_is_stage_two_only():
+def test_stage_list_runtime_is_the_default_and_devel_is_not_in_stage_one():
     text = "# order\nmake devel  # build only\ngmp\nmpfr runtime\n"
     assert source_state.read_stage_list(text, "2") == [
         ("make", "repo.warrenlinux.org@warren:1-devel"), ("gmp", "repo.warrenlinux.org@warren:1"),
         ("mpfr", "repo.warrenlinux.org@warren:1")]
     assert source_state.read_stage_list("gmp\n", "1") == [
         ("gmp", "repo.warrenlinux.org@warren:1-stage1")]
+    assert source_state.read_stage_list("make devel\ngmp\n", "3") == [
+        ("make", "repo.warrenlinux.org@warren:1-devel"),
+        ("gmp", "repo.warrenlinux.org@warren:1")]
     for text, stage in (("make devel\n", "1"), ("gmp other\n", "2"),
+                        ("gmp test\n", "3"),
                         ("gmp devel extra\n", "2"), ("gmp\ngmp\n", "1"),
                         ("bad/name\n", "1")):
         with pytest.raises(ValueError):
@@ -216,7 +226,7 @@ def test_stage_list_runtime_is_the_default_and_devel_is_stage_two_only():
 def test_the_tracked_stage_lists_parse_and_name_recipes_that_exist():
     # the lists are comments only until the recipes exist; a name
     # on one must have its recipe
-    for stage in ("1", "2"):
+    for stage in ("1", "2", "3"):
         path = os.path.join(HERE, source_state.stage_config(stage)[0])
         text = open(path).read() if os.path.exists(path) else ""
         for name, _ in source_state.read_stage_list(text, stage):
@@ -256,7 +266,7 @@ def test_service_list_is_validated_whole_in_both_stages(stage, text):
         source_state.read_stage_list(text, stage)
 
 
-@pytest.mark.parametrize("stage", ["1", "2"])
+@pytest.mark.parametrize("stage", ["1", "2", "3"])
 def test_toolchain_lists_refuse_the_service_words(stage):
     for word in ("test", "release"):
         with pytest.raises(ValueError):

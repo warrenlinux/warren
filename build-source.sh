@@ -55,17 +55,23 @@
 # changeset is checked, and after it the label: an :rpm component or a capsule
 # file on either is fatal (source_state.py refuse-capsules).
 #
+# STAGE=3 builds the packages of packages-stage3.txt (NAME [runtime|devel], as
+# in stage 2) with the final toolchain, to the same two labels:
+#   STAGE=3  repo.warrenlinux.org@warren:1 or :1-devel
+#            ILP: tools 1 1-devel fc45 fc45-devel
+# A package that is on :1-devel already is taken before Fedora's of that name.
+#
 # Every run, with and without STAGE, checks the changeset of the dry run, before
 # the source commit, and of the job, before `rmake commit`: no component may
 # require userinfo: or groupinfo:, which Conary records for a packaged file
 # that is not owned by root (source_state.py refuse-owner-deps).
 #
-# STAGE=1 and STAGE=2 check the build root: the installing blocks of
+# STAGE=1, STAGE=2 and STAGE=3 check the build root: the installing blocks of
 # the dry run, before the source commit, and of the job, before `rmake commit`,
 # are printed and must hold no toolchain capsule (source_state.py
 # refuse-toolchain-capsules; the libxcrypt runtime capsule, which Fedora's
 # python3 and coreutils need, is the one exception), else the script stops
-# before that commit.
+# before that commit.  In STAGE=3 the toolchain must come from :1 or :1-devel.
 #
 # Service stages (STAGE=test or STAGE=release): the same flow builds the
 # packages of services.txt (NAME [release|test] per line, build order):
@@ -96,7 +102,7 @@
 # With KEEP_DRY_CHANGESET=FILE the dry run's changeset is also copied to FILE,
 # for check-stage1-chroot.sh to install before anything is committed.
 #
-# Environment: STAGE (1, 2, test or release), STAGE1_REBUILD, REPO_MODE, REPO_URL, DISTRO (/distro), RMAKE_SRC (/rmake),
+# Environment: STAGE (1, 2, 3, test or release), STAGE1_REBUILD, REPO_MODE, REPO_URL, DISTRO (/distro), RMAKE_SRC (/rmake),
 # SRC (/src), POLICY (/policy), RMAKE_BUILD_TIMEOUT (seconds, default 1800),
 # RMAKE_NODE_LOG (default /var/log/rmake/rmake-node.log).
 set -euo pipefail
@@ -112,8 +118,8 @@ esac
 
 STAGE=${STAGE:-}
 case $STAGE in
-"" | 1 | 2 | test | release) ;;
-*) echo "build-source: STAGE must be 1, 2, test or release, not '$STAGE'" >&2; exit 2 ;;
+"" | 1 | 2 | 3 | test | release) ;;
+*) echo "build-source: STAGE must be 1, 2, 3, test or release, not '$STAGE'" >&2; exit 2 ;;
 esac
 
 if [ "$(python3 "$HERE/source_state.py" mode "$REPO_MODE")" = skip ]; then
@@ -150,6 +156,9 @@ ILP="$TOOLS_LABEL $WARREN_HOST@warren:1-stage1 $LABEL $DEVEL_LABEL"
 # the stages of services.txt
 service_stage=
 case $STAGE in test | release) service_stage=1 ;; esac
+# the stages built by the final toolchain, that of :1 and :1-devel
+final_toolchain=$service_stage
+[ "$STAGE" != 3 ] || final_toolchain=1
 
 # a stage: its list, its build label and install label path, and the label of
 # each package; nothing is checked against the repository or started here
@@ -198,7 +207,7 @@ root_checked=
 root_args=(--allow libxcrypt)
 [ "$STAGE" != 1 ] ||
     root_args+=(--require-label "$WARREN_HOST@warren:1-stage1" --require-label "$CAPSULE_HOST@warren:1-stage1")
-[ -z "$service_stage" ] ||
+[ -z "$final_toolchain" ] ||
     root_args+=(--require-label "$WARREN_HOST@warren:1" --require-label "$WARREN_HOST@warren:1-devel")
 # how a package is compared with its label's :source
 state_of=recipe-state

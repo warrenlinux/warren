@@ -102,6 +102,8 @@ STAGES = {
           [TOOLS_LABEL, STAGE1, FIRST_STAGE1, FC45, FC45_DEVEL]),
     "2": ("toolchain-stage2.txt", ONE, ONE_DEVEL,
           [TOOLS_LABEL, STAGE1, FC45, FC45_DEVEL]),
+    "3": ("packages-stage3.txt", ONE, ONE_DEVEL,
+          [TOOLS_LABEL, ONE, ONE_DEVEL, FC45, FC45_DEVEL]),
     "test": ("services.txt", ONE_TEST, None,
              [TOOLS_LABEL, ONE_TEST, ONE, ONE_DEVEL, FC45, FC45_DEVEL]),
     "release": ("services.txt", ONE, None,
@@ -112,7 +114,7 @@ STAGES = {
 def stage_config(stage):
     """(list file, build label, install label path) of a stage."""
     if stage not in STAGES:
-        raise ValueError("STAGE must be 1, 2, test or release, not %r"
+        raise ValueError("STAGE must be 1, 2, 3, test or release, not %r"
                          % (stage,))
     lst, label, _, ilp = STAGES[stage]
     return lst, label, " ".join(ilp)
@@ -141,8 +143,9 @@ def _list_entries(text, stage, kinds):
 def read_stage_list(text, stage):
     """[(name, label)] of the packages a stage builds from its list.
 
-    toolchain-stageN.txt: ``NAME [runtime|devel]``; runtime (the default) is
-    the stage's build label, devel (stage 2 only) the build-only label.
+    toolchain-stageN.txt, packages-stage3.txt: ``NAME [runtime|devel]``;
+    runtime (the default) is the stage's build label, devel (not in stage 1)
+    the build-only label.
     services.txt: ``NAME [release|test]``; STAGE=test builds all of them,
     STAGE=release leaves out the test packages.  A name warren-test-* must be
     a test package, so that a forgotten mark is an error."""

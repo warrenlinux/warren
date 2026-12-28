@@ -1,0 +1,133 @@
+# Perl, built from the upstream release tarball: a build tool of autoconf,
+# automake and others.  Not generated: written by hand for Warren, tracked by
+# hand.
+#
+# Source: perl-5.44.0.tar.xz from www.cpan.org, the version of Fedora 45
+# (rpms/perl).  The SHA-256 below was computed from the download; its SHA512 is the
+# one in Fedora dist-git's "sources" file (branch f45).  Conary's source actions
+# have no SHA-256 keyword, so the recipe checks the pinned hash itself, before
+# the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none.  Fedora's are for its packaging, a shared libperl and systemtap;
+# the interpreter here holds libperl itself (no -Duseshrplib), because no
+# package embeds Perl.
+#
+# Without crypt(): libxcrypt's build scripts are Perl, and Perl's crypt() is the
+# only use of that library.  Perl is built again when libxcrypt is on :1.
+# Compress::Raw::Zlib links the zlib of :1; bzip2 is Perl's own copy until
+# bzip2 is on :1.  No Berkeley DB, gdbm or DTrace.
+
+
+class Perl(CPackageRecipe):
+    name = 'perl'
+    version = '5.44.0'
+    sha256 = '505cf43912e9480495c344c70260452e32aa2a73c546a026b3f100053b23ce91'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'zlib-ng-compat:devel',
+        'zlib-ng-compat:devellib',
+        'zlib-ng-compat:lib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'make',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar',
+        'xz',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://www.cpan.org/src/5.0/'
+                    'perl-%(version)s.tar.xz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  perl-%(version)s.tar.xz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xJf perl-%(version)s.tar.xz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        # the zlib of the system, not the copy in the tarball
+        r.Run("sed -i -e 's|^BUILD_ZLIB .*|BUILD_ZLIB = False|' "
+              "-e 's|^ZLIB_INCLUDE .*|ZLIB_INCLUDE = %(includedir)s|' "
+              "-e 's|^ZLIB_LIB .*|ZLIB_LIB = %(libdir)s|' "
+              'cpan/Compress-Raw-Zlib/config.in && '
+              "test $(grep -cE '^(BUILD_ZLIB = False|"
+              "ZLIB_(INCLUDE|LIB) = /usr/.*)$' "
+              'cpan/Compress-Raw-Zlib/config.in) = 3')
+        # fixed values for what Configure takes from the build machine
+        r.Run("sh Configure -des -Dcc=gcc -Doptimize='-O2 -g' "
+              '-Darchname=aarch64-linux-thread-multi -Dusethreads '
+              '-Ud_crypt -Ui_crypt '
+              "-Dlibpth=%(libdir)s -Dlocincpth= -Dloclibpth= "
+              '-Dprefix=%(prefix)s -Dvendorprefix=%(prefix)s '
+              '-Dsiteprefix=%(prefix)s/local '
+              '-Dprivlib=%(datadir)s/perl5 -Darchlib=%(libdir)s/perl5 '
+              '-Dvendorlib=%(datadir)s/perl5/vendor_perl '
+              '-Dvendorarch=%(libdir)s/perl5/vendor_perl '
+              '-Dsitelib=%(prefix)s/local/share/perl5/5.44 '
+              '-Dsitearch=%(prefix)s/local/lib64/perl5/5.44 '
+              '-Dscriptdir=%(bindir)s '
+              '-Dman1dir=%(mandir)s/man1 -Dman3dir=%(mandir)s/man3 '
+              '-Dman1ext=1 -Dman3ext=3pm -Dpager=%(bindir)s/more '
+              '-Dinstallusrbinperl=n -Uversiononly '
+              '-Dmyhostname=localhost -Dmydomain=.localdomain '
+              '-Dperladmin=root@localhost -Dcf_by=warren '
+              '-Dcf_email=root@localhost')
+        r.Make()
+        r.Run('LC_ALL=C TEST_JOBS=8 make test_harness')
+        r.MakeInstall()
+        # the list of installed files names the build's destination directory
+        r.Remove('%(libdir)s/perl5/.packlist')
+        # not the README of every module
+        r.AutoDoc(exceptions=['/[^/]+/.*'])
+        # the installed interpreter, with the installed modules, has no
+        # crypt() and uses the zlib of the system
+        r.Run('D=%(destdir)s && '
+              'export PERL5LIB=$D%(libdir)s/perl5:$D%(datadir)s/perl5 && '
+              "$D%(bindir)s/perl -MConfig -MCompress::Raw::Zlib -MPOSIX "
+              "-Mthreads -e 'die if $Config{d_crypt}; "
+              'print "perl $Config{version} $Config{archname}, zlib ", '
+              'Compress::Raw::Zlib::zlib_version(), " libs $Config{libs}\\n"'
+              "' && ! ldd $D%(bindir)s/perl | grep crypt")
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

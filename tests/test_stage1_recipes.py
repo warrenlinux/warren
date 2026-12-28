@@ -14,6 +14,7 @@ import pytest
 from recipe_ast import (REBUILT, attr, check_stage2_requirements,
                         checksum_before_extraction, class_of, code_of,
                         logs_the_toolchain, recorded_setup, source_urls)
+from recipe_ast import load_recipe as load
 from repository import FIRST_STAGE1
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -197,11 +198,6 @@ PROFILE = {
                   "hello.c", "hello.cc"],
         "check": "check-gcc", "static": True},
 }
-
-
-def load(name):
-    with open(os.path.join(HERE, "recipes", name, name + ".recipe")) as f:
-        return f.read()
 
 
 @pytest.fixture(params=NAMES)

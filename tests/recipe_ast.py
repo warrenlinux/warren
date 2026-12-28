@@ -11,6 +11,15 @@ import tempfile
 REBUILT = ["m4", "gmp", "mpfr", "libmpc", "binutils", "glibc", "gcc"]
 
 
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def load_recipe(name):
+    """The text of recipes/NAME/NAME.recipe."""
+    with open(os.path.join(HERE, "recipes", name, name + ".recipe")) as f:
+        return f.read()
+
+
 def class_of(text):
     """The one class of a recipe."""
     classes = [n for n in ast.parse(text).body if isinstance(n, ast.ClassDef)]
