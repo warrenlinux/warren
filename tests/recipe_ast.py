@@ -5,6 +5,8 @@ import os
 import subprocess
 import tempfile
 
+import source_state
+
 
 # the packages stage 2 rebuilds and compiles (kernel-headers has its own test
 # file and no code)
@@ -105,6 +107,12 @@ def check_stage2_requirements(reqs, others):
     assert need <= set(reqs), sorted(need - set(reqs))
 
 
+def stage_list(stage):
+    """[(name, label)] of the package list of a stage."""
+    with open(os.path.join(HERE, source_state.STAGES[stage][0])) as f:
+        return source_state.read_stage_list(f.read(), stage)
+
+
 def logs_the_toolchain(text):
     """Assert that one step of setup() logs the compiler, assembler, linker and
     libc that build the package, before anything is configured or made."""
@@ -117,7 +125,8 @@ def logs_the_toolchain(text):
            if n == "Run" and all(p in a[0] for p in parts)]
     build = [i for i, (n, a, _) in enumerate(calls)
              if n in ("Configure", "Make")
-             or n == "Run" and "../configure" in a[0]]
+             or n == "Run" and any(t in a[0] for t in (
+                 "../configure", "configure.py --bootstrap", "run-unit-tests.py"))]
     assert len(log) == 1 and build and log[0] < build[0]
 
 

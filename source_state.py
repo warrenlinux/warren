@@ -44,6 +44,11 @@ component, a source build has not.  Input is the output of
                                                       With --require-label every
                                                       toolchain trove must be of one
                                                       of those labels
+  source_state.py fedora-capsules NAME LIST FILE    -> the Fedora capsules in the
+                                                      trove list of NAME's build
+                                                      root; exit 1 on one that LIST
+                                                      (fedora-build-capsules.txt)
+                                                      does not allow
   source_state.py toolchain-troves FILE            -> name=label/version of each
                                                       toolchain build in the same
                                                       list, once
@@ -336,6 +341,24 @@ LISTED_RE = re.compile(r"^(?P<name>[A-Za-z0-9_.+-]+)(?P<comp>(?::[a-z-]+)*)="
                        r"/?(?P<label>[^/\s=\[]+@[^/\s=\[]+)/")
 
 
+def listed_troves(text):
+    """[(name, components, label)] of the trove lines of TEXT.  ValueError on a
+    trove line that cannot be read and when there is none: a check that sees
+    nothing proves nothing.  An Erase line is no installed trove."""
+    troves = []
+    for raw in text.splitlines():
+        words = raw.split()
+        if not words or "=" not in words[0]:
+            continue
+        m = LISTED_RE.match(raw.strip())
+        if not m:
+            raise ValueError("cannot parse the trove line %r" % raw)
+        troves.append(m.group("name", "comp", "label"))
+    if not troves:
+        raise ValueError("no trove is listed; cannot check for a capsule")
+    return troves
+
+
 def check_toolchain_troves(text, allow=(), require=()):
     """[(name, label)] of the troves listed in TEXT.  ValueError when a
     toolchain name comes from a localhost@bootstrap: label (a Fedora capsule;
@@ -347,14 +370,7 @@ def check_toolchain_troves(text, allow=(), require=()):
     build by one stage's toolchain) a toolchain name from any label not in it
     is refused too, and one of those labels takes the place of 1-stage1."""
     troves, bad, other = [], set(), set()
-    for raw in text.splitlines():
-        words = raw.split()
-        if not words or "=" not in words[0]:
-            continue
-        m = LISTED_RE.match(raw.strip())
-        if not m:
-            raise ValueError("cannot parse the trove line %r" % raw)
-        name, comp, label = m.group("name", "comp", "label")
+    for name, comp, label in listed_troves(text):
         troves.append((name, label))
         allowed = (name in allow and comp in ("", ":rpm") and label == FC45)
         if (not allowed and TOOLCHAIN_RE.match(name)
@@ -363,8 +379,6 @@ def check_toolchain_troves(text, allow=(), require=()):
         elif (require and not allowed and TOOLCHAIN_RE.match(name)
                 and label not in require):
             other.add("%s%s=%s" % (name, comp, label))
-    if not troves:
-        raise ValueError("no trove is listed; cannot check for a capsule")
     if bad:
         raise ValueError("toolchain capsules: %s" % ", ".join(sorted(bad)))
     if other:
@@ -376,6 +390,38 @@ def check_toolchain_troves(text, allow=(), require=()):
         raise ValueError("no toolchain trove of %s is listed"
                          % " or ".join(wanted))
     return troves
+
+
+def read_allowed_capsules(text):
+    """{name: None or the packages it is allowed for} of
+    fedora-build-capsules.txt: ``NAME [PACKAGE...]``, '#' starts a comment."""
+    allowed = {}
+    for line in _lines(text):
+        name, *packages = line.split()
+        if not all(NAME_RE.match(n) for n in [name] + packages):
+            raise ValueError("bad line in the list of allowed capsules: %r"
+                             % line)
+        if name in allowed:
+            raise ValueError("%s is listed twice in the list of allowed "
+                             "capsules" % name)
+        allowed[name] = frozenset(packages) or None
+    return allowed
+
+
+def fedora_capsules(package, allowed_text, text):
+    """Sorted names of the capsules (troves of a localhost@bootstrap: label) in
+    TEXT, the trove list of PACKAGE's build root.  ValueError when one is not
+    allowed for it, when a trove line cannot be read, or when the list is
+    empty."""
+    allowed = read_allowed_capsules(allowed_text)
+    found = {name for name, _, label in listed_troves(text)
+             if label.startswith(CAPSULE_HOST + "@bootstrap:")}
+    bad = sorted(n for n in found if n not in allowed
+                 or allowed[n] is not None and package not in allowed[n])
+    if bad:
+        raise ValueError("Fedora capsules that are not allowed in the build "
+                         "root of %s: %s" % (package, ", ".join(bad)))
+    return sorted(found)
 
 
 def toolchain_troves(text):
@@ -620,6 +666,11 @@ def _main(argv):
     if cmd == "installing-blocks" and len(argv) == 2:
         for raw, _ in installing_lines(_read(argv[1])):
             print(raw)
+        return 0
+    if cmd == "fedora-capsules" and len(argv) == 4:
+        names = fedora_capsules(argv[1], _read(argv[2]), _read(argv[3]))
+        print("%d Fedora capsules, all allowed: %s"
+              % (len(names), " ".join(names)))
         return 0
     if cmd == "toolchain-troves" and len(argv) == 2:
         for line in toolchain_troves(_read(argv[1])):

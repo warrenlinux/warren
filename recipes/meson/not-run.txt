@@ -1,0 +1,23 @@
+# Warren: tests of Meson that are not run, one "TEST<TAB>what it needs" per line:
+# unit tests by name, project tests by directory.
+# They stop with an error, instead of skipping, without something no build root
+# has.  The build fails on a name that does not exist any more.
+AllPlatformTests.test_wrap_git	git
+PythonTests.test_dist	git
+SubprojectsCommandTests.test_foreach	git
+SubprojectsCommandTests.test_git_update	git
+SubprojectsCommandTests.test_purge	git
+LinuxlikeTests.test_install_strip	file(1)
+AllPlatformTests.test_python_build_config_extensions	the development files of Python
+PlatformAgnosticTests.test_python_dependency_without_pkgconfig	the development files of Python
+LinuxlikeTests.test_identity_cross	a gcc that accepts -cpp, an option of Fortran (the test hides the exit status Meson looks at)
+LinuxlikeTests.test_identity_cross_env	a gcc that accepts -cpp, an option of Fortran (the test hides the exit status Meson looks at)
+test cases/common/44 pkgconfig-gen	glib
+test cases/common/66 vcstag	git
+test cases/linuxlike/6 subdir include order	glib
+test cases/linuxlike/9 compiler checks with dependencies	glib
+test cases/linuxlike/14 static dynamic linkage	a static zlib
+test cases/python/6 failing subproject	the development files of Python
+test cases/python/8 different python versions	the development files of Python
+test cases/python/9 extmodule limited api	the development files of Python
+test cases/python/10 extmodule limited api disabled	the development files of Python

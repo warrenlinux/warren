@@ -1,0 +1,126 @@
+# Ninja, built from the upstream source archive.  Not generated: written by hand
+# for Warren, tracked by hand.
+#
+# Source: the archive of tag v1.13.2 from GitHub, the version of Fedora 45
+# (rpms/ninja-build).  The SHA-256 below was computed from the download; its
+# SHA512 is the one in Fedora dist-git's "sources" file (branch f45).  Conary's
+# source actions have no SHA-256 keyword, so the recipe checks the pinned hashes
+# itself, before a tarball is extracted; a mismatch fails the cook.
+#
+# googletest-1.17.0.tar.gz is for ninja's tests only and nothing of it is
+# installed.  Ninja's own configure.py builds the tests from its source, so no
+# cmake is needed.  Its SHA512 is the one of Fedora's gtest.  GoogleTest needs
+# C++17 and configure.py asks for C++14, so the test programs (not ninja) are
+# compiled with -std=c++17.
+#
+# Patches: none.  Fedora's one patch makes a test work on big-endian machines.
+#
+# Tests: ninja_test and three of upstream's Python tests, ninja_syntax_test.py,
+# jobserver_test.py and output_test.py (Fedora runs ninja_test only).  They use
+# taskset(1) and script(1), which the build root does not have; test-tools.py
+# does what they need of the two.  re2c is not needed: the archive holds the
+# files it generates.
+
+
+class Ninja(CPackageRecipe):
+    name = 'ninja'
+    version = '1.13.2'
+    sha256 = '974d6b2f4eeefa25625d34da3cb36bdcebe7fbce40f4c16ac0835fd1c0cbae17'
+    gtest_sha256 = \
+        '65fab701d9829d38cb77c14acdc431d2108bfdbf8979e40eb8ae567edf10b27c'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'test-tools.py':
+            '32c725288aa37825b37b719a453c3a7f4c2474d0be04d18c5e3cdfffe5103f69',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'xz',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.gtest = 'googletest-1.17.0.tar.gz'
+        files = dict(r.local_sha256)
+        files['googletest-1.17.0.tar.gz'] = r.gtest_sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(files.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarballs are not extracted by addSource
+        r.addSource('https://github.com/ninja-build/ninja/archive/'
+                    'v%(version)s/ninja-%(version)s.tar.gz')
+        r.addSource('https://github.com/google/googletest/releases/download/'
+                    'v1.17.0/%(gtest)s')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  ninja-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf ninja-%(version)s.tar.gz --strip-components=1 && '
+              'mkdir gtest && '
+              'tar -xzf %(gtest)s -C gtest --strip-components=1')
+        r.Run("grep -qx '    test_cflags = cflags.copy()' configure.py && "
+              "sed -i 's/^    test_cflags = cflags.copy()$/"
+              "    test_cflags = cflags + [\"-std=c++17\"]/' configure.py")
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Run('CFLAGS="%(cflags)s" CXXFLAGS="%(cxxflags)s" '
+              'LDFLAGS="%(ldflags)s" python3 configure.py --bootstrap '
+              '--verbose --gtest-source-dir=gtest')
+        r.Run('./ninja -v ninja_test && ./ninja_test && '
+              'python3 misc/ninja_syntax_test.py')
+        r.Run('mkdir test-bin && cp test-tools.py test-bin/taskset && '
+              'cp test-tools.py test-bin/script && chmod 0755 test-bin/* && '
+              # one test runs script without a PATH
+              "sed -i \"s|\\['script', '-qfec'|['$PWD/test-bin/script', '-qfec'|\" "
+              'misc/output_test.py && '
+              'grep -q "$PWD/test-bin/script" misc/output_test.py && '
+              'export PATH=$PWD:$PWD/test-bin:$PATH && '
+              'python3 misc/jobserver_test.py && python3 misc/output_test.py')
+        r.Install('ninja', '%(bindir)s/', mode=0o755)
+        # the name of Fedora's package and program
+        r.Symlink('ninja', '%(bindir)s/ninja-build')
+        r.Install('misc/bash-completion',
+                  '%(datadir)s/bash-completion/completions/ninja')
+        # the README files of googletest and of parts of ninja stay out (a list:
+        # conary reads a tuple as one filter with a file mode)
+        r.AutoDoc(exceptions=['/[^/]+/.*'])
+        r.Doc('COPYING', 'README.md')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

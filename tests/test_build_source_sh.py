@@ -260,7 +260,8 @@ def stage_run(tmp_path, stage, listing, recipes=("gmp",), troves=BUILT_TROVES,
     stage's list."""
     if os.getuid() == 0:
         pytest.skip("the stub owner of /build must not be root")
-    w = script_copy(tmp_path, "build-source.sh", "", links=("source_state.py",))
+    w = script_copy(tmp_path, "build-source.sh", "", links=(
+        "source_state.py", "fedora-build-capsules.txt"))
     (w / "lib" / "rmake.sh").write_text(STUB_STAGE_LIB)
     (w / "commit-source.sh").write_text(STUB_STAGE_COMMIT_SOURCE)
     if write_list:

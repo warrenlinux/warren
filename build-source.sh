@@ -72,6 +72,9 @@
 # refuse-toolchain-capsules; the libxcrypt runtime capsule, which Fedora's
 # python3 and coreutils need, is the one exception), else the script stops
 # before that commit.  In STAGE=3 the toolchain must come from :1 or :1-devel.
+# STAGE=3, test and release also print the Fedora capsules of the build root and
+# stop on one that fedora-build-capsules.txt does not allow (source_state.py
+# fedora-capsules).
 #
 # Service stages (STAGE=test or STAGE=release): the same flow builds the
 # packages of services.txt (NAME [release|test] per line, build order):
@@ -361,6 +364,12 @@ check_build_root() {
     sed "s/^/source: $2 installing: /" "$SCRATCH/root.troves"
     python3 "$HERE/source_state.py" refuse-toolchain-capsules "$SCRATCH/root.troves" "${root_args[@]}" ||
         die "$name: the build root of the $2 is not free of the Fedora toolchain; $3"
+    # with the final toolchain every other Fedora package is counted too
+    [ -z "$final_toolchain" ] ||
+        python3 "$HERE/source_state.py" fedora-capsules "$name" "$HERE/fedora-build-capsules.txt" \
+            "$SCRATCH/root.troves" > "$SCRATCH/root.capsules" ||
+        die "$name: the build root of the $2 holds a Fedora package that fedora-build-capsules.txt does not allow; $3"
+    [ -z "$final_toolchain" ] || sed "s/^/source: $name: $2: /" "$SCRATCH/root.capsules"
 }
 # check_owners JOB CCS WHICH OUTCOME: write JOB's changeset to CCS and die,
 # saying OUTCOME, unless its components can be listed and none requires

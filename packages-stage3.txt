@@ -8,6 +8,9 @@
 # The common build tools.  Each takes the place of Fedora's for the packages
 # after it: perl and make are built with Fedora's make, make's tests and the
 # autotools need perl, and tar's security patches need the autotools.
+# ninja and meson need the ones before them.  The last four are the packages of
+# toolchain-stage1.txt that stage 2 does not build: the same recipes, so that
+# every build requirement of a Warren package is on :1, :1-devel or :tools.
 perl devel
 make devel
 patch devel
@@ -18,3 +21,9 @@ autoconf devel
 automake devel
 libtool devel
 tar devel
+ninja devel
+meson devel
+tcl devel
+expect devel
+dejagnu devel
+bison devel

@@ -8,7 +8,8 @@ import pytest
 
 import source_state
 from recipe_ast import (TOOLCHAIN, attr, checksum_before_extraction, class_of,
-                        load_recipe, logs_the_toolchain, recorded_setup)
+                        load_recipe, logs_the_toolchain, recorded_setup,
+                        stage_list)
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GNU = "https://ftp.gnu.org/gnu/"
@@ -67,7 +68,20 @@ PINNED = {
             "4d62ff37342ec7aed748535323930c7cf94acf71c3591882b26a7ea50f3edc16",
             GNU + "tar/tar-1.35.tar.xz", AUTOTOOLS + ["patch:runtime"],
             "make check", [BP, "one-top-level.patch"]),
+    "ninja": ("1.13.2",
+              "974d6b2f4eeefa25625d34da3cb36bdcebe7fbce40f4c16ac0835fd1c0cbae17",
+              "https://github.com/ninja-build/ninja/archive/v1.13.2/"
+              "ninja-1.13.2.tar.gz", ["tar:runtime"], "./ninja_test", [BP, "test-tools.py"]),
+    "meson": ("1.12.1",
+              "64731a3a08ae94837e480f866cb1a2be9b12b9010899317f1db097ce5281a52a",
+              "https://github.com/mesonbuild/meson/archive/1.12.1/"
+              "meson-1.12.1.tar.gz",
+              ["ninja:runtime", "patch:runtime", "pkgconf:runtime",
+               "flex:runtime", "m4:runtime", "tar:runtime"] + ZLIB,
+              "run-unit-tests.py 8", ["not-run.txt", "run-unit-tests.py"]),
 }
+# built in stage 1 too, from the same recipe (tests/test_stage1_recipes.py)
+STAGE1_TOO = ["tcl", "expect", "dejagnu", "bison"]
 SECURITY = ["tar-1.35-CVE-2025-45582.patch", "tar-1.35-CVE-2026-5704.patch",
             "tar-1.35-CVE-2026-18477.patch"]
 
@@ -75,10 +89,19 @@ SECURITY = ["tar-1.35-CVE-2025-45582.patch", "tar-1.35-CVE-2026-5704.patch",
 # the dist-git commit of the Fedora patches, and the SHA-256 of the list of
 # their names, hashes and levels: a second, deliberate edit here as well
 PATCHES = {
+    "meson": ("0ed1d7e9572145c40ccc6132338fdf9bd61b2bce",
+              "8bcdcffa1717276165ec39c7f8e1d16a11f8ce1b59a0da343fecff97869fba31"),
     "libtool": ("53bc5c8c64bebb7566203686ee49655ea2361990",
                 "8231d27d1151178306691e720ec71d624e028a3c2bc4317a459a233eb29a144e"),
     "tar": ("e4e337c57a86b5faa686872c6d7f22d58686e66c",
             "c217db949dee85b2c894f2ac13cf4b7c175960ccaec48bda954d081efb552de4"),
+}
+
+
+# a package without make: the step before the tests and the first install step
+INSTEAD_OF_MAKE = {
+    "ninja": ("configure.py --bootstrap", "Install"),
+    "meson": ("sha256sum -c -", "%(destdir)s"),
 }
 
 
@@ -88,8 +111,7 @@ def name(request):
 
 
 def listed():
-    with open(os.path.join(HERE, "packages-stage3.txt")) as f:
-        return source_state.read_stage_list(f.read(), "3")
+    return stage_list("3")
 
 
 def steps(name):
@@ -103,7 +125,8 @@ def test_the_build_tools_go_to_the_build_only_label():
     # a package on the wrong label cannot be taken back
     assert listed() == [(n, "repo.warrenlinux.org@warren:1-devel") for n in (
         "perl", "make", "patch", "pkgconf", "gperf", "flex", "autoconf",
-        "automake", "libtool", "tar")]
+        "automake", "libtool", "tar", "ninja", "meson", "tcl", "expect",
+        "dejagnu", "bison")]
 
 
 def test_version_source_and_hash_are_pinned(name):
@@ -134,8 +157,16 @@ def test_a_package_is_listed_after_what_it_is_built_with():
         assert before <= set(order[:i]), n
         # once ours is on the label no later package asks for Fedora's make,
         # and only tar itself and what comes before it use Fedora's tar
-        assert ("make" in reqs) == (i <= order.index("make")), n
-        assert "patch" not in reqs
+        if n not in STAGE1_TOO:
+            assert ("make" in reqs) == (i <= order.index("make")), n
+            assert "patch" not in reqs
+
+
+def test_every_listed_package_is_pinned_here_or_in_stage_one():
+    assert sorted(n for n, _ in listed()) == sorted([*PINNED, *STAGE1_TOO])
+    # what stage 1 has and stage 2 does not build again
+    stage1, stage2 = ({n for n, _ in stage_list(s)} for s in "12")
+    assert sorted(stage1 - stage2) == sorted(STAGE1_TOO)
 
 
 def test_the_tests_run_between_the_build_and_the_install(name):
@@ -146,8 +177,10 @@ def test_the_tests_run_between_the_build_and_the_install(name):
           if a and (n == "Make" and a[0] == mark
                     or n == "Run" and mark in a[0] and mark != "check")]
     assert len(at) == 1
-    kinds = [n for n, _, _ in calls]
-    assert kinds.index("Make") < at[0] < kinds.index("MakeInstall")
+    first, last = INSTEAD_OF_MAKE.get(name, ("Make", "MakeInstall"))
+    kinds = [n if n != "Run" else a[0] for n, a, _ in calls]
+    index = lambda what: next(i for i, k in enumerate(kinds) if what in k)
+    assert index(first) < at[0] < index(last)
     # a failure is not swallowed: what follows || ends in false
     text = calls[at[0]][1][0]
     assert "||" not in text or text.rstrip().endswith("false; }")
@@ -175,7 +208,7 @@ def test_compiled_packages_end_with_the_branch_protection_check(name):
         assert last == ("Run", "sh check-branch-protection.sh %(destdir)s")
     else:
         # scripts only: the check fails when there is nothing to look at
-        assert name in ("autoconf", "automake")
+        assert name in ("autoconf", "automake", "meson")
 
 
 @pytest.mark.parametrize("name", sorted(PATCHES))
@@ -198,7 +231,8 @@ def test_fedora_patches_are_pinned_checked_and_applied_in_order(name):
         assert "CVE-2026-18477" in applied[-1]
     assert [r for r in runs if r.startswith("patch ")] == applied
     assert max(i for i, r in enumerate(runs) if r.startswith("patch ")) \
-        < runs.index("autoreconf -v")
+        < runs.index("autoreconf -v" if name != "meson"
+                     else next(r for r in runs if "run-unit-tests.py 8" in r))
 
 
 def test_tar_has_the_security_fixes():
@@ -226,6 +260,72 @@ def test_tar_keeps_the_manual_of_the_tarball():
     touch = [i for i, r in enumerate(runs) if "touch doc/tar.info*" in r]
     assert len(touch) == 1 and runs.index("autoreconf -v") < touch[0]
     assert "test -s %(destdir)s%(infodir)s/tar.info-1" in runs
+
+
+def test_both_test_suites_of_meson_can_fail_the_build():
+    runs = [a for n, a in steps("meson") if n == "Run"]
+    unit = next(r for r in runs if "run-unit-tests.py 8" in r)
+    assert "||" not in unit and ";" not in unit
+    project = next(r for r in runs if "run_project_tests.py" in r)
+    # nothing after the closing brace but what && joins
+    assert "false; } && " in project and "; grep" not in project
+
+
+def test_meson_tests_that_do_not_run_are_named_with_a_reason():
+    with open(os.path.join(HERE, "recipes", "meson", "not-run.txt")) as f:
+        lines = [l.rstrip("\n").split("\t") for l in f if l[0] != "#"]
+    assert all(len(l) == 2 and l[1] for l in lines)
+    # the list of 2026-12-28; a longer one hides tests
+    assert len([l for l in lines if l[0].startswith("test cases/")]) == 9
+    assert len(lines) == 19
+    runs = [a for n, a in steps("meson") if n == "Run"]
+    drop = next(i for i, r in enumerate(runs) if "rm -r" in r and "not-run" in r)
+    assert "run-unit-tests.py 8" in runs[drop - 1]
+    assert "run_project_tests.py" in runs[drop + 1]
+
+
+@pytest.mark.parametrize("not_run, ok, said", [
+    ("", False, "==== failures: T.test_bad"),
+    ("T.test_bad\tgit\ntest cases/x\tgit\n", True,
+     "unit tests: 3 found, 1 not run, 1 passed, 1 skipped"),
+    ("T.test_bad\n", False, "not-run list"),
+    ("T.test_bad\tgit\nT.test_gone\tgit\n", False, "T.test_gone"),
+])
+def test_unit_test_runner_of_meson(tmp_path, not_run, ok, said):
+    (tmp_path / "mesonbuild").mkdir()
+    (tmp_path / "mesonbuild" / "__init__.py").write_text("")
+    (tmp_path / "mesonbuild" / "_pathlib.py").write_text("from pathlib import *\n")
+    (tmp_path / "unittests").mkdir()
+    (tmp_path / "unittests" / "__init__.py").write_text("")
+    (tmp_path / "unittests" / "sometests.py").write_text(
+        "import unittest\n"
+        "class T(unittest.TestCase):\n"
+        "    @classmethod\n"
+        "    def setUpClass(cls): cls.ready = True\n"
+        "    def test_ok(self): assert self.ready\n"
+        "    def test_bad(self): self.fail('no')\n"
+        "    def test_skip(self): self.skipTest('why')\n")
+    (tmp_path / "list").write_text("# comment\n" + not_run)
+    p = subprocess.run(
+        ["python3", os.path.join(HERE, "recipes", "meson", "run-unit-tests.py"),
+         "2", "list"], cwd=tmp_path, capture_output=True, text=True)
+    assert (p.returncode == 0) == ok, p.stdout + p.stderr
+    assert said in p.stdout
+
+
+def test_meson_does_not_depend_on_the_version_of_python():
+    _, _, calls = recorded_setup(load_recipe("meson"))
+    text = repr(calls)
+    assert "site-packages" not in text
+    assert ("Symlink", ("../share/meson/meson.py", "%(bindir)s/meson"), {}) in calls
+    assert ("Requires", ("meson:data", "%(bindir)s/meson"), {}) in calls
+    assert ("Requires", (), {"exceptDeps": "python:.*"}) in calls
+
+
+def test_all_test_programs_of_ninja_run():
+    runs = " ".join(a for n, a in steps("ninja") if n == "Run")
+    for t in ("ninja_syntax_test", "jobserver_test", "output_test"):
+        assert "&& python3 misc/%s.py" % t in runs.replace("  ", " ")
 
 
 def test_perl_is_built_without_crypt_and_with_the_zlib_of_the_system():

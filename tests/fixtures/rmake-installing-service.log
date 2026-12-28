@@ -1,5 +1,6 @@
 Installing blocks of a service package's build root, which compiles nothing:
-the dry run of warren-tag-handlers with STAGE=test, 2026-12-24.
+the dry run of warren-tag-handlers with STAGE=test, 2026-12-24, with
+zlib-ng-compat from :1, where it comes from since 2026-12-28.
 [2026-12-24 22:30:12] installing 1 of 5:
     conary-policy=repo.warrenlinux.org@warren:tools/1.4_git8a9e69cc80e9-1-1
     conary-policy:lib=repo.warrenlinux.org@warren:tools/1.4_git8a9e69cc80e9-1-1
@@ -35,8 +36,8 @@ the dry run of warren-tag-handlers with STAGE=test, 2026-12-24.
     gmp:lib=repo.warrenlinux.org@warren:1/6.3.0-2-1[is: aarch64]
     mpfr=repo.warrenlinux.org@warren:1/4.2.2-2-1[is: aarch64]
     mpfr:lib=repo.warrenlinux.org@warren:1/4.2.2-2-1[is: aarch64]
-    zlib-ng-compat=localhost@bootstrap:fc45/2.3.3-3-1[is: aarch64]
-    zlib-ng-compat:lib=localhost@bootstrap:fc45/2.3.3-3-1[is: aarch64]
+    zlib-ng-compat=repo.warrenlinux.org@warren:1/2.3.3-1-1[is: aarch64]
+    zlib-ng-compat:lib=repo.warrenlinux.org@warren:1/2.3.3-1-1[is: aarch64]
 [2026-12-24 22:30:14] installing 4 of 5:
     alternatives=localhost@bootstrap:fc45/1.33-1-1[is: aarch64]
     alternatives:rpm=localhost@bootstrap:fc45/1.33-1-1[is: aarch64]

@@ -1,0 +1,152 @@
+# Meson, from the upstream source archive.  Not generated: written by hand for
+# Warren, tracked by hand.
+#
+# Source: the archive of tag 1.12.1 from GitHub, the version of Fedora 45
+# (rpms/meson).  The SHA-256 below was computed from the download; its SHA512 is
+# the one in Fedora dist-git's "sources" file (branch f45).  Conary's source
+# actions have no SHA-256 keyword, so the recipe checks the pinned hashes itself,
+# before the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: Fedora's one, from the pinned dist-git commit below:
+#   0001-fix-gcc16-response-file.patch   gcc 16 reads backslashes in response
+#                                        files differently; ours is gcc 16
+#
+# Python stays a Fedora capsule for now (PRD US-009), and its version changes
+# before Meson's does.  So Meson is not put into that Python's site-packages but
+# into /usr/share/meson, the layout of the source directory, which upstream
+# supports: meson.py finds the mesonbuild directory beside it.  There is no
+# compiled bytecode in the package.
+#
+# Tests: upstream's unit tests, spread over 8 processes by run-unit-tests.py,
+# and its project tests.  Tests for languages and libraries that the build root
+# does not have are skipped by upstream's own checks; not-run.txt names the ones
+# that stop with an error instead, each with what it needs.
+
+
+class Meson(PackageRecipe):
+    name = 'meson'
+    version = '1.12.1'
+    sha256 = '64731a3a08ae94837e480f866cb1a2be9b12b9010899317f1db097ce5281a52a'
+
+    fedora_commit = '0ed1d7e9572145c40ccc6132338fdf9bd61b2bce'
+    # (file, SHA-256, patch -p level), in the order they are applied
+    fedora_patches = [
+        ('0001-fix-gcc16-response-file.patch',
+         '99f0088110c1d26579d9da884143f44865489bd07630f0360705d74f1e3205ee', 1),
+    ]
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'not-run.txt':
+            'dc3e5acca8f5060aee0026e979206ee80e0e99420069fd08c51f3fc71e1e27ac',
+        'run-unit-tests.py':
+            '817fce190bfd08417010de98d03f02e3ebf4f39d53ca7e7a30fa285de9c93738',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'ninja:runtime',
+        'patch:runtime',
+        'pkgconf:runtime',
+        'flex:runtime',
+        'm4:runtime',
+        'zlib-ng-compat:devel',
+        'zlib-ng-compat:devellib',
+        'zlib-ng-compat:lib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'xz',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.fedora_commit = r.fedora_commit
+        r.macros.sums = ''.join(
+            '%s  %s\\n' % (h, f) for f, h in
+            [(f, h) for f, h, _ in r.fedora_patches] +
+            sorted(r.local_sha256.items()))
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/mesonbuild/meson/archive/'
+                    '%(version)s/meson-%(version)s.tar.gz')
+        for f, _, _ in r.fedora_patches:
+            r.addSource('https://src.fedoraproject.org/rpms/meson/raw/'
+                        '%(fedora_commit)s/f/' + f)
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  meson-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf meson-%(version)s.tar.gz --strip-components=1')
+        for f, _, level in r.fedora_patches:
+            r.Run('patch -p%d -i %s' % (level, f))
+        # what the tests build with: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Run('LC_ALL=C.UTF-8 python3 run-unit-tests.py 8 not-run.txt')
+        # after the unit tests, which use some of these directories
+        r.Run("grep '^test cases/' not-run.txt | while IFS='\t' read -r d why; do "
+              'echo "not run: $d: needs $why"; '
+              '[ -n "$why" ] && rm -r "$d" || exit 1; done')
+        r.Run('LC_ALL=C.UTF-8 python3 run_project_tests.py --backend=ninja '
+              '-j8 --no-unittests > project-tests.log 2>&1 || '
+              '{ tail -n 400 project-tests.log; false; } && '
+              "grep -E '^Total (passed|failed|skipped) tests:' "
+              'project-tests.log')
+        r.Run('D=%(destdir)s%(datadir)s/meson && mkdir -p $D && '
+              'cp -r mesonbuild $D/ && '
+              "find $D -name __pycache__ -prune -exec rm -r '{}' + && "
+              "sed '1s|.*|#!/usr/bin/python3|' meson.py > $D/meson.py && "
+              'chmod 0755 $D/meson.py && '
+              # it asks for `python`, which is not there; Meson runs it with
+              # the interpreter it examines
+              "sed -i '1s|^#!/usr/bin/env python$|#!/usr/bin/python3|' "
+              '$D/mesonbuild/scripts/python_info.py')
+        r.Symlink('../share/meson/meson.py', '%(bindir)s/meson')
+        r.Install('man/meson.1', '%(mandir)s/man1/')
+        r.Install('data/shell-completions/bash/meson',
+                  '%(datadir)s/bash-completion/completions/meson')
+        # the README files of the tests stay out
+        r.AutoDoc(exceptions=['/[^/]+/.*'])
+        r.Doc('COPYING')
+        # the smoke test of the installed tree, outside the source directory
+        r.Run("mkdir ../smoke && cd ../smoke && "
+              "echo \"project('s', 'c')\" > meson.build && "
+              "echo \"executable('s', 's.c', install: true)\" >> meson.build && "
+              "echo 'int main(void) { return 0; }' > s.c")
+        r.Run('cd ../smoke && export PYTHONDONTWRITEBYTECODE=1 && '
+              'M=%(destdir)s%(bindir)s/meson && '
+              '$M setup b --prefix=/usr && $M compile -C b && ./b/s && '
+              'DESTDIR=$PWD/i $M install -C b && test -x i/usr/bin/s')
+        # /usr/bin/meson is a link into :data, and Meson calls ninja
+        r.ComponentSpec('data', '%(datadir)s/meson/.*')
+        r.Requires('meson:data', '%(bindir)s/meson')
+        # Conary finds python: requirements with the version of the Python that
+        # is there now; /usr/bin/python3 stays required
+        r.Requires(exceptDeps='python:.*')
+        r.Requires('ninja:runtime', '%(datadir)s/meson/meson.py')

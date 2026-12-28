@@ -1,0 +1,150 @@
+# The Fedora packages (capsules of localhost@bootstrap:) a build root of STAGE=3,
+# test and release may hold.  build-source.sh prints those of every build and
+# stops, before anything is committed, on one that is not here.
+#
+#   NAME               any build
+#   NAME PACKAGE...    only the build roots of these packages
+#
+# This list only gets shorter: when a package is on :1 or :1-devel, its line goes.
+# tests/test_fedora_capsules.py holds the names of 2026-12-28 and fails on a new
+# one; adding a name there is a decision of the user (cmake, Python and
+# systemd-devel are the build tools approved to stay Fedora's for now).
+
+# Replaced by our own on :1-devel: used by the packages built before them.
+make perl make
+tar perl make patch pkgconf gperf flex autoconf automake libtool tar
+
+# For one package.
+bzip2 tar
+libcap-devel chrony
+libpkgconf chrony
+libseccomp chrony
+libseccomp-devel chrony
+pkgconf chrony
+pkgconf-m4 chrony
+pkgconf-pkg-config chrony
+systemd chrony
+util-linux-core tcl
+libsmartcols tcl
+libblkid tcl chrony
+libmount tcl chrony
+
+# What conary, conary-policy, python3 and the shell tools are, and what these
+# need: in every build root.
+alternatives
+audit-libs
+bash
+bzip2-libs
+ca-certificates
+coreutils
+coreutils-common
+crypto-policies
+curl
+cyrus-sasl-lib
+diffutils
+elfutils-libelf
+elfutils-libs
+expat
+fedora-gpg-keys
+fedora-release
+fedora-release-common
+fedora-release-identity-basic
+fedora-repos
+file-libs
+filesystem
+findutils
+fips-provider
+gawk
+gdbm-libs
+gnulib-l10n
+gnupg2
+gnupg2-dirmngr
+gnupg2-gpg-agent
+gnupg2-gpgconf
+gnupg2-keyboxd
+gnupg2-verify
+gnutls
+grep
+gzip
+ima-evm-utils-libs
+json-c
+keyutils-libs
+krb5-libs
+libacl
+libarchive
+libassuan
+libattr
+libbrotli
+libcap
+libcap-ng
+libcbor
+libcom_err
+libcurl
+libeconf
+libevent
+libffi
+libfido2
+libfsverity
+libgcrypt
+libgpg-error
+libidn2
+libksba
+libnghttp2
+libnghttp3
+libpsl
+libselinux
+libsepol
+libssh
+libssh-config
+libtasn1
+libtomcrypt
+libtommath
+libtool-ltdl
+libunistring
+libusb1
+libuuid
+libverto
+libxcrypt
+libxml2
+libzstd
+lua-libs
+lz4-libs
+mpdecimal
+ncurses-base
+ncurses-libs
+nettle
+ngtcp2
+ngtcp2-crypto-ossl
+npth
+openldap
+openssl-libs
+p11-kit
+p11-kit-trust
+pam-libs
+pcre2
+pcre2-syntax
+popt
+publicsuffix-list-dafsa
+python-pip-wheel
+python3
+python3-libs
+python3-pycryptodomex
+python3-rpm
+readline
+redhat-systemd-presets
+redhat-systemd-presets-common
+rpm
+rpm-build-libs
+rpm-libs
+rpm-sequoia
+rpm-sign-libs
+sed
+setup
+sqlite-libs
+systemd-libs
+systemd-shared
+systemd-sysusers
+tpm2-tss
+tzdata
+xz
+xz-libs

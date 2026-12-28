@@ -4071,6 +4071,23 @@ stages" holds, with two differences:
   package on them takes the place of Fedora's package of that name for every
   later build.
 
+### The Fedora packages in a build root (fedora-build-capsules.txt)
+
+After the dry run and after the build, `STAGE=3`, `test` and `release` print the
+Fedora packages of the build root (troves of a `localhost@bootstrap:` label) and
+stop, before anything is committed, on one that `fedora-build-capsules.txt` does
+not name. `NAME` allows a package in any build, `NAME PACKAGE...` in the build
+roots of these packages only: make, tar and bzip2 for the packages built before
+our own existed, `util-linux-core` for tcl's tests, the `-devel` packages of
+chrony.
+
+The list only gets shorter: when a package is on `:1` or `:1-devel` its line
+goes. `tests/test_fedora_capsules.py` holds the names of 2026-12-28 and fails on
+another one. cmake and systemd-devel are approved as Fedora packages but no
+build uses them yet, so they are not on the list; they get a line, for the
+packages that need them, when the first one is built. Stages 1 and 2 have the
+toolchain check only.
+
 ### The common build tools
 
 Ten packages on `:1-devel`: perl, make, patch, pkgconf, gperf, flex, autoconf,
@@ -4132,3 +4149,42 @@ macro files of automake and libtool are in `:data`, which the programs require.
 tar.info is the one of the tarball, without the text the patches add, because no
 label has `makeinfo`. The recipe makes it look newer than its sources; with
 `MAKEINFO=true` the build removes it and installs none.
+
+### ninja and meson
+
+Both on `:1-devel`, in the versions of Fedora 45, with the SHA512 of Fedora's
+`sources` file.
+
+- **ninja** has no patches. Its tests need GoogleTest, whose source is
+  compiled for the tests (as C++17) and not installed. Three of upstream's
+  Python test programs run as well; they use `taskset` and `script`, which the
+  build root does not have, and `recipes/ninja/test-tools.py` takes their place.
+- **meson** has Fedora's patch for the response files of gcc 16. It is in
+  `/usr/share/meson` and not in Python's site-packages, and does not require a
+  Python version: Python is a Fedora package for now and its version changes
+  first. `/usr/bin/python3` and `ninja:runtime` are required.
+- `recipes/meson/run-unit-tests.py` spreads meson's unit tests over 8 processes.
+- `recipes/meson/not-run.txt` names the 19 tests of meson that do not run (10
+  unit tests, 9 project tests) and what each needs: git, glib, a static zlib,
+  file(1), the development files of Python, or a gcc with Fortran, the only one
+  that accepts `-cpp`. They stop with an error without it; upstream skips other
+  tests itself. `tests/test_stage3_recipes.py` fails on a longer list.
+
+### tcl, expect, dejagnu and bison
+
+Stage 1 has these four and stage 2 does not build them again. Stage 3 builds the
+same recipes for `:1-devel`, so that no package has to search `1-stage1`. The
+recipes stay as they are: stage 1 stops on a changed one.
+
+Results (2026-12-28):
+
+| Package | Version | Tests |
+|---|---|---|
+| ninja | 1.13.2-1-1 | 403 + 21 + 4 + 19 passed |
+| meson | 1.12.1-1-1 | unit: 543 passed, 139 skipped, 10 not run; project: 516 passed, 121 skipped, 9 not run |
+| tcl | 9.0.4-1-1 | 62387 passed, 5834 skipped, 4 expected failures (`expected-fail.txt`) |
+| expect | 5.45.4-1-1 | 29 passed |
+| dejagnu | 1.6.3-1-1 | 15 passed (upstream's suite without two test files, as in stage 1) |
+| bison | 3.8.2-1-1 | 551 passed, 225 skipped |
+
+A rerun skips all sixteen packages of the list.
