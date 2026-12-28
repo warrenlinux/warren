@@ -4177,6 +4177,55 @@ source and Conary. `install-root.sh` passes its checks (219 troves, 25251 differ
 accepted, 0 unexplained). The image boots in QEMU and Lima with 219 troves and no failed
 unit.
 
+### The second group: terminal, database and text libraries (2026-12-28)
+
+ncurses 6.6, readline 8.3, libedit 3.1, gdbm 1.23, sqlite 3.54.1, pcre2 10.49 and
+libxcrypt 4.5.2 are on `repo.warrenlinux.org@warren:1`, built with `STAGE=3`. Versions
+and source files are those of Fedora 45.
+
+| Package | Tests in the build | Not run |
+|---|---|---|
+| ncurses | five descriptions compiled, read back and compared with their source; three values from `tput` | upstream's test programs need a person at a terminal |
+| readline | two of upstream's example programs, with history expansion | no test suite exists |
+| libedit | the functions of `histedit.h` are in the library; `smoke.c` uses history and tokenizer | no test suite exists |
+| gdbm | 33 passed | none |
+| sqlite | the `veryquick` set: 396791 tests, 0 errors | upstream's longer sets |
+| pcre2 | 4 test programs passed | none |
+| libxcrypt | 51 passed, 1 skipped | `getrandom-fallbacks`, which skips itself in this configuration |
+
+Compared with the capsules in the image:
+
+- The libraries export the same functions with the same versions. sqlite reports the
+  same compile options; the compiler version is the one difference.
+- The 147 terminal descriptions of the image have the same content as Fedora's.
+- Left out: the two checksum files of libxcrypt for Fedora's FIPS mode, and the info
+  pages of readline, which are in `readline:doc`.
+- More than Fedora: `pcre2:lib` has the libraries for 16 and 32 bit characters.
+- libxcrypt is without Fedora's patch that gives each thread its own result buffer for
+  `crypt()`. A program that calls `crypt()` from several threads has to use `crypt_r()`.
+
+Points of the recipes:
+
+- ncurses is built twice, for wide characters and without, because Fedora's cmake needs
+  `libncurses.so.6` and `libform.so.6`. The terminals of Fedora's ncurses-base are in
+  `:data`; the other 2754 are in `:terminfo`, which the image does not take.
+- Conary puts linker scripts such as `libncurses.so` into `:lib` by their name. A
+  `ComponentSpec` moves them to `:devellib`.
+- The sqlite source is a zip file. Python's `zipfile` extracts it without the file
+  permissions, and `configure` runs other programs of the tree, so the recipe restores
+  the permissions that the archive records.
+- sqlite is configured with Tcl, which its tests need. The Tcl binding is not installed.
+
+Each capsule left the build roots with the next build after its replacement was on the
+label: the root of sqlite, the last one, held 98 Fedora packages. Eight names left
+`fedora-build-capsules.txt`, `libacl` among them. `sqlite-libs` stays until a build root
+shows that it is gone.
+
+`group-bootstrap=fc45_a55170fb86b4` has 215 members: 191 capsules, 23 packages from
+source and Conary. `install-root.sh` passes its checks (216 troves, 25251 differences
+accepted, 0 unexplained). The image boots in QEMU and Lima with 216 troves and no failed
+unit.
+
 ## Stage 3: packages built by the final toolchain (packages-stage3.txt)
 
 `STAGE=3 build-source.sh WORKDIR` builds the packages of `packages-stage3.txt`

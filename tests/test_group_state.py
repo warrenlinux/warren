@@ -383,7 +383,11 @@ def test_the_tracked_list_leaves_development_files_out():
         "zstd": ["zstd", "libzstd"], "lz4": ["lz4-libs"],
         "expat": ["expat"], "popt": ["popt"], "libmnl": ["libmnl"],
         "keyutils": ["keyutils-libs"], "libffi": ["libffi"],
-        "attr": ["libattr"], "acl": ["libacl"]}
+        "attr": ["libattr"], "acl": ["libacl"],
+        "ncurses": ["ncurses-base", "ncurses-libs"],
+        "readline": ["readline"], "libedit": ["libedit"],
+        "gdbm": ["gdbm", "gdbm-libs"], "sqlite": ["sqlite-libs"],
+        "pcre2": ["pcre2", "pcre2-syntax"], "libxcrypt": ["libxcrypt"]}
     # gcc:runtime is the compiler
     assert "runtime" not in listed["gcc"][0]
     for comps, _ in listed.values():

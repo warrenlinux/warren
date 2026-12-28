@@ -22,3 +22,10 @@ keyutils        lib,config,data                 keyutils-libs
 libffi          lib                             libffi
 attr            lib,config                      libattr
 acl             lib                             libacl
+ncurses         lib,data                        ncurses-base ncurses-libs
+readline        lib                             readline
+libedit         lib                             libedit
+gdbm            runtime,lib,locale              gdbm gdbm-libs
+sqlite          lib                             sqlite-libs
+pcre2           lib                             pcre2 pcre2-syntax
+libxcrypt       lib                             libxcrypt

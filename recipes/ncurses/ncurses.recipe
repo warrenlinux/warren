@@ -1,0 +1,214 @@
+# ncurses, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: ncurses-6.6.tar.gz from invisible-mirror.net, the version of Fedora
+# 45.  The SHA-256 below was computed from the download; it is the same file
+# as the one in Fedora's source package.  Conary's source actions have no
+# SHA-256 keyword, so the recipe checks the pinned hash itself, before the
+# tarball is extracted; a mismatch fails the cook.
+#
+# Patches: one of Fedora's three, the entries for the rxvt-unicode terminal.
+# Not applied: the one that keeps ncurses-config free of the library
+# directory, for systems with two architectures, and the one for the link
+# order of form, menu and panel.
+#
+# Built twice, as in Fedora: libncursesw and its companions for wide
+# characters, libncurses and its companions without.  libtinfo and libtic are
+# shared by both and come from the wide build.  Left out: the C++ binding, the
+# libraries with the version 5 interface, static libraries.
+#
+# The terminal descriptions of Fedora's ncurses-base are in :data, all others
+# in :terminfo, which the image does not take.  An alias is a symbolic link.
+#
+# Not run: upstream's test programs, which need a person at a terminal.  The
+# cook compares descriptions with their source and asks the new library for a
+# few values.
+
+
+class Ncurses(CPackageRecipe):
+    name = 'ncurses'
+    version = '6.6'
+    sha256 = '355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11'
+
+    # the terminals of Fedora's ncurses-base
+    base_terminals = '''
+        Apple_Terminal Eterm Eterm-256color Eterm-88color Eterm-color
+        alacritty ansi ansi80x25 ansis aterm bterm cons25 cygwin dumb
+        eterm eterm-color foot foot+base foot-direct gnome
+        gnome-256color hurd jfbterm kitty konsole konsole-256color
+        linux mach mach-bold mach-color mach-gnu mach-gnu-color mlterm
+        mrxvt nsterm nsterm-256color nxterm pcansi putty
+        putty-256color rxvt rxvt-16color rxvt-256color rxvt-88color
+        rxvt-basic rxvt-color rxvt-cygwin rxvt-cygwin-native
+        rxvt-unicode rxvt-unicode-256color rxvt-xpm screen
+        screen-16color screen-256color screen.Eterm screen.gnome
+        screen.konsole screen.konsole-256color screen.linux
+        screen.linux-s screen.mlterm screen.mlterm-256color
+        screen.mrxvt screen.putty screen.putty-256color screen.rxvt
+        screen.teraterm screen.vte screen.vte-256color
+        screen.xterm-256color screen.xterm-new screen.xterm-r6
+        screen.xterm-xfree86 screen5 st st-16color st-256color stterm
+        stterm-16color stterm-256color sun sun1 sun2 teraterm
+        teraterm2.3 tmux tmux-256color tmux-direct vs100 vt100
+        vt100-am vt100-nav vt102 vt200 vt220 vt52 vte vte-256color
+        vwmterm wsvt25 wsvt25m xfce xterm xterm-1002 xterm-1003
+        xterm-1005 xterm-1006 xterm-16color xterm-24 xterm-256color
+        xterm-88color xterm-8bit xterm-basic xterm-bold xterm-color
+        xterm-direct xterm-direct16 xterm-direct2 xterm-direct256
+        xterm-hp xterm-mono xterm-new xterm-nic xterm-noapp xterm-old
+        xterm-p370 xterm-p371 xterm-pcolor xterm-r5 xterm-r6 xterm-sco
+        xterm-sun xterm-utf8 xterm-vt220 xterm-vt52 xterm-x10mouse
+        xterm-x11hilite xterm-x11mouse xterm-xf86-v32 xterm-xf86-v33
+        xterm-xf86-v333 xterm-xf86-v40 xterm-xf86-v43 xterm-xf86-v44
+        xterm-xfree86 xterm-xi xterms
+        '''.split()
+
+    fedora_commit = 'b2310702e7f62c3fc284bb4da2b5f17834028b0e'
+    # (file, SHA-256, patch -p level), in the order they are applied
+    fedora_patches = [
+        ('ncurses-urxvt.patch',
+         '6f9897c3be1c08ad4ec9b778dd84dd6858034f3df46fc0d6a5c8187fb507b556', 1),
+    ]
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'patch:runtime',
+        'pkgconf:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.fedora_commit = r.fedora_commit
+        r.macros.sums = ''.join(
+            '%s  %s\\n' % (h, f) for f, h in
+            [(f, h) for f, h, _ in r.fedora_patches] +
+            sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://invisible-mirror.net/archives/ncurses/'
+                    'ncurses-%(version)s.tar.gz')
+        for f, _, _ in r.fedora_patches:
+            r.addSource('https://src.fedoraproject.org/rpms/ncurses/raw/'
+                        '%(fedora_commit)s/f/' + f)
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  ncurses-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf ncurses-%(version)s.tar.gz --strip-components=1')
+        for f, _, level in r.fedora_patches:
+            r.Run('patch -p%d -i %s' % (level, f))
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.macros.options = (
+            '--build=aarch64-unknown-linux-gnu '
+            '--host=aarch64-unknown-linux-gnu --prefix=%(prefix)s '
+            '--libdir=%(libdir)s --mandir=%(mandir)s '
+            '--enable-colorfgbg --enable-hard-tabs --enable-overwrite '
+            '--enable-pc-files --enable-symlinks --enable-xmc-glitch '
+            '--disable-root-access --disable-setuid-environ '
+            '--disable-stripping --disable-wattr-macros '
+            '--with-abi-version=6 --with-ospeed=unsigned '
+            '--with-pkg-config-libdir=%(libdir)s/pkgconfig --with-shared '
+            '--with-terminfo-dirs=%(sysconfdir)s/terminfo:'
+            '%(datadir)s/terminfo '
+            '--with-termlib=tinfo --with-ticlib=tic --with-xterm-kbs=DEL '
+            '--without-ada --without-cxx --without-cxx-binding '
+            '--without-debug --without-gpm --without-normal --without-tests')
+        for d, more in (('narrow', '--disable-widec --without-progs'),
+                        ('wide', '--enable-widec')):
+            r.Run("mkdir %s && cd %s && CFLAGS='%%(cflags)s' ../configure "
+                  '%%(options)s %s && make -j8 libs' % (d, d, more))
+        r.Run('make -j8 -C wide/progs')
+        # every terminal of the image is written, read back and compared
+        # with its source; then the library has to know what they can do
+        r.macros.env = 'LD_LIBRARY_PATH=$PWD/wide/lib TERMINFO=$PWD'
+        r.Run('mkdir try && %(env)s/try wide/progs/tic -x -o try '
+              'misc/terminfo.src')
+        for t in ('xterm-256color', 'linux', 'vt100', 'screen',
+                  'tmux-256color'):
+            r.Run('mkdir again && '
+                  '%%(env)s/try wide/progs/infocmp -x -1 %s > one.src && '
+                  '%%(env)s/again wide/progs/tic -x -o again one.src && '
+                  '%%(env)s/again wide/progs/infocmp -x -1 %s > two.src && '
+                  'sed 1d one.src > one && sed 1d two.src > two && '
+                  'test -s one && cmp one two && rm -r again' % (t, t))
+        for t, what, value in (('xterm-256color', 'colors', '256'),
+                               ('vt100', 'cols', '80'),
+                               ('linux', 'setaf 1', '033[31m')):
+            r.Run('test "$(%%(env)s/try wide/progs/tput -T %s %s | '
+                  'od -An -c | tr -d " " | sed "s/.n$//")" = "%s"'
+                  % (t, what, value))
+        r.Run('make -C narrow DESTDIR=%(destdir)s install.libs && '
+              'rm %(destdir)s%(libdir)s/lib{tic,tinfo}.so*')
+        r.Run('make -C wide DESTDIR=%(destdir)s install.libs install.progs '
+              'install.data install.includes install.man')
+        # a program that calls libtinfo itself links with -lncurses alone
+        for lib in ('ncurses', 'ncursesw'):
+            r.Run('rm %%(destdir)s%%(libdir)s/lib%s.so && '
+                  'echo "INPUT(lib%s.so.6 -ltinfo)" > '
+                  '%%(destdir)s%%(libdir)s/lib%s.so' % (lib, lib, lib))
+        for lib, real in (('curses', 'ncurses'), ('cursesw', 'ncursesw'),
+                          ('termcap', 'tinfo')):
+            r.Run('rm -f %%(destdir)s%%(libdir)s/lib%s.so && '
+                  'echo "INPUT(-l%s)" > %%(destdir)s%%(libdir)s/lib%s.so'
+                  % (lib, real, lib))
+        r.Remove('%(prefix)s/lib/terminfo', allowNoMatch=True)
+        # the headers under the names that some programs ask for
+        r.Run('cd %(destdir)s%(includedir)s && mkdir ncurses ncursesw && '
+              'for h in *.h; do ln -s ../$h ncurses/$h && '
+              'ln -s ../$h ncursesw/$h || exit 1; done')
+        # none of the terminals of the image is missing or points out of the
+        # set
+        r.macros.terms = ' '.join(r.base_terminals)
+        r.Run('cd %(destdir)s%(datadir)s/terminfo && for t in %(terms)s; do '
+              'f=$(echo ?/$t) && test -e $f && '
+              'case " %(terms)s " in *" $(basename $(readlink -f $f)) "*) ;; '
+              '*) echo "$t: $(readlink $f)"; false;; esac || exit 1; done')
+        # linker scripts, which look like libraries
+        r.ComponentSpec('devellib', '%(libdir)s/lib(n?cursesw?|termcap)[.]so')
+        r.ComponentSpec('data', '%(datadir)s/terminfo/./(' + '|'.join(
+            t.replace('.', '[.]').replace('+', '[+]')
+            for t in r.base_terminals) + ')')
+        r.ComponentSpec('terminfo', '%(datadir)s/terminfo/.*')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

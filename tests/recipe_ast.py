@@ -53,7 +53,8 @@ def checksum_before_extraction(text):
     check = [i for i, l in enumerate(lines)
              if l.startswith("r.Run(") and "sha256sum -c" in l]
     extract = [i for i, l in enumerate(lines)
-               if l.startswith("r.Run(") and "tar -x" in l]
+               if l.startswith("r.Run(")
+               and ("tar -x" in l or "python3 -m zipfile -e" in l)]
     assert len(check) == 1 and len(extract) == 1
     assert check[0] < extract[0]
     assert "%(sha256)s" in lines[check[0]]
@@ -127,6 +128,7 @@ def logs_the_toolchain(text):
              if n in ("Configure", "Make")
              or n == "Run" and any(t in a[0] for t in (
                  "../configure", "configure.py --bootstrap", "run-unit-tests.py",
+                 "./configure",
                  "make CFLAGS=", "make %(opts)s", "make -j8 -C lib"))]
     assert len(log) == 1 and build and log[0] < build[0]
 

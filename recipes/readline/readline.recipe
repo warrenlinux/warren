@@ -1,0 +1,127 @@
+# GNU Readline, built from the upstream release tarball.  Not generated:
+# written by hand for Warren, tracked by hand.
+#
+# Source: readline-8.3.tar.gz from ftp.gnu.org, the version of Fedora 45.  The
+# SHA-256 below was computed from the download; it is the same file as the one
+# in Fedora's source package.  Conary's source actions have no SHA-256
+# keyword, so the recipe checks the pinned hash itself, before the tarball is
+# extracted; a mismatch fails the cook.
+#
+# Patches: Fedora's four, from the pinned dist-git commit below.  Three are
+# upstream's bug fixes 1 to 3.  The fourth links libreadline to libtinfo and
+# removes the run path to the system library directory.
+#
+# Upstream has no test suite.  The cook builds two of its example programs
+# with the new libraries: one prints the version, one is given lines and lists
+# them. Left out: static libraries and the examples.
+
+
+class Readline(CPackageRecipe):
+    name = 'readline'
+    version = '8.3'
+    sha256 = 'fe5383204467828cd495ee8d1d3c037a7eba1389c22bc6a041f627976f9061cc'
+
+    fedora_commit = '97a022b1e934382ced4391e648f83c056f5ac435'
+    # (file, SHA-256, patch -p level), in the order they are applied
+    fedora_patches = [
+        ('readline-8.3-patch-1.patch',
+         'ff994aac279da55b75a88aec1837892eb49aeab3a1ccf3efb5787dab4c61afdc', 1),
+        ('readline-8.3-patch-2.patch',
+         '554a3d8f98dcd1d2b44bd32f03772be331c9b4d062f7304418565dd1878335a8', 1),
+        ('readline-8.3-patch-3.patch',
+         '8b0e1724acf6126c10972ad40251c67668bca3445a28d3e02db8dc043e8e1576', 1),
+        ('readline-8.0-shlib.patch',
+         'a8660b059092fa3f646a076a0cc8d8f29fb2047e8ada3626d74056a40d06813d', 1),
+    ]
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'patch:runtime',
+        'ncurses:lib',
+        'ncurses:devel',
+        'ncurses:devellib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.fedora_commit = r.fedora_commit
+        r.macros.sums = ''.join(
+            '%s  %s\\n' % (h, f) for f, h in
+            [(f, h) for f, h, _ in r.fedora_patches] +
+            sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://ftp.gnu.org/gnu/readline/'
+                    'readline-%(version)s.tar.gz')
+        for f, _, _ in r.fedora_patches:
+            r.addSource('https://src.fedoraproject.org/rpms/readline/raw/'
+                        '%(fedora_commit)s/f/' + f)
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  readline-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf readline-%(version)s.tar.gz --strip-components=1')
+        for f, _, level in r.fedora_patches:
+            r.Run('patch -p%d -i %s' % (level, f))
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu --disable-static '
+                    '--with-curses --disable-install-examples')
+        r.Make()
+        r.Run('ln -s . readline')
+        for program, lib in (('rlversion', 'readline'),
+                             ('histexamp', 'history')):
+            r.Run('ln -sf lib%s.so.8.3 shlib/lib%s.so.8 && '
+                  'gcc -DREADLINE_LIBRARY -DHAVE_CONFIG_H -I. -o %s '
+                  'examples/%s.c shlib/lib%s.so.8.3 -ltinfo'
+                  % (lib, lib, program, program, lib))
+        r.Run('LD_LIBRARY_PATH=$PWD/shlib ./rlversion | grep -x "8[.]3"')
+        # the third line repeats the first one through history expansion
+        r.Run("printf 'first\\nsecond\\n!fir\\nlist\\n' | "
+              'LD_LIBRARY_PATH=$PWD/shlib ./histexamp > out.txt && '
+              "cat out.txt && test $(grep -c ': first$' out.txt) = 2")
+        r.MakeInstall()
+        r.Remove('%(infodir)s/dir', allowNoMatch=True)
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

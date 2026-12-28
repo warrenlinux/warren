@@ -42,3 +42,11 @@ keyutils
 libffi
 attr
 acl
+# ncurses comes before what uses it: readline and libedit, then gdbm and sqlite
+ncurses
+readline
+libedit
+gdbm
+sqlite
+pcre2
+libxcrypt

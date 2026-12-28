@@ -48,17 +48,17 @@ Warren is a proof of concept. There is nothing to download or install yet.
 What works, on aarch64:
 
 - Conary and rMake, its build service, run on Python 3.
-- 38 packages are built from source with rMake, each in a clean chroot. They
+- 45 packages are built from source with rMake, each in a clean chroot. They
   are the toolchain (gcc, glibc, binutils and the libraries gcc needs), 16
-  build tools such as perl, make, autoconf and meson, 11 base libraries such as
-  xz, bzip2, zstd and libffi, and zlib-ng-compat, chrony and Warren's own
+  build tools such as perl, make, autoconf and meson, 18 base libraries such as
+  xz, zstd, ncurses and sqlite, and zlib-ng-compat, chrony and Warren's own
   service handlers.
 - The toolchain builds itself. The compiler that builds the other packages was
   built by an earlier Warren compiler. Upstream's test suites run during the
   build. The results and the tests that do not run are in
   [docs/build-notes.md](docs/build-notes.md).
-- `group-bootstrap` installs a complete system into an empty root: 201 Fedora 45
-  RPMs, wrapped as Conary packages ("capsules"), 16 of our own packages in place
+- `group-bootstrap` installs a complete system into an empty root: 191 Fedora 45
+  RPMs, wrapped as Conary packages ("capsules"), 23 of our own packages in place
   of Fedora's (glibc, the gcc libraries and base libraries), and Conary.
 - The disk image made from that root boots under QEMU and Lima and checks its
   own package count.

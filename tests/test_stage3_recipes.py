@@ -2,6 +2,7 @@
 the order in which each takes the place of Fedora's package of that name."""
 import hashlib
 import os
+import re
 import subprocess
 
 import pytest
@@ -138,16 +139,61 @@ PINNED = {
         "https://download.savannah.nongnu.org/releases/acl/acl-2.4.0.tar.gz",
         ["make:runtime", "perl:runtime", "attr:lib", "attr:devel", "attr:devellib", "tar:runtime"],
         "make check", [BP]),
+    "ncurses": ("6.6",
+        "355b4cbbed880b0381a04c46617b7656e362585d52e9cf84a67e2009b749ff11",
+        "https://invisible-mirror.net/archives/ncurses/ncurses-6.6.tar.gz",
+        ["make:runtime", "patch:runtime", "pkgconf:runtime", "tar:runtime"],
+        "-x -o try ", [BP]),
+    "readline": ("8.3",
+        "fe5383204467828cd495ee8d1d3c037a7eba1389c22bc6a041f627976f9061cc",
+        "https://ftp.gnu.org/gnu/readline/readline-8.3.tar.gz",
+        ["make:runtime", "patch:runtime", "ncurses:lib", "ncurses:devel",
+         "ncurses:devellib", "tar:runtime"],
+        "./histexamp >", [BP]),
+    "libedit": ("3.1",
+        "432d5e7ea8b0116dd39f2eca7bc11d0eed77faa6b77ea526ace89907c23ea4a0",
+        "https://www.thrysoee.dk/editline/libedit-20260512-3.1.tar.gz",
+        ["make:runtime", "ncurses:lib", "ncurses:devel", "ncurses:devellib",
+         "tar:runtime"],
+        "./smoke", [BP, "smoke.c"]),
+    "gdbm": ("1.23",
+        "74b1081d21fff13ae4bd7c16e5d6e504a4c26f7cde1dca0d963a484174bbcacd",
+        "https://ftp.gnu.org/gnu/gdbm/gdbm-1.23.tar.gz",
+        ["make:runtime", "readline:lib", "readline:devel",
+         "readline:devellib", "ncurses:lib", "ncurses:devel",
+         "ncurses:devellib", "dejagnu:runtime", "expect:runtime",
+         "tcl:runtime", "tar:runtime"],
+        "make check", [BP]),
+    "sqlite": ("3.54.1",
+        "387e7f6cad4797b17848c07d453dc6606917bb356a6cfe5a3abafd38c240c71b",
+        "https://www.sqlite.org/2026/sqlite-src-3540100.zip",
+        ["make:runtime", "patch:runtime", "readline:lib", "readline:devel",
+         "readline:devellib", "ncurses:lib", "ncurses:devel",
+         "ncurses:devellib", "zlib-ng-compat:lib", "zlib-ng-compat:devel",
+         "zlib-ng-compat:devellib", "tcl:runtime", "tcl:lib", "tcl:devel",
+         "tcl:devellib", "tcl:data", "tar:runtime"],
+        "veryquick", [BP]),
+    "pcre2": ("10.49",
+        "53c156e1ba416a20da8e65395daa132da0d80e76910424caca3fcdae7831d384",
+        "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.49/pcre2-10.49.tar.bz2",
+        ["make:runtime", "tar:runtime", "bzip2:runtime"],
+        "make -j8 check", [BP]),
+    "libxcrypt": ("4.5.2",
+        "71513a31c01a428bccd5367a32fd95f115d6dac50fb5b60c779d5c7942aec071",
+        "https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcrypt-4.5.2.tar.xz",
+        ["make:runtime", "perl:runtime", "tar:runtime", "xz:runtime"],
+        "make -j8 check", [BP]),
 }
 LIBRARIES = ["xz", "bzip2", "zstd", "lz4", "expat", "popt", "libmnl",
-             "keyutils", "libffi", "attr", "acl"]
+             "keyutils", "libffi", "attr", "acl", "ncurses", "readline",
+             "libedit", "gdbm", "sqlite", "pcre2", "libxcrypt"]
 # what a Fedora package of the image asks for by the name of the rpm; the build
 # finds library names by itself
 RPM_NAMES = {
     "xz": ["xz"], "bzip2": ["bzip2-libs"],
     "zstd": ["zstd", "libzstd.so.1[64bit]", "libzstd[aarch-64]"],
     "popt": ["popt[aarch-64]"], "keyutils": ["keyutils-libs"],
-    "libffi": ["libffi"],
+    "libffi": ["libffi"], "gdbm": ["gdbm"], "pcre2": ["pcre2"],
 }
 # built in stage 1 too, from the same recipe (tests/test_stage1_recipes.py)
 STAGE1_TOO = ["tcl", "expect", "dejagnu", "bison"]
@@ -164,6 +210,12 @@ PATCHES = {
                 "8231d27d1151178306691e720ec71d624e028a3c2bc4317a459a233eb29a144e"),
     "tar": ("e4e337c57a86b5faa686872c6d7f22d58686e66c",
             "c217db949dee85b2c894f2ac13cf4b7c175960ccaec48bda954d081efb552de4"),
+    "ncurses": ("b2310702e7f62c3fc284bb4da2b5f17834028b0e",
+             "0cf31f62680a7c93290106f533f5874929cabed8ad59c8131abe89cda8e5bbbd"),
+    "readline": ("97a022b1e934382ced4391e648f83c056f5ac435",
+             "66c6276c1cac75c6bc808f55c176026b4b0c52cc3c87d745a1dc04ac939024f0"),
+    "sqlite": ("8dbeadd9a182f09db2e6d4f34d0e161724e63c60",
+             "7dc6613f30b87b51d8fed5e93a5b9126d5e7763bd392cfb00c1d873c52f86b93"),
 }
 
 
@@ -175,6 +227,8 @@ INSTEAD_OF_MAKE = {
     "zstd": ("zstd-dll", "DESTDIR="),
     "lz4": ("make -j8 -C lib", "DESTDIR="),
     "keyutils": ("make %(opts)s", "DESTDIR="),
+    "ncurses": ("make -j8 -C wide/progs", "DESTDIR="),
+    "sqlite": ("make -j8 all testfixture", "DESTDIR="),
 }
 
 
@@ -214,7 +268,8 @@ def test_the_libraries_provide_the_rpm_names_the_image_needs(name):
 def test_the_libraries_install_no_static_library(name):
     text = load_recipe(name)
     assert ("--disable-static" in text) == (
-        name not in ("bzip2", "zstd", "lz4", "keyutils"))
+        name not in ("bzip2", "zstd", "lz4", "keyutils", "ncurses"))
+    assert ("--without-normal" in text) == (name == "ncurses")
     assert "install-static" not in text and "NO_ARLIB=0" not in text
 
 
@@ -323,8 +378,10 @@ def test_fedora_patches_are_pinned_checked_and_applied_in_order(name):
         assert "CVE-2026-18477" in applied[-1]
     assert [r for r in runs if r.startswith("patch ")] == applied
     assert max(i for i, r in enumerate(runs) if r.startswith("patch ")) \
-        < runs.index("autoreconf -v" if name != "meson"
-                     else next(r for r in runs if "run-unit-tests.py 8" in r))
+        < next(i for i, (n, a) in enumerate(done) if n in ("Configure", "Make")
+               or n == "Run" and any(t in a for t in (
+                   "autoreconf -v", "run-unit-tests.py 8", "../configure",
+                   "./configure")))
 
 
 def test_tar_has_the_security_fixes():
@@ -478,3 +535,56 @@ def test_atf_runner_judges_a_case(tmp_path, body, ok):
 @pytest.mark.parametrize("kyuafile", ["", "atf_test_program{name='gone'}\n"])
 def test_atf_runner_fails_without_a_test_program(tmp_path, kyuafile):
     assert atf(tmp_path, "atf_check true", kyuafile).returncode != 0
+
+
+def test_the_terminals_of_the_image_are_a_component_of_their_own():
+    terminals = load_recipe("ncurses").split("base_terminals = '''")[1] \
+        .split("'''")[0].split()
+    assert len(terminals) == len(set(terminals)) == 147
+    assert {"linux", "xterm-256color", "vt100", "vt220", "dumb",
+            "tmux-256color", "rxvt-unicode"} <= set(terminals)
+    _, _, calls = recorded_setup(load_recipe("ncurses"))
+    specs = [a for n, a, _ in calls if n == "ComponentSpec"]
+    # the first match decides
+    assert [a[0] for a in specs] == ["devellib", "data", "terminfo"]
+    data = re.compile(specs[1][1].replace("%(datadir)s", "/usr/share") + "$")
+    for t in terminals:
+        assert data.match("/usr/share/terminfo/%s/%s" % (t[0], t)), t
+    for t in ("adm3a", "xterm+256color", "screenXlinux", "linux-basic"):
+        assert not data.match("/usr/share/terminfo/%s/%s" % (t[0], t)), t
+    # linker scripts have the names of libraries and would go into :lib
+    script = re.compile(specs[0][1].replace("%(libdir)s", "/usr/lib64") + "$")
+    for lib in ("ncurses", "ncursesw", "curses", "cursesw", "termcap"):
+        assert script.match("/usr/lib64/lib%s.so" % lib)
+    assert not script.match("/usr/lib64/libncurses.so.6")
+
+
+def test_ncurses_is_built_for_wide_characters_and_without():
+    text = load_recipe("ncurses")
+    assert "'--disable-widec --without-progs'" in text
+    assert "'--enable-widec'" in text
+    # the version 5 interface has the same file names with another number
+    assert "--with-abi-version=6" in text
+
+
+def test_sqlite_has_the_options_that_programs_of_the_image_use():
+    text = load_recipe("sqlite")
+    # libsqlite3.so.0, the name every program is linked with
+    assert "--soname=legacy" in text
+    for option in ("ENABLE_COLUMN_METADATA=1", "SECURE_DELETE=1",
+                   "ENABLE_UNLOCK_NOTIFY=1", "ENABLE_DBSTAT_VTAB=1",
+                   "ENABLE_FTS3_PARENTHESIS=1", "ENABLE_DBPAGE_VTAB",
+                   "ENABLE_SESSION", "ENABLE_PREUPDATE_HOOK"):
+        assert "'%s'" % option in text
+    assert "sqlite-3.54.1-CVE-2026-119586.patch" in \
+        [f for f, _, _ in attr(class_of(text), "fedora_patches")]
+    # the Tcl binding is for the tests only
+    installs = [a for n, a in steps("sqlite") if n == "Run" and "DESTDIR" in a]
+    assert len(installs) == 1 and "tcl" not in installs[0]
+
+
+def test_libxcrypt_is_the_library_without_the_old_interface():
+    text = load_recipe("libxcrypt")
+    # libcrypt.so.2; with the old functions it would be libcrypt.so.1
+    for option in ("--enable-obsolete-api=no", "--enable-hashes=all"):
+        assert option in text

@@ -53,7 +53,6 @@ filesystem
 findutils
 fips-provider
 gawk
-gdbm-libs
 gnulib-l10n
 gnupg2
 gnupg2-dirmngr
@@ -67,7 +66,6 @@ gzip
 ima-evm-utils-libs
 json-c
 krb5-libs
-libacl
 libarchive
 libassuan
 libbrotli
@@ -99,12 +97,9 @@ libunistring
 libusb1
 libuuid
 libverto
-libxcrypt
 libxml2
 lua-libs
 mpdecimal
-ncurses-base
-ncurses-libs
 nettle
 ngtcp2
 ngtcp2-crypto-ossl
@@ -114,15 +109,12 @@ openssl-libs
 p11-kit
 p11-kit-trust
 pam-libs
-pcre2
-pcre2-syntax
 publicsuffix-list-dafsa
 python-pip-wheel
 python3
 python3-libs
 python3-pycryptodomex
 python3-rpm
-readline
 redhat-systemd-presets
 redhat-systemd-presets-common
 rpm

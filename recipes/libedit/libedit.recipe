@@ -1,0 +1,107 @@
+# libedit, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: libedit-20260512-3.1.tar.gz from www.thrysoee.dk, the version of
+# Fedora 45.  The SHA-256 below was computed from the download; it is the same
+# file as the one in Fedora's source package.  Conary's source actions have no
+# SHA-256 keyword, so the recipe checks the pinned hash itself, before the
+# tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none, as in Fedora.  Like Fedora's, it is linked to libtinfo alone.
+#
+# Upstream has no test suite.  The cook compares the functions of the library
+# with those its header declares, and smoke.c uses the history and the
+# tokenizer.
+
+
+class Libedit(CPackageRecipe):
+    name = 'libedit'
+    version = '3.1'
+    sha256 = '432d5e7ea8b0116dd39f2eca7bc11d0eed77faa6b77ea526ace89907c23ea4a0'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'smoke.c':
+            'dfe32c50c660f7d3c11625ef1ef91a96c3cc42079a0a2741776b636bde1637b9',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'ncurses:lib',
+        'ncurses:devel',
+        'ncurses:devellib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://www.thrysoee.dk/editline/'
+                    'libedit-20260512-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  libedit-20260512-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf libedit-20260512-%(version)s.tar.gz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Run('sed -i s/lncurses/ltinfo/ configure')
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu --disable-static')
+        # /usr/lib64 is a system library directory: no run path to it
+        r.Run("sed -i -e 's|^hardcode_libdir_flag_spec=.*|"
+              'hardcode_libdir_flag_spec=""|\' '
+              "-e 's|^runpath_var=LD_RUN_PATH|runpath_var=DIE_RPATH_DIE|' "
+              'libtool')
+        r.Make()
+        r.Run("sed -n 's/^[a-zA-Z].*[ \\t*]\\([a-z_][a-z_0-9]*\\)(.*/\\1/p' "
+              'src/histedit.h | LC_ALL=C sort -u > want.txt && '
+              'test $(wc -l < want.txt) -gt 40 && '
+              'nm -D --defined-only src/.libs/libedit.so.0 | '
+              "awk '{print $3}' | LC_ALL=C sort -u > have.txt && "
+              'LC_ALL=C comm -23 want.txt have.txt > missing.txt && '
+              'cat missing.txt && test ! -s missing.txt')
+        r.Run('gcc -Wall -Werror -Isrc -o smoke smoke.c '
+              'src/.libs/libedit.so.0 && '
+              'LD_LIBRARY_PATH=$PWD/src/.libs ./smoke')
+        r.MakeInstall()
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

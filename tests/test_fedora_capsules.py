@@ -69,9 +69,7 @@ def test_the_list_only_gets_shorter():
 
 
 def test_no_toolchain_package_is_allowed():
-    # libxcrypt is the library the shell tools link with, not its headers
-    assert [n for n in allowed() if source_state.TOOLCHAIN_RE.match(n)] == \
-        ["libxcrypt"]
+    assert not [n for n in allowed() if source_state.TOOLCHAIN_RE.match(n)]
 
 
 def test_what_warren_has_is_allowed_only_for_what_was_built_before_it():
@@ -132,7 +130,7 @@ def test_the_build_stops_before_the_commit(tmp_path):
     with open(os.path.join(HERE, "tests", "fixtures",
                            "rmake-installing-final.log")) as f:
         text = f.read()
-    line = "    pcre2-syntax=%s/10.49-1-1\n" % FC45
+    line = "    coreutils-common=%s/9.11-1-1\n" % FC45
     assert line in text
     info = tmp_path / "root.log"
     info.write_text(text.replace(line, line + "    cmake=%s/4.1-1-1\n" % FC45))

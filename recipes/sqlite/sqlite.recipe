@@ -1,0 +1,146 @@
+# SQLite, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: sqlite-src-3540100.zip from www.sqlite.org, the version of Fedora
+# 45.  The SHA-256 below was computed from the download; it is the same file
+# as the one in Fedora's source package.  Conary's source actions have no
+# SHA-256 keyword, so the recipe checks the pinned hash itself, before the
+# tarball is extracted; a mismatch fails the cook.
+#
+# Patches: two of Fedora's five, from the pinned dist-git commit below: the
+# security fix CVE-2026-119586 and the correction of one test.  Not applied:
+# two for the parser generator lemon, which is not installed, and one for a
+# test on ppc64le.
+#
+# The compile options are Fedora's: programs of the image use the functions
+# that some of them add.  Left out: the Tcl binding, lemon, sqldiff,
+# sqlite3_rsync, sqlite3_analyzer and the documentation.
+#
+# Tests: upstream's "veryquick" set, run by its parallel test runner with a
+# test program that is built with the options of this library.
+
+
+class Sqlite(CPackageRecipe):
+    name = 'sqlite'
+    version = '3.54.1'
+    sha256 = '387e7f6cad4797b17848c07d453dc6606917bb356a6cfe5a3abafd38c240c71b'
+
+    fedora_commit = '8dbeadd9a182f09db2e6d4f34d0e161724e63c60'
+    # (file, SHA-256, patch -p level), in the order they are applied
+    fedora_patches = [
+        ('sqlite-3.53.3-fix-fts3corrupt4-test.patch',
+         '71fc013a89888e6f2ccc89cea8a65f83696644cf4aebadee8ca477c15980b6b1', 1),
+        ('sqlite-3.54.1-CVE-2026-119586.patch',
+         'e8a19047a32b0f063891769e98ee1999b84d56303ed0d83d328a1cf9226e04fb', 1),
+    ]
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'patch:runtime',
+        'readline:lib',
+        'readline:devel',
+        'readline:devellib',
+        'ncurses:lib',
+        'ncurses:devel',
+        'ncurses:devellib',
+        'zlib-ng-compat:lib',
+        'zlib-ng-compat:devel',
+        'zlib-ng-compat:devellib',
+        'tcl:runtime',
+        'tcl:lib',
+        'tcl:devel',
+        'tcl:devellib',
+        'tcl:data',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.fedora_commit = r.fedora_commit
+        r.macros.sums = ''.join(
+            '%s  %s\\n' % (h, f) for f, h in
+            [(f, h) for f, h, _ in r.fedora_patches] +
+            sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://www.sqlite.org/2026/'
+                    'sqlite-src-3540100.zip')
+        for f, _, _ in r.fedora_patches:
+            r.addSource('https://src.fedoraproject.org/rpms/sqlite/raw/'
+                        '%(fedora_commit)s/f/' + f)
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  sqlite-src-3540100.zip\\n%(sums)s' | sha256sum -c -")
+        r.Run('python3 -m zipfile -e sqlite-src-3540100.zip .')
+        # zipfile extracts without the permissions that the archive records,
+        # and configure runs other programs of the tree
+        r.Run("python3 -c 'import os, zipfile; "
+              '[os.chmod(i.filename, i.external_attr >> 16 & 0o777) for i in '
+              'zipfile.ZipFile("sqlite-src-3540100.zip").infolist()]'
+              "' && test -x sqlite-src-3540100/configure && "
+              'mv sqlite-src-3540100/* .')
+        for f, _, level in r.fedora_patches:
+            r.Run('patch -p%d -i %s' % (level, f))
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.macros.defs = ' '.join('-DSQLITE_' + d for d in (
+            'ENABLE_COLUMN_METADATA=1', 'DISABLE_DIRSYNC=1',
+            'SECURE_DELETE=1', 'ENABLE_UNLOCK_NOTIFY=1',
+            'ENABLE_DBSTAT_VTAB=1', 'ENABLE_FTS3_PARENTHESIS=1',
+            'ENABLE_DBPAGE_VTAB', 'ENABLE_SESSION',
+            'ENABLE_PREUPDATE_HOOK', 'ENABLE_CARRAY'))
+        r.Run("CFLAGS='%(cflags)s -fno-strict-aliasing %(defs)s' "
+              './configure --prefix=%(prefix)s --libdir=%(libdir)s '
+              '--mandir=%(mandir)s --build=aarch64-unknown-linux-gnu '
+              '--host=aarch64-unknown-linux-gnu --with-tcl=%(libdir)s '
+              '--enable-rtree --enable-fts3 --enable-fts4 --enable-fts5 '
+              '--enable-threadsafe --enable-load-extension --soname=legacy '
+              '--disable-static --disable-rpath')
+        r.Run('make -j8 all testfixture')
+        r.Run('export LD_LIBRARY_PATH=$PWD && '
+              './testfixture test/testrunner.tcl --jobs 8 veryquick || '
+              '{ tail -n 300 testrunner.log; false; }')
+        r.Run('make DESTDIR=%(destdir)s install-dll install-headers '
+              'install-shell-0 install-man1 install-pc')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

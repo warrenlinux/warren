@@ -1,0 +1,99 @@
+# PCRE2, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: pcre2-10.49.tar.bz2 from github.com/PCRE2Project/pcre2, the version
+# of Fedora 45.  The SHA-256 below was computed from the download; it is the
+# same file as the one in Fedora's source package.  Conary's source actions
+# have no SHA-256 keyword, so the recipe checks the pinned hash itself, before
+# the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none; Fedora's one is for systems with two architectures.  The
+# options are Fedora's, with the just-in-time compiler and the libraries for
+# 16 and 32 bit characters.  Left out: static libraries.
+
+
+class Pcre2(CPackageRecipe):
+    name = 'pcre2'
+    version = '10.49'
+    sha256 = '53c156e1ba416a20da8e65395daa132da0d80e76910424caca3fcdae7831d384'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'bzip2:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/PCRE2Project/pcre2/releases/download/pcre2-%(version)s/'
+                    'pcre2-%(version)s.tar.bz2')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  pcre2-%(version)s.tar.bz2\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xjf pcre2-%(version)s.tar.bz2 --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu --disable-static '
+                    '--enable-jit --enable-pcre2grep-jit '
+                    '--enable-pcre2-8 --enable-pcre2-16 --enable-pcre2-32 '
+                    '--enable-newline-is-lf --enable-unicode '
+                    '--enable-percent-zt --disable-pcre2grep-libbz2 '
+                    '--disable-pcre2grep-libz --disable-pcre2test-libedit '
+                    '--disable-pcre2test-libreadline')
+        # /usr/lib64 is a system library directory: no run path to it
+        r.Run("sed -i -e 's|^hardcode_libdir_flag_spec=.*|"
+              'hardcode_libdir_flag_spec=""|\' '
+              "-e 's|^runpath_var=LD_RUN_PATH|runpath_var=DIE_RPATH_DIE|' "
+              'libtool')
+        r.Make()
+        r.Run('make -j8 check || { cat test-suite.log; false; }')
+        r.MakeInstall()
+        # required by the libselinux capsule
+        r.Provides('rpm: pcre2', '%(libdir)s/libpcre2-8.so.0.*')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

@@ -76,8 +76,8 @@ version = "6.6"
 source = "https://invisible-mirror.net/archives/ncurses/ncurses-6.6.tar.gz"
 license = "MIT-open-group"
 tools = ["pkgconf"]
-options = "--with-shared --with-termlib=tinfo --enable-widec --with-versioned-syms --enable-pc-files"
-patches = "check: ncurses-libs (which library links libtinfo)"
+options = "--with-shared --with-termlib=tinfo --with-ticlib=tic --enable-pc-files, built with --enable-widec and with --disable-widec"
+patches = "needed: urxvt (terminal descriptions of rxvt-unicode). not needed: config, libs"
 
 [package.readline]
 group = "library"
@@ -94,7 +94,7 @@ source = "https://github.com/besser82/libxcrypt/releases/download/v4.5.2/libxcry
 license = "LGPL-2.1-or-later AND BSD-3-Clause AND BSD-2-Clause AND BSD-2-Clause-FreeBSD AND 0BSD AND CC0-1.0 AND LicenseRef-Fedora-Public-Domain"
 tools = ["perl"]
 options = "--enable-obsolete-api=no --enable-hashes=all --disable-werror"
-patches = "needed: discarded-qualifiers (does not compile with gcc 16 without it, or use --disable-werror). check: thread-local output changes behaviour for programs that call crypt() from threads"
+patches = "none, with --disable-werror. left out: thread-local output, a change of behaviour for programs that call crypt() from threads"
 
 [package.attr]
 group = "library"
@@ -224,8 +224,8 @@ source = "https://www.sqlite.org/2026/sqlite-src-3540100.zip"
 license = "blessing"
 libraries = ["readline", "ncurses", "zlib-ng"]
 tests = ["tcl"]
-options = "--disable-tcl --enable-fts3 --enable-fts4 --enable-fts5 --enable-rtree"
-patches = "needed: CVE-2026-119586"
+options = "--enable-fts3 --enable-fts4 --enable-fts5 --enable-rtree --with-tcl (for the tests; the Tcl binding is not installed)"
+patches = "needed: CVE-2026-119586, fix-fts3corrupt4-test (a test)"
 note = "a zip file: unpacked with Python"
 
 [package.json-c]
