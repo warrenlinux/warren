@@ -720,7 +720,8 @@ def test_the_stage_two_list_maps_each_package_to_its_label():
     run, devel = "repo.warrenlinux.org@warren:1", "repo.warrenlinux.org@warren:1-devel"
     assert listed == [
         ("kernel-headers", devel), ("m4", devel), ("gmp", run), ("mpfr", run),
-        ("libmpc", devel), ("binutils", devel), ("glibc", run), ("gcc", run)]
+        ("libmpc", devel), ("binutils", devel), ("glibc", run), ("gcc", run),
+        ("zlib-ng-compat", run)]
 
 
 # ---- userinfo: and groupinfo: requirements ----

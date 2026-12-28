@@ -16,6 +16,10 @@
 #   pr2152.patch   fixes the RISC-V build without RVV; this is an aarch64 root
 # The native (non compat) zlib-ng library Fedora also builds is not part of
 # zlib-ng-compat and is not built.
+#
+# ctest runs in the cook: upstream's C programs, the CVE and issue files and
+# the data files.  The gtest programs are left out (no package has gtest, and
+# cmake would fetch it from the network).
 
 
 class ZlibNgCompat(CPackageRecipe):
@@ -23,19 +27,35 @@ class ZlibNgCompat(CPackageRecipe):
     version = '2.3.3'
     sha256 = 'f9c65aa9c852eb8255b636fd9f07ce1c406f061ec19a2e7d508b318ca0c907d1'
 
-    # Build requirements by package name: the capsules' components are :rpm,
-    # not :runtime, so the defaults of CPackageRecipe do not resolve.  They are
-    # on localhost@bootstrap:fc45 (the runtime capsules), on
-    # localhost@bootstrap:fc45-devel (gcc, make, binutils, glibc-devel, cmake
-    # and what they need) and, for conary and conary-policy, which the cook in
-    # the chroot needs, on repo.warrenlinux.org@warren:tools (commit-tools.sh; see docs/build-notes.md).
+    # the files of this recipe's directory, pinned so that a change of one is a
+    # change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # The capsules are named by package: their components are :rpm, not
+    # :runtime, so the defaults of CPackageRecipe do not resolve.  The compiler,
+    # assembler, linker, libc and kernel headers are the source builds, named by
+    # component: the bare names binutils and glibc-devel are Fedora capsules.
+    # cmake, make, patch and tar are on localhost@bootstrap:fc45-devel, conary
+    # and conary-policy, which the cook in the chroot needs, on
+    # repo.warrenlinux.org@warren:tools.
     clearBuildReqs()
     buildRequires = [
         'cmake',
-        'gcc',
-        'glibc-devel',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
         'make',
-        'binutils',
         'conary',
         'conary-policy',
         'python3',
@@ -56,16 +76,30 @@ class ZlibNgCompat(CPackageRecipe):
 
     def setup(r):
         r.macros.sha256 = r.sha256
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
         # the tarball is not extracted by addSource
         r.addSource('https://github.com/zlib-ng/zlib-ng/archive/refs/tags/'
                     '%(version)s.tar.gz')
-        r.Run("echo '%(sha256)s  %(version)s.tar.gz' | sha256sum -c -")
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  %(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
         r.Run('tar -xzf %(version)s.tar.gz --strip-components=1')
+        # what builds this package
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
         r.CMake('-DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=OFF '
                 '-DBUILD_SHARED_LIBS=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON '
-                '-DWITH_GTEST=OFF -DBUILD_TESTING=OFF '
+                '-DWITH_GTEST=OFF -DBUILD_TESTING=ON '
                 '-DCMAKE_INSTALL_LIBDIR=%(libdir)s '
                 '-DCMAKE_INSTALL_INCLUDEDIR=%(includedir)s',
                 objDir='build')
         r.Make(dir='build')
+        r.Run('cd build && ctest -j8 --no-tests=error --output-on-failure')
         r.MakeInstall(dir='build')
+        # every shared library installed here is marked BTI, PAC and GCS
+        r.Run('sh check-branch-protection.sh %(destdir)s')

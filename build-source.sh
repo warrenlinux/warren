@@ -29,8 +29,9 @@
 #      runs while rMake does), and the message bus must listen on 127.0.0.1
 #      only.
 #
-# Build requirements: capsules on localhost@bootstrap:fc45 and
-# localhost@bootstrap:fc45-devel (commit-devel.sh), and conary and conary-policy
+# Build requirements: the toolchain on repo.warrenlinux.org@warren:1-stage1,
+# capsules on localhost@bootstrap:fc45 and localhost@bootstrap:fc45-devel
+# (commit-devel.sh), and conary and conary-policy
 # on repo.warrenlinux.org@warren:tools (commit-tools.sh, which run-proof.sh runs before
 # this script).  Without them the script stops and says so.
 # rMake's start-up and checks are $RMAKE_SRC/extra/rmake-host.sh, shared with
@@ -143,7 +144,8 @@ TOOLS_LABEL=$WARREN_HOST@warren:tools
 TEST_LABEL=$WARREN_HOST@warren:1-test
 BUILD_TIMEOUT=${RMAKE_BUILD_TIMEOUT:-1800}
 RMAKE_NODE_LOG=${RMAKE_NODE_LOG:-/var/log/rmake/rmake-node.log}
-ILP="$TOOLS_LABEL $LABEL $DEVEL_LABEL"
+# the recipes name the components of the source-built toolchain
+ILP="$TOOLS_LABEL $WARREN_HOST@warren:1-stage1 $LABEL $DEVEL_LABEL"
 
 # the stages of services.txt
 service_stage=

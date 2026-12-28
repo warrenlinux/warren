@@ -136,7 +136,8 @@ def test_hosted_uses_the_warren_tools_label(tmp_path):
     assert p.returncode == 7, p.stderr
     assert "commit-source rq conary conary-policy --install-label %s" % TOOLS in log
     assert "rmake:support" not in log
-    assert ("rmake_write_config localhost@bootstrap:fc45 %s localhost@bootstrap:fc45 "
+    assert ("rmake_write_config localhost@bootstrap:fc45 %s "
+            "repo.warrenlinux.org@warren:1-stage1 localhost@bootstrap:fc45 "
             "localhost@bootstrap:fc45-devel" % TOOLS) in log
     assert "source: conary and conary-policy found on %s" % TOOLS in p.stdout
 
@@ -444,7 +445,9 @@ def test_stage_in_local_mode_logs_and_exits_0(tmp_path):
 def test_the_unstaged_path_keeps_the_fc45_label_and_list(tmp_path):
     p, log = hosted_run(tmp_path, TOOLS)
     assert p.returncode == 7, p.stderr
-    assert ("rmake_write_config localhost@bootstrap:fc45 %s localhost@bootstrap:fc45 "
+    # the recipe names components of the source-built toolchain: 1-stage1 has them
+    assert ("rmake_write_config localhost@bootstrap:fc45 %s "
+            "repo.warrenlinux.org@warren:1-stage1 localhost@bootstrap:fc45 "
             "localhost@bootstrap:fc45-devel\n" % TOOLS) in log
     assert "ILP" not in p.stdout
 

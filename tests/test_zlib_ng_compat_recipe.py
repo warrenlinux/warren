@@ -1,11 +1,13 @@
 """recipes/zlib-ng-compat/zlib-ng-compat.recipe: the pinned source and build."""
+import hashlib
 import os
 import re
 
 import pytest
 
-from recipe_ast import (attr, checksum_before_extraction, class_of,
-                        source_urls)
+from recipe_ast import (attr, check_stage2_requirements,
+                        checksum_before_extraction, class_of,
+                        logs_the_toolchain, recorded_setup)
 
 RECIPE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                       "recipes", "zlib-ng-compat", "zlib-ng-compat.recipe")
@@ -41,7 +43,9 @@ def test_sha256_is_pinned(cls):
 
 
 def test_source_is_the_upstream_release_tarball(text):
-    assert source_urls(text) == [
+    urls = [a[0] for n, a, _ in recorded_setup(text)[2]
+            if n == "addSource" and "/" in a[0]]
+    assert urls == [
         "https://github.com/zlib-ng/zlib-ng/archive/refs/tags/%(version)s.tar.gz"]
 
 
@@ -57,34 +61,55 @@ def test_libdir_follows_the_macro(text):
     assert "-DCMAKE_INSTALL_LIBDIR=%(libdir)s" in text
 
 
-# ---- build requirements (6.9) -------------------------------------------------
-# Real buildRequires, resolvable from localhost@bootstrap:fc45 (runtime
-# capsules) and :fc45-devel (toolchain and cmake capsules).  The capsules'
-# components are :rpm, so the names are package names.
+# ---- the toolchain, the tests and the check of what is installed ----
 
-def test_clearbuildreqs_only_drops_the_defaults_for_the_explicit_list(text):
-    # as rmake_test/e2e/hello.recipe: the default requirements name :runtime
-    # components, which the capsules do not have (they are :rpm); the list
-    # right below replaces them
+def test_build_requires_the_source_built_toolchain(text):
     lines = [l.strip() for l in text.splitlines()]
     assert lines.count("clearBuildReqs()") == 1
     assert lines.index("clearBuildReqs()") < lines.index("buildRequires = [")
+    reqs = attr(class_of(text), "buildRequires")
+    check_stage2_requirements(reqs, [])
+    assert {"cmake", "gzip"} <= set(reqs)
 
 
-def attr_names(text):
-    return attr(class_of(text), "buildRequires")
+def test_the_toolchain_is_logged_before_the_build(text):
+    logs_the_toolchain(text)
 
 
-def test_build_requires_names_the_toolchain_and_cmake(text):
-    reqs = attr_names(text)
-    assert isinstance(reqs, list) and len(reqs) == len(set(reqs))
-    need = {"cmake", "gcc", "glibc-devel", "make", "binutils", "conary",
-            "conary-policy", "coreutils", "tar", "gzip", "sed", "grep", "bash",
-            "filesystem"}
-    assert need <= set(reqs), sorted(need - set(reqs))
-    # package names only: a component (name:rpm) is not resolvable here
-    assert not [r for r in reqs if ":" in r]
+def test_stripped_with_the_strip_of_binutils(text):
+    assert recorded_setup(text)[1].strip == "strip -g"
 
 
-def test_the_comment_about_the_missing_toolchain_is_gone(text):
-    assert "has no compiler" not in text
+def test_local_files_are_pinned_and_checked(text, cls):
+    pinned = attr(cls, "local_sha256")
+    here = os.path.dirname(RECIPE)
+    assert set(pinned) == set(os.listdir(here)) - {os.path.basename(RECIPE)}
+    for name, want in pinned.items():
+        with open(os.path.join(here, name), "rb") as f:
+            assert hashlib.sha256(f.read()).hexdigest() == want
+    _, macros, calls = recorded_setup(text)
+    added = [a[0] for n, a, _ in calls if n == "addSource"]
+    assert set(pinned) <= set(added)
+    check, = [a[0] for n, a, _ in calls if n == "Run" and "sha256sum -c" in a[0]]
+    for name, want in pinned.items():
+        assert "%s  %s" % (want, name) in macros.format(check)
+
+
+def test_the_testsuite_decides_between_make_and_install(text):
+    _, _, calls = recorded_setup(text)
+    cmake, = [a[0] for n, a, _ in calls if n == "CMake"]
+    assert "-DBUILD_TESTING=ON" in cmake and "-DWITH_GTEST=OFF" in cmake
+    names = [n for n, _, _ in calls]
+    at, = [i for i, (n, a, _) in enumerate(calls)
+           if n == "Run" and "ctest" in a[0]]
+    # nothing after ctest that could hide its exit status, no tests is an error
+    assert calls[at][1][0] == (
+        "cd build && ctest -j8 --no-tests=error --output-on-failure")
+    assert names.index("Make") < at < names.index("MakeInstall")
+
+
+def test_what_is_installed_is_checked_for_branch_protection(text):
+    _, _, calls = recorded_setup(text)
+    assert calls[-1][:2] == (
+        "Run", ("sh check-branch-protection.sh %(destdir)s",))
+    assert calls[-2][0] == "MakeInstall"

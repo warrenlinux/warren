@@ -5,6 +5,8 @@
 # repo.warrenlinux.org@warren:1-devel.  A package on a label cannot be taken
 # back.  tcl, expect, dejagnu and bison are build tools and stay on
 # repo.warrenlinux.org@warren:1-stage1.
+# zlib-ng-compat has no build in stage 1: it is built like the others, and the
+# source build on localhost@bootstrap:fc45 stays in the build roots.
 #
 kernel-headers devel
 m4 devel
@@ -14,3 +16,4 @@ libmpc devel
 binutils devel
 glibc
 gcc
+zlib-ng-compat
