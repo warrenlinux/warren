@@ -1127,9 +1127,12 @@ Quartermaster. `BACKUP_SETTINGS=FILE` reads the settings from a file instead.
     ./repo-vm.sh inventory > original
     diff original restored                 # nothing, if nothing was committed since the backup
 
-Rehearsal of 2026-12-26, against a throwaway S3 server on the laptop, not yet
-the real bucket: first backup 16 s (1.5 GB), second 6 s, restore 65 s with the
-creation of the VM. All 84 tables and 14487 package files were identical. Ten
+Rehearsal of 2026-12-28 with the real bucket (Hetzner, Helsinki): first backup
+5 min (1.5 GB), restore 2 min with the creation of the VM. All 84 tables and
+14487 package files were identical to the original.
+
+Rehearsal of 2026-12-26, against a throwaway S3 server on the laptop: first
+backup 16 s (1.5 GB), second 6 s, restore 65 s with the creation of the VM. All 84 tables and 14487 package files were identical. Ten
 packages (glibc, gcc, gmp, mpfr, chrony, warren-tag-handlers, binutils, libmpc,
 kernel-headers, m4) were installed from the restored server; `conary verify`
 showed only `/etc/ld.so.conf`, which Conary itself writes at every install.
