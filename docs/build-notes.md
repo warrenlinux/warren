@@ -2295,6 +2295,48 @@ property as a note on 125 of 398 objects; the other 273, the C objects, carry
 it in `.ARM.attributes`, so all 398 are marked and counting notes alone
 understates it. See "Branch protection" below.
 
+#### Stage 2 on repo.warrenlinux.org (2026-12-28)
+
+All eight packages of `toolchain-stage2.txt`, `-1-1` each, built by the new
+`repo.warrenlinux.org@warren:1-stage1`: gcc, glibc, gmp and mpfr on `:1`,
+kernel-headers, m4, libmpc and binutils on `:1-devel`. No build root held a
+toolchain capsule or a `localhost@warren` package. A second `STAGE=2` run
+skipped all eight.
+
+**Compared with localhost** (`compare_stages.py`, every component; the build
+logs in `:debuginfo` left out, they are records of the cook):
+
+| Package | Paths | Identical | Equal after normalisation | Different |
+|---|---|---|---|---|
+| kernel-headers | 1061 | 1061 | 0 | 0 |
+| m4 | 109 | 108 | 1 | 0 |
+| gmp | 28 | 28 | 0 | 0 |
+| mpfr | 49 | 49 | 0 | 0 |
+| libmpc | 29 | 29 | 0 | 0 |
+| binutils | 566 | 545 | 21 | 0 |
+| glibc | 1568 | 1561 | 7 | 0 |
+| gcc | 1723 | 1676 | 47 | 0 |
+
+The normalisations and their causes are those of "Self-hosting proof": dates of
+archive members, and the build ID and `.comment` of linked programs. The localhost programs still name Fedora's
+compiler (`GCC: (GNU) 16.2.1 20261029 (Red Hat 16.2.1-3)`), from crt objects of
+the first glibc; the new ones name `GCC: (GNU) 16.2.0` only.
+
+The testsuite counts of every package are the same as on localhost.
+
+`:1`, `:1-devel` and fc45 install together in an empty root without a trove of
+`1-stage1` or a toolchain capsule (21 troves). C, C++ and static programs built
+there run and are marked BTI, PAC and GCS.
+
+**Time.** 6769 s in all, not less than one package after the other (6058 s for
+seven of them on 2026-12-22), although gcc ran beside the six small packages.
+Two builds side by side gain nothing here: m4's job and gcc's second build both
+waited until 10:37:01 UTC and started within a second of each other, m4 after
+35 minutes. The cause is in rMake: the dispatcher gives a node no work while its
+1-minute load average is above `loadThreshold` (2). The comment in
+`rmake/node/nodecfg.py` says the value is multiplied by the number of cpus, but
+nothing does that, so a 16-cpu node waits at a load of 2. Not changed.
+
 ### Branch protection (2026-12-22)
 
 gcc is configured with `--enable-standard-branch-protection`. The option makes
