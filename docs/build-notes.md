@@ -4225,14 +4225,16 @@ An update of an empty root installs `glibc:lib` several jobs before
 runs ldconfig in the first later job that has it, and reports the error only if
 none does.
 
-### Results of the dry run (2026-12-28)
+### Results (2026-12-28)
 
-Nothing is committed yet. The group was cooked with `DRY_RUN=1` and installed from
-its changeset.
+`group-bootstrap=fc45_3074441701b3` is on `localhost@bootstrap:fc45`, with conary
+2.5.9_git3844f618210e, which is also on `repo.warrenlinux.org@warren:tools`. The group was
+first cooked with `DRY_RUN=1` and installed from its changeset. The results below are from
+the committed group, installed from the repository; the dry run gave the same ones.
 
 | Step | Result |
 |---|---|
-| group | 220 members: 214 capsules, 5 from source, conary |
+| group | 220 members: 214 capsules, 5 from source, conary; a rerun prints skip |
 | install | all root checks pass, 221 troves, 25249 `conary verify` differences accepted, 0 unexplained |
 | QEMU | `OK troves=221`, no failed unit |
 | Lima | `limactl shell` works, 221 troves, no failed unit |
