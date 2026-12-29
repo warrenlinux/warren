@@ -35,3 +35,5 @@ libseccomp      lib                             libseccomp
 libeconf        lib                             libeconf
 file            lib,data                        file-libs
 elfutils        lib,locale                      elfutils-libelf elfutils-libs
+openssl         runtime,lib,config              openssl openssl-libs
+json-c          lib                             json-c

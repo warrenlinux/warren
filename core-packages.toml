@@ -25,16 +25,17 @@ tools = [
 ]
 
 # Fedora packages a build may use although no recipe replaces them here.
-[capsule.cmake]
-label = "fc45-devel"
-why = "json-c has no other build system; zlib-ng uses it already"
-
 [capsule.systemd]
 label = "none"
 package = "systemd-devel"
 why = "libsystemd and libudev for util-linux and procps-ng. systemd itself needs util-linux: the next milestone builds util-linux without it first"
 
 # A build that is made twice, the first time without one of its requirements.
+[[break]]
+package = "zlib-ng"
+without = "cmake"
+why = "cmake is linked with zlib-ng. The first build of zlib-ng, which is the one on the label, uses Fedora's cmake"
+
 [[break]]
 package = "perl"
 without = "libxcrypt"
@@ -519,6 +520,17 @@ group = "warren"
 version = "1.8.0"
 license = "GPL-3.0-or-later"
 note = "drop: only Fedora's pam needs it"
+
+[package.cmake]
+group = "build-tool"
+version = "4.5.2"
+source = "https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2.tar.gz"
+license = "BSD-3-Clause AND MIT-open-group AND Zlib AND Apache-2.0 AND curl AND BSD-2-Clause AND MIT AND 0BSD"
+libraries = ["expat", "zlib-ng", "bzip2", "xz", "zstd", "openssl"]
+tests = ["file"]
+options = "bootstrap script, no cmake needed; the copies of cppdap, curl, jsoncpp, libarchive, librhash, libuv and nghttp2 in the tarball"
+patches = "none"
+note = "newer than Fedora's 4.3.0"
 
 [package.make]
 group = "build-tool"

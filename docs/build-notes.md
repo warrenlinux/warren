@@ -4230,8 +4230,8 @@ unit.
 
 libcap 2.78, libcap-ng 1.0, libseccomp 2.6.1, libeconf 0.7.9, file 5.48 and elfutils
 0.197 are on `repo.warrenlinux.org@warren:1`, built with `STAGE=3`. Versions and source
-files are those of Fedora 45. json-c, the seventh of this group, waits for a decision
-about cmake's packages in `fedora-build-capsules.txt`.
+files are those of Fedora 45. json-c, the seventh of this group, was built after cmake
+(next section).
 
 | Package | Tests in the build | Not run |
 |---|---|---|
@@ -4272,6 +4272,57 @@ source and Conary. `install-root.sh` passes its checks (215 troves, 25251 differ
 accepted, 0 unexplained). The image boots in QEMU and Lima with 215 troves and no failed
 unit.
 
+### OpenSSL, cmake and json-c (2026-12-29)
+
+openssl 4.0.4 and json-c 0.18 are on `repo.warrenlinux.org@warren:1`, cmake 4.5.2 on
+`:1-devel`. They complete the base libraries.
+
+| Package | Tests in the build | Not run |
+|---|---|---|
+| openssl | 3771 tests in 371 files passed | those that skip themselves |
+| cmake | 701 of 701 passed | tests that need the network, git, Java or Qt are not configured |
+| json-c | 25 of 25 passed | the same tests under valgrind |
+
+openssl:
+
+- None of Fedora's sixteen patches is used. They connect the library to the system-wide
+  crypto policy in `/etc/crypto-policies` and to the FIPS module. Our library has the
+  defaults of upstream: security level 2, which allows TLS 1.2 and 1.3. TLS 1.0 and 1.1
+  work only in a program that sets level 0 itself. `/etc/pki/tls/openssl.cnf` is
+  upstream's file. The policy files stay in the image for the capsules that read them.
+- 25 functions of the capsule are missing: MD2, RC5 and SCTP, which upstream leaves out
+  by default, and one internal function of a Fedora patch. In the image only the files of
+  the openssl capsules used them.
+- `libcrypto.so.4` and `legacy.so` are marked BTI and PAC but not GCS, as in the capsules.
+  The assembly files of OpenSSL note two of the three features. Both files are in
+  `branch-protection-exceptions.txt`.
+- cloud-init, krb5-libs, libcurl and systemd require `rpm: openssl` or
+  `rpm: openssl-libs`; the recipe provides the names.
+
+cmake:
+
+- No cmake is needed to build it. The bootstrap script of the tarball compiles a small
+  cmake with g++ and make. Fedora's cmake would have brought nine Fedora packages into the
+  build root, Fedora's make among them.
+- It uses our expat, zlib, bzip2, xz, zstd and OpenSSL. cppdap, curl, jsoncpp, libarchive,
+  librhash, libuv and nghttp2 are the copies in the tarball.
+- The test `BundleUtilities` needs the command `file`.
+- zlib-ng-compat on `:1` was built with Fedora's cmake (`[[break]]` in
+  `core-packages.toml`).
+
+json-c is a debug build unless `CMAKE_BUILD_TYPE` is set. The recipe sets it, and
+`ENABLE_THREADING` like Fedora. The library exports the same functions as the capsule.
+
+The last build root held 87 Fedora packages. `openssl-libs` and `json-c` left
+`fedora-build-capsules.txt`.
+
+`group-bootstrap=fc45_41d90d1335b2` has 213 members: 181 capsules, 31 packages from
+source and Conary. `install-root.sh` passes its checks (214 troves, 25251 differences
+accepted, 0 unexplained). The image boots in QEMU and Lima with 214 troves and no failed
+unit. With the files of the image, Python and curl connect to public servers, and a
+certificate is refused that is expired, has another host name or an unknown issuer, is
+signed with SHA-1 or has a key of 1024 bits.
+
 ## Stage 3: packages built by the final toolchain (packages-stage3.txt)
 
 `STAGE=3 build-source.sh WORKDIR` builds the packages of `packages-stage3.txt`
@@ -4298,9 +4349,10 @@ chrony.
 
 The list only gets shorter: when a package is on `:1` or `:1-devel` its line
 goes. `tests/test_fedora_capsules.py` holds the names of 2026-12-28 and fails on
-another one. cmake and systemd-devel are approved as Fedora packages but no
-build uses them yet, so they are not on the list; they get a line, for the
-packages that need them, when the first one is built. Stages 1 and 2 have the
+another one. systemd-devel is approved as a Fedora package but no build uses it
+yet, so it is not on the list; it gets a line, for the packages that need it, when
+the first one is built. cmake was approved too, and is built from source since
+2026-12-29. Stages 1 and 2 have the
 toolchain check only.
 
 ### The common build tools

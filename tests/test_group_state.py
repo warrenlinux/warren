@@ -391,7 +391,8 @@ def test_the_tracked_list_leaves_development_files_out():
         "libcap": ["libcap"], "libcap-ng": ["libcap-ng"],
         "libseccomp": ["libseccomp"], "libeconf": ["libeconf"],
         "file": ["file-libs"],
-        "elfutils": ["elfutils-libelf", "elfutils-libs"]}
+        "elfutils": ["elfutils-libelf", "elfutils-libs"],
+        "openssl": ["openssl", "openssl-libs"], "json-c": ["json-c"]}
     # gcc:runtime is the compiler
     assert "runtime" not in listed["gcc"][0]
     for comps, _ in listed.values():

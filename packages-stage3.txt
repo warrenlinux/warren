@@ -50,10 +50,14 @@ gdbm
 sqlite
 pcre2
 libxcrypt
-# elfutils comes last: its programs and tests use the compression libraries
+# elfutils comes after the compression libraries: its programs and tests use them
 libcap
 libcap-ng
 libseccomp
 libeconf
 file
 elfutils
+openssl
+# cmake, a build tool, is linked with the libraries above; json-c is built with it
+cmake devel
+json-c

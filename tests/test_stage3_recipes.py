@@ -223,11 +223,32 @@ PINNED = {
          "zstd:devel", "zstd:devellib", "zstd:runtime", "tar:runtime",
          "bzip2:runtime"],
         "make -j8 check", [BP]),
+    "openssl": ("4.0.4",
+        "88224ea8adb1e1802465e2c9095decc7ab8b44b55b9bcf734745bfc2acfa4cd2",
+        "https://github.com/openssl/openssl/releases/download/openssl-4.0.4/openssl-4.0.4.tar.gz",
+        ["make:runtime", "perl:runtime", "zlib-ng-compat:lib",
+         "zlib-ng-compat:devel", "zlib-ng-compat:devellib", "tar:runtime"],
+        "make test HARNESS_JOBS=8", [BP, "branch-protection-exceptions.txt"]),
+    "cmake": ("4.5.2",
+        "643d30d1e939eaf827a9a8c4f1ec3ff67c2f6df9f8b90dc523f2c37eb545a2a7",
+        "https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2.tar.gz",
+        ["make:runtime", "tar:runtime", "file:runtime", "file:lib",
+         "file:data", "openssl:config"] +
+        [lib + ":" + c for lib in ("expat", "zlib-ng-compat", "bzip2", "xz",
+                                   "zstd", "openssl")
+         for c in ("lib", "devel", "devellib")],
+        "bin/ctest -j8 --no-tests=error", [BP]),
+    "json-c": ("0.18",
+        "3112c1f25d39eca661fe3fc663431e130cc6e2f900c081738317fba49d29e298",
+        "https://github.com/json-c/json-c/archive/json-c-0.18-20240915/json-c-0.18.tar.gz",
+        ["make:runtime", "cmake:runtime", "patch:runtime", "tar:runtime"],
+        "ctest -j8 --no-tests=error", [BP]),
 }
 LIBRARIES = ["xz", "bzip2", "zstd", "lz4", "expat", "popt", "libmnl",
              "keyutils", "libffi", "attr", "acl", "ncurses", "readline",
              "libedit", "gdbm", "sqlite", "pcre2", "libxcrypt", "libcap",
-             "libcap-ng", "libseccomp", "libeconf", "file", "elfutils"]
+             "libcap-ng", "libseccomp", "libeconf", "file", "elfutils",
+             "openssl", "json-c"]
 # what a Fedora package of the image asks for by the name of the rpm; the build
 # finds library names by itself
 RPM_NAMES = {
@@ -236,6 +257,7 @@ RPM_NAMES = {
     "popt": ["popt[aarch-64]"], "keyutils": ["keyutils-libs"],
     "libffi": ["libffi"], "gdbm": ["gdbm"], "pcre2": ["pcre2"],
     "libseccomp": ["libseccomp.so.2[64bit]"],
+    "openssl": ["openssl", "openssl-libs", "openssl-libs[aarch-64]"],
 }
 # built in stage 1 too, from the same recipe (tests/test_stage1_recipes.py)
 STAGE1_TOO = ["tcl", "expect", "dejagnu", "bison"]
@@ -246,6 +268,8 @@ SECURITY = ["tar-1.35-CVE-2025-45582.patch", "tar-1.35-CVE-2026-5704.patch",
 # the dist-git commit of the Fedora patches, and the SHA-256 of the list of
 # their names, hashes and levels: a second, deliberate edit here as well
 PATCHES = {
+    "json-c": ("4d25eb8ae3ed1637a074b96e025b8f223a1baf53",
+               "adb34fb4d6ba6e8ce258bd1dd76503288e2ef8c2a192c1fbe4c686fef497e407"),
     "meson": ("0ed1d7e9572145c40ccc6132338fdf9bd61b2bce",
               "8bcdcffa1717276165ec39c7f8e1d16a11f8ce1b59a0da343fecff97869fba31"),
     "libtool": ("53bc5c8c64bebb7566203686ee49655ea2361990",
@@ -265,6 +289,8 @@ PATCHES = {
 
 # a package without make: the step before the tests and the first install step
 INSTEAD_OF_MAKE = {
+    "cmake": ("./bootstrap ", "MakeInstall"),
+    "openssl": ("./Configure ", "DESTDIR="),
     "ninja": ("configure.py --bootstrap", "Install"),
     "meson": ("sha256sum -c -", "%(destdir)s"),
     "bzip2": ("bzip2 bzip2recover", "Install"),
@@ -300,7 +326,9 @@ def test_the_build_tools_go_to_the_build_only_label():
         "perl", "make", "patch", "pkgconf", "gperf", "flex", "autoconf",
         "automake", "libtool", "tar", "ninja", "meson", "tcl", "expect",
         "dejagnu", "bison")] + [
-        (n, "repo.warrenlinux.org@warren:1") for n in LIBRARIES]
+        (n, "repo.warrenlinux.org@warren:1") for n in LIBRARIES[:-1]] + [
+        ("cmake", "repo.warrenlinux.org@warren:1-devel"),
+        ("json-c", "repo.warrenlinux.org@warren:1")]
 
 
 @pytest.mark.parametrize("name", LIBRARIES)
@@ -315,7 +343,8 @@ def test_the_libraries_install_no_static_library(name):
     text = load_recipe(name)
     assert ("--disable-static" in text) == (
         name not in ("bzip2", "zstd", "lz4", "keyutils", "ncurses",
-                 "libcap", "libeconf", "elfutils"))
+                 "libcap", "libeconf", "elfutils", "openssl",
+                 "json-c"))
     assert ("--without-normal" in text) == (name == "ncurses")
     assert "install-static" not in text and "NO_ARLIB=0" not in text
 
@@ -395,7 +424,7 @@ def test_the_files_of_the_directory_are_pinned_and_added(name):
 
 def test_compiled_packages_end_with_the_branch_protection_check(name):
     last = steps(name)[-1]
-    if name == "libffi":
+    if name in ("libffi", "openssl"):
         assert last == ("Run", "sh check-branch-protection.sh %(destdir)s "
                                "branch-protection-exceptions.txt")
     elif BP in PINNED[name][5]:
@@ -428,7 +457,7 @@ def test_fedora_patches_are_pinned_checked_and_applied_in_order(name):
         < next(i for i, (n, a) in enumerate(done) if n in ("Configure", "Make")
                or n == "Run" and any(t in a for t in (
                    "autoreconf -v", "run-unit-tests.py 8", "../configure",
-                   "./configure")))
+                   "./configure")) or n == "CMake")
 
 
 def test_tar_has_the_security_fixes():
@@ -665,3 +694,40 @@ def test_libmagic_needs_no_compression_library_but_zlib():
     text = load_recipe("file")
     for lib in ("bzlib", "xzlib", "zstdlib", "lzlib", "lrziplib"):
         assert "--disable-" + lib in text
+
+
+def test_openssl_reads_its_configuration_where_the_image_has_it():
+    text = load_recipe("openssl")
+    assert "--openssldir=%(sysconfdir)s/pki/tls" in text
+    # the crypto policy and the FIPS module are Fedora's
+    assert "system-ciphers-file" not in text and "enable-fips" not in text
+
+
+def test_openssl_is_built_without_what_we_left_out():
+    text = load_recipe("openssl")
+    for option in ("no-mdc2", "no-ec2m", "no-sm2", "no-sm3", "no-sm4"):
+        assert re.search(r"\b%s " % option, text)
+    for option in ("md2", "rc5", "sctp", "sslkeylog", "weak-ssl-ciphers"):
+        assert "enable-" + option not in text
+    assert "rm %(destdir)s%(libdir)s/lib{crypto,ssl}.a" in text
+
+
+def test_cmake_is_built_without_a_cmake_and_with_our_libraries():
+    text = load_recipe("cmake")
+    assert not [r for r in attr(class_of(text), "buildRequires")
+                if r.split(":")[0] == "cmake"]
+    for lib in ("expat", "zlib", "bzip2", "liblzma", "zstd"):
+        assert "--system-%s " % lib in text
+    # every test runs, but none reaches for the network
+    assert "CMake_TEST_NO_NETWORK=ON" in text
+    assert ("Run", "bin/ctest -j8 --no-tests=error --output-on-failure") in \
+        steps("cmake")
+
+
+def test_json_c_is_built_with_our_cmake():
+    reqs = attr(class_of(load_recipe("json-c")), "buildRequires")
+    assert "cmake:runtime" in reqs and "cmake" not in reqs
+    text = load_recipe("json-c")
+    for option in ("CMAKE_BUILD_TYPE=Release", "ENABLE_THREADING=ON",
+                   "BUILD_STATIC_LIBS=OFF", "BUILD_TESTING=ON"):
+        assert "-D" + option in text

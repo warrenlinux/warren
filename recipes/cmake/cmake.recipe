@@ -1,0 +1,120 @@
+# CMake, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: cmake-4.5.2.tar.gz from github.com/Kitware/CMake.  The SHA-256 below
+# was computed from the download and is the one that cmake.org publishes for this
+# file.  Conary's source actions have no SHA-256 keyword, so the recipe checks
+# the pinned hash itself, before the tarball is extracted; a mismatch fails the
+# cook.
+#
+# Patches: none.
+#
+# No CMake is needed to build it: the bootstrap script compiles a small one
+# with make and g++, and that one configures and builds the package.
+#
+# Libraries: expat, zlib, bzip2, xz, zstd and OpenSSL are ours.  For cppdap,
+# curl, jsoncpp, libarchive, librhash, libuv and nghttp2, which are not on our
+# label, the copies in the tarball are used: a security fix of one of them
+# arrives with a new version of CMake.
+#
+# Left out: ccmake and cmake-gui, the manual pages (they need Sphinx).
+
+
+class Cmake(CPackageRecipe):
+    name = 'cmake'
+    version = '4.5.2'
+    sha256 = '643d30d1e939eaf827a9a8c4f1ec3ff67c2f6df9f8b90dc523f2c37eb545a2a7'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'expat:lib',
+        'expat:devel',
+        'expat:devellib',
+        'zlib-ng-compat:lib',
+        'zlib-ng-compat:devel',
+        'zlib-ng-compat:devellib',
+        'bzip2:lib',
+        'bzip2:devel',
+        'bzip2:devellib',
+        'xz:lib',
+        'xz:devel',
+        'xz:devellib',
+        'zstd:lib',
+        'zstd:devel',
+        'zstd:devellib',
+        'openssl:lib',
+        'openssl:devel',
+        'openssl:devellib',
+        'openssl:config',
+        # the command file, for the test BundleUtilities
+        'file:runtime',
+        'file:lib',
+        'file:data',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/Kitware/CMake/releases/download/v%(version)s/'
+                    'cmake-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  cmake-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf cmake-%(version)s.tar.gz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Run('CFLAGS="%(cflags)s" CXXFLAGS="%(cxxflags)s" '
+              'LDFLAGS="%(ldflags)s" ./bootstrap --prefix=%(prefix)s '
+              '--parallel=8 --datadir=share/cmake --docdir=share/doc/cmake '
+              '--no-qt-gui --system-expat --system-zlib --system-bzip2 '
+              '--system-liblzma --system-zstd -- '
+              '-DBUILD_CursesDialog=OFF -DCMake_TEST_NO_NETWORK=ON')
+        r.Run('make -j8')
+        r.Run('bin/ctest -j8 --no-tests=error --output-on-failure')
+        r.MakeInstall()
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

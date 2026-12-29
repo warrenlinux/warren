@@ -1,0 +1,113 @@
+# OpenSSL, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: openssl-4.0.4.tar.gz from github.com/openssl/openssl, the version of
+# Fedora 45.  The SHA-256 below was computed from the download; it is the same
+# file as the one in Fedora's source package.  Conary's source actions have no
+# SHA-256 keyword, so the recipe checks the pinned hash itself, before the
+# tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none of Fedora's sixteen.  They tie the library to the system-wide
+# crypto policy of Fedora (/etc/crypto-policies) and to its FIPS module, and
+# change installation directories, for which options exist.  This library has
+# upstream's defaults: security level 2, TLS 1.2 and 1.3.
+# /etc/pki/tls/openssl.cnf is upstream's file.
+#
+# Algorithms: like Fedora without MDC2, SM2, SM3, SM4 and curves over binary
+# fields.  Unlike Fedora also without MD2, RC5, SCTP and the support for
+# SSLKEYLOGFILE, which are off in upstream's defaults.
+#
+# Left out: the FIPS module, the manual pages, the Perl scripts CA.pl and
+# tsget, static libraries.  The directory /etc/pki/tls is the one in which the
+# programs and ca-certificates of Fedora look.
+
+
+class Openssl(CPackageRecipe):
+    name = 'openssl'
+    version = '4.0.4'
+    sha256 = '88224ea8adb1e1802465e2c9095decc7ab8b44b55b9bcf734745bfc2acfa4cd2'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'branch-protection-exceptions.txt':
+            'e760346969c0966552100f9b622a1c64dd5009f61866bb88f64373c9b235a749',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'perl:runtime',
+        'zlib-ng-compat:lib',
+        'zlib-ng-compat:devel',
+        'zlib-ng-compat:devellib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/openssl/openssl/releases/download/openssl-%(version)s/'
+                    'openssl-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  openssl-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf openssl-%(version)s.tar.gz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Run('./Configure linux-aarch64 --prefix=%(prefix)s '
+              '--openssldir=%(sysconfdir)s/pki/tls --libdir=%(lib)s '
+              'shared zlib enable-ktls enable-ec_nistp_64_gcc_128 '
+              'no-mdc2 no-ec2m no-sm2 no-sm3 no-sm4 no-docs '
+              '%(cflags)s -Wa,--noexecstack -DOPENSSL_PEDANTIC_ZEROIZATION')
+        r.Run('make -j8')
+        r.Run('make test HARNESS_JOBS=8')
+        r.Run('make DESTDIR=%(destdir)s install_sw install_ssldirs && '
+              'rm %(destdir)s%(libdir)s/lib{crypto,ssl}.a')
+        r.Remove('%(sysconfdir)s/pki/tls/*.dist')
+        # Perl scripts, and the image has no Perl
+        r.Remove('%(sysconfdir)s/pki/tls/misc/*')
+        # required by capsules: cloud-init, krb5-libs, libcurl, systemd
+        r.Provides('rpm: openssl', '%(bindir)s/openssl')
+        r.Provides('rpm: openssl-libs', '%(libdir)s/libcrypto.so.4')
+        r.Provides('rpm: openssl-libs[aarch-64]', '%(libdir)s/libcrypto.so.4')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s '
+              'branch-protection-exceptions.txt')

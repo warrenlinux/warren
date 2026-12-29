@@ -1,0 +1,2 @@
+/usr/lib64/libcrypto.so.4	GCS	the assembly files note BTI and PAC only (crypto/arm_arch.h)
+/usr/lib64/ossl-modules/legacy.so	GCS	the assembly files note BTI and PAC only (crypto/arm_arch.h)

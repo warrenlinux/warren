@@ -61,7 +61,6 @@ gnutls
 grep
 gzip
 ima-evm-utils-libs
-json-c
 krb5-libs
 libarchive
 libassuan
@@ -99,7 +98,6 @@ ngtcp2
 ngtcp2-crypto-ossl
 npth
 openldap
-openssl-libs
 p11-kit
 p11-kit-trust
 pam-libs
