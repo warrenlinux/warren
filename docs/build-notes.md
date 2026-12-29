@@ -4389,6 +4389,70 @@ is the build in the image.
 | QEMU | `OK troves=212`, 13 s to the selftest line, no failed unit |
 | Lima | `limactl shell` works, 212 troves, no failed unit |
 
+### Disks, users and login (2026-12-29)
+
+pam, util-linux, e2fsprogs, shadow-utils, sudo and openssh are on
+`repo.warrenlinux.org@warren:1`. They replace 22 capsules, authselect among them.
+`warren-tag-handlers` is a new member of `group-bootstrap`: it creates the user `sshd`
+and applies the presets of the units. `image-sources.txt` marks a package that replaces no
+capsule with `-`.
+
+| Package | Differences from Fedora's build, and tests that do not run |
+|---|---|
+| pam 1.7.4 | newer than Fedora's 1.7.2. Plain files in `/etc/pam.d`; a password has at least 8 characters (`pam_unix`), there is no dictionary check. It has `nsswitch.conf` until Warren has base files of its own |
+| util-linux 2.42.4 | built without systemd: no `logger --journald`, and `lsblk` shows less to users other than root. Five tests cannot run in the build root. Four pass in the devenv container, `setarch` passes in the VM |
+| e2fsprogs 1.47.4 | `fuse2fs` and `e2scrub` are not packaged. 396 tests pass |
+| shadow-utils 4.21.1 | newer than Fedora's 4.20.5. `newuidmap` and `newgidmap` are setuid root, because Conary has no file capabilities. The signature of the tarball is not verified: the public key was not found. Its SHA-256 is the one GitHub shows |
+| sudo 1.9.17p2 | mode 4511 instead of 4111: the build reads the file |
+| openssh 10.7p2 | newer than Fedora's 10.6p1. The algorithms are upstream's defaults, not those of crypto-policies. `ssh-keysign` is not packaged. About ten regression tests skip themselves: they need root or optional software |
+
+All but e2fsprogs have the SELinux option. It is off, and no build with it on has been
+tried.
+
+Three builds on the label are not used. pam 1.7.4-1 and util-linux 2.42.4-1 do not provide
+the library names that the capsules `systemd-pam` and `systemd-udev` require. pam 1.7.4-2
+uses `pam_pwquality`, whose dictionary is not in the image: only root could change a
+password.
+
+#### The login check
+
+    BOOT_LOGIN_CHECK=1 ./boot-vm.sh lima work/image.raw
+
+`lib/login-check-guest.sh` runs in the VM. It makes two users, gives root a password and
+turns password logins on. The 13 checks:
+
+| Check | What passes |
+|---|---|
+| setuid-programs | the 14 programs of the list in the script, with owner and mode, and no other |
+| pam-files | every module that a PAM file names is installed; no authselect |
+| sshd-service | enabled, active, user `sshd`, host key only for root |
+| cloud-user | `sudo` works for the cloud-init user |
+| accounts | `useradd` gives a home and subordinate ids; passwords are hashed with yescrypt |
+| ssh-key, ssh-password | the right key or password is accepted, another refused |
+| ssh-root | root's right password is refused, a key is accepted |
+| sudo-password, su-password, console-login | the right password is accepted, a wrong one refused |
+| user-namespace | `newuidmap` maps a user's own ids and refuses those of root |
+| change-password | a user changes their password; one of three letters is refused |
+
+Lima gives its user the subordinate ids 524288 to 1074266111. That is all `useradd` may
+hand out, and `useradd` then fails with "Too many users". The check empties `/etc/subuid`
+and `/etc/subgid` first.
+
+#### Results
+
+`group-bootstrap=fc45_b5defeff753a` is on `localhost@bootstrap:fc45`.
+
+| Step | Result |
+|---|---|
+| group | 198 members: 145 capsules, 52 from source, conary; a rerun prints skip |
+| install | all root checks pass, 199 troves |
+| QEMU | `OK troves=199`, 15 s to the selftest line, no failed unit |
+| Lima | 199 troves, no failed unit, the 13 login checks pass |
+| update of openssh | to a second build that was not committed, with another default in `sshd_config` and another `sshd.service`: the host keys and the local edits stay, the new default is merged, sshd restarts |
+
+`group-warren-test` adds `warren-tag-handlers` as well. It must leave it out before the
+group is built again.
+
 ## Stage 3: packages built by the final toolchain (packages-stage3.txt)
 
 `STAGE=3 build-source.sh WORKDIR` builds the packages of `packages-stage3.txt`

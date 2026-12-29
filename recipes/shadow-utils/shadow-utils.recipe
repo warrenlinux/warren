@@ -1,0 +1,164 @@
+# shadow, the tools for users and groups, built from the upstream release tarball.
+# Not generated: written by hand for Warren, tracked by hand.
+#
+# Source: shadow-4.21.1.tar.xz from github.com/shadow-maint, newer than the 4.20.5
+# of Fedora 45: it has a security fix for newuidmap and newgidmap, and Fedora's
+# patch.
+# The SHA-256 below was computed from the download.
+# Conary's source actions have no SHA-256 keyword, so the recipe checks the
+# pinned hash itself, before the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none.  login, su, nologin, chsh and chfn are those of util-linux.
+
+
+class ShadowUtils(CPackageRecipe):
+    name = 'shadow-utils'
+    version = '4.21.1'
+    sha256 = '152995040083fff50aab77be76e674efe1dab32958e03deb37f8cbd06efb0e5a'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'login.defs':
+            'a3d841be4e17a98e491a2605581fb106fa351eb18afbc5d2f0d14643b2426efd',
+        'passwd.pamd':
+            '910765e0a21984030c33709181c4946e05b030d9b30f7003f9cf2493585872c7',
+        'useradd.default':
+            'a5dfc5eb1d6f9c56becfc9b383a585cb3715c1103e3f463a1775f72fec0bb29b',
+    }
+
+    file_origins = {
+        'login.defs': 'Warren',
+        'passwd.pamd': 'Warren',
+        'useradd.default': 'Warren',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'pkgconf:runtime',
+        'cmake:runtime',
+        'xz:runtime',
+        'pam:lib',
+        'pam:devel',
+        'pam:devellib',
+        'acl:lib',
+        'acl:devel',
+        'acl:devellib',
+        'attr:lib',
+        'attr:devel',
+        'attr:devellib',
+        'libxcrypt:lib',
+        'libxcrypt:devel',
+        'libxcrypt:devellib',
+        'libeconf:lib',
+        'libeconf:devel',
+        'libeconf:devellib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+    if Use.selinux:
+        buildRequires += ['libselinux:devel', 'libselinux:devellib']
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/shadow-maint/shadow/releases/download/%(version)s/'
+                    'shadow-%(version)s.tar.xz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  shadow-%(version)s.tar.xz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xJf shadow-%(version)s.tar.xz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        # cmocka is for the unit tests only, nothing of it is installed.  The
+        # SHA-256 is of the file whose SHA-512 Fedora's cmocka has
+        r.addSource('https://cmocka.org/files/2.0/cmocka-2.0.5.tar.xz')
+        r.Run('echo "84303d93cff31654a52deb500b2593dac188abd4420bafa9cf7ed346'
+              '670368c1  cmocka-2.0.5.tar.xz" | sha256sum -c -')
+        r.Run('mkdir cmocka && '
+              'tar -xJf cmocka-2.0.5.tar.xz -C cmocka --strip-components=1 && '
+              'cmake -S cmocka -B cmocka/build -DWITH_EXAMPLES=OFF '
+              '-DBUILD_SHARED_LIBS=OFF -DCMAKE_INSTALL_LIBDIR=lib '
+              '-DCMAKE_INSTALL_PREFIX=%(builddir)s/cmocka/inst && '
+              'make -C cmocka/build install')
+        r.Environment('PKG_CONFIG_PATH', '%(builddir)s/cmocka/inst/lib/pkgconfig')
+        r.macros.selinux = '--with-selinux' if Use.selinux else '--without-selinux'
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu --disable-static '
+                    '--sbindir=%(bindir)s --enable-shadowgrp --disable-man '
+                    '--disable-logind --with-libpam --with-acl --with-bcrypt '
+                    '--with-yescrypt --with-group-name-max-length=32 '
+                    '--without-audit --without-libbsd --without-btrfs '
+                    '--without-nscd --without-sssd --without-su %(selinux)s')
+        r.Run('make -j8 V=1')
+        r.Run('CPATH=%(builddir)s/cmocka/inst/include make check || '
+              '{ cat tests/unit/test-suite.log; false; }')
+        # without cmocka they are left out in silence
+        r.Run('grep -q "^# TOTAL: [1-9]" tests/unit/test-suite.log')
+        r.MakeInstall('ubindir=%(bindir)s', 'usbindir=%(bindir)s')
+        # those of util-linux, and what is of no use without them
+        for f in ('login', 'nologin', 'chsh', 'chfn'):
+            r.Remove('%(bindir)s/' + f)
+        # the pages are in the tarball, but make installs them only after it has
+        # made them again, with DocBook
+        r.Run('for s in 1 3 5 8; do mkdir -p %(destdir)s%(mandir)s/man$s && '
+              'cp man/man$s/*.$s %(destdir)s%(mandir)s/man$s/ || exit 1; done; '
+              'cd %(destdir)s%(mandir)s && rm -f man1/{chfn,chsh,login,su}.1 '
+              'man3/getspnam.3 man5/{passwd,faillog,porttime,suauth,limits}.5 '
+              'man5/login.access.5 man8/{nologin,faillog,lastlog,sulogin}.8')
+        r.Remove('%(sysconfdir)s/pam.d', recursive=True)
+        r.Install('login.defs', '%(sysconfdir)s/login.defs', mode=0o644)
+        r.Install('useradd.default', '%(sysconfdir)s/default/useradd', mode=0o644)
+        for f in ('passwd', 'chpasswd', 'newusers'):
+            r.Install('passwd.pamd', '%(sysconfdir)s/pam.d/' + f, mode=0o644)
+        r.Symlink('useradd', '%(bindir)s/adduser')
+        # setuid root.  Conary has no file capabilities, which Fedora gives to
+        # the last two in its place
+        for f in ('chage', 'gpasswd', 'newgrp', 'passwd', 'newuidmap',
+                  'newgidmap'):
+            r.SetModes('%(bindir)s/' + f, 0o4755)
+        # required by capsules of the image
+        r.Provides('rpm: shadow-utils', '%(bindir)s/useradd')
+        if not Use.selinux:
+            r.Run('! readelf -d $(find %(destdir)s -type f -name "*.so*" -o '
+                  '-type f -perm /111) 2>/dev/null | '
+                  'grep -E "NEEDED.*lib(selinux|audit)[.]"')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

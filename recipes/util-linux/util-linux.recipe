@@ -1,0 +1,208 @@
+# util-linux, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: util-linux-2.42.4.tar.xz from www.kernel.org, the version of Fedora 45.
+# The SHA-256 below was computed from the download; it is the same
+# file as the one in Fedora's source package.
+# Conary's source actions have no SHA-256 keyword, so the recipe checks the
+# pinned hash itself, before the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none.  Fedora's two change a lastlog file that login does not write
+# here, and the list of motd files, which MOTD_FILE in login.defs sets.
+# Without libsystemd and libudev: systemd is built with this package's
+# libraries.  Not built: uuidd, the Python module and the translated manual
+# pages.
+
+
+class UtilLinux(CPackageRecipe):
+    name = 'util-linux'
+    version = '2.42.4'
+    sha256 = 'fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'chsh-chfn.pamd':
+            '78735eb88739700bd80f8dfadf177373e0180e838268c42b8cdb87e514cef81d',
+        'login.pamd':
+            'a654c75735c44126045b622ebd7359389af88188cb5f02f7d98bdd2e3831f759',
+        'remote.pamd':
+            '17c91ac346a61b8ee615ad11c6159bd38a1143c0e8fbc852574a25ce8c3a50e4',
+        'runuser-l.pamd':
+            'a4531503d7e7b9dda6939cfbeb4f49b1b5baf308b02972b5417db2b693591713',
+        'runuser.pamd':
+            '560645a4f0b8f04105d29b956d7b784b76a36833576491507536bdb6a2c85cc0',
+        'su-l.pamd':
+            '770219a05bcc010053d111b25e74f291e388e0edc2a8a5b2190493cdce5ab035',
+        'su.pamd':
+            '28a81f04952adc4bb6214d6ea221f877a862d11898d744374b766dc32bac0005',
+    }
+
+    file_origins = {
+        'chsh-chfn.pamd': 'Warren',
+        'login.pamd': 'Warren',
+        'remote.pamd': 'Warren',
+        'runuser-l.pamd': 'Warren',
+        'runuser.pamd': 'Warren',
+        'su-l.pamd': 'Warren',
+        'su.pamd': 'Warren',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'pkgconf:runtime',
+        'pam:lib',
+        'pam:devel',
+        'pam:devellib',
+        'ncurses:lib',
+        'ncurses:devel',
+        'ncurses:devellib',
+        'readline:lib',
+        'readline:devel',
+        'readline:devellib',
+        'sqlite:lib',
+        'sqlite:devel',
+        'sqlite:devellib',
+        'zlib-ng-compat:lib',
+        'zlib-ng-compat:devel',
+        'zlib-ng-compat:devellib',
+        'libcap-ng:lib',
+        'libcap-ng:devel',
+        'libcap-ng:devellib',
+        'libxcrypt:lib',
+        'libxcrypt:devel',
+        'libxcrypt:devellib',
+        'libeconf:lib',
+        'libeconf:devel',
+        'libeconf:devellib',
+        'file:lib',
+        'file:devel',
+        'file:devellib',
+        'sqlite:runtime',
+        'bzip2:runtime',
+        'xz:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+    if Use.selinux:
+        buildRequires += ['libselinux:devel', 'libselinux:devellib']
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://www.kernel.org/pub/linux/utils/util-linux/v2.42/'
+                    'util-linux-%(version)s.tar.xz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  util-linux-%(version)s.tar.xz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xJf util-linux-%(version)s.tar.xz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.macros.selinux = '--with-selinux' if Use.selinux else '--without-selinux'
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu --enable-static '
+                    '--sbindir=%(bindir)s --localstatedir=%(localstatedir)s '
+                    '--runstatedir=/run '
+                    '--with-systemdsystemunitdir=%(prefix)s/lib/systemd/system '
+                    '--with-tmpfilesdir=%(prefix)s/lib/tmpfiles.d '
+                    '--without-systemd --without-udev --without-audit '
+                    '--without-python --without-utempter --without-user '
+                    '--without-cryptsetup --with-btrfs --with-econf '
+                    '--with-cap-ng --with-readline --with-tinfo --with-libz '
+                    '--with-libmagic --disable-uuidd --disable-poman '
+                    '--disable-asciidoc --disable-bfs --disable-pg --disable-raw '
+                    '--enable-write --enable-fdformat --enable-usrdir-path '
+                    '--disable-bash-completion --disable-makeinstall-chown '
+                    '--disable-makeinstall-setuid '
+                    '--disable-makeinstall-tty-setgid %(selinux)s')
+        r.Run('make -j8 usrsbin_execdir=%(bindir)s')
+        # the tests' own programs: there is no /etc/fstab in the build root
+        r.Run("sed -i 's,/etc/fstab,/etc/passwd,' tests/helpers/test_mkfds.c")
+        # script runs the shell of $SHELL, which is nologin for the build user;
+        # rMake ignores SIGTTOU, and the test of kill expects no ignored signal.
+        # Left out, all for the build root's sake: lsblk (no /sys), setarch
+        # (the container refuses personality) and the four of lsfd that poll
+        # /dev/random, which is urandom there.
+        r.Run('make -j8 check-programs && SHELL=/bin/sh '
+              'env --default-signal tests/run.sh --srcdir=. --builddir=. '
+              '--parallel=8 --show-diff --exclude="lsblk/lsblk setarch/setarch '
+              'lsfd/mkfds-eventpoll lsfd/column-xmode lsfd/option-hyperlink"')
+        # configure sets this one to /usr/sbin, whatever it is told
+        r.MakeInstall('usrsbin_execdir=%(bindir)s')
+        r.Run('test ! -e %(destdir)s/usr/sbin')
+        # installed with libsystemd only
+        r.Run("sed 's,@sbindir@,%(bindir)s,' sys-utils/fstrim.service.in "
+              "> fstrim.service && ! grep @sbindir@ fstrim.service")
+        for f in ('fstrim.service', 'sys-utils/fstrim.timer'):
+            r.Install(f, '%(prefix)s/lib/systemd/system/', mode=0o644)
+        if Use.selinux:
+            # the context of the session, around the login uid
+            r.Run("sed -i 's/^session.*pam_loginuid.so$/session    required     "
+                  "pam_selinux.so close\\n&\\nsession    required     "
+                  "pam_selinux.so open/' login.pamd remote.pamd && "
+                  "grep -c pam_selinux.so login.pamd remote.pamd")
+        for f in ('login', 'remote', 'su', 'su-l', 'runuser', 'runuser-l'):
+            r.Install(f + '.pamd', '%(sysconfdir)s/pam.d/' + f, mode=0o644)
+        for f in ('chsh', 'chfn'):
+            r.Install('chsh-chfn.pamd', '%(sysconfdir)s/pam.d/' + f, mode=0o644)
+        r.Symlink('../proc/self/mounts', '%(sysconfdir)s/mtab')
+        # built for the tests of the libraries, which link them
+        r.Remove('%(libdir)s/lib{blkid,fdisk,lastlog2,mount,smartcols,uuid}.a')
+        # it converts the lastlog file of an older system: there is none
+        r.Remove('%(prefix)s/lib/systemd/system/lastlog2-import.service')
+        # setuid root
+        r.SetModes('%(bindir)s/{su,mount,umount}', 0o4755)
+        r.SetModes('%(bindir)s/{chfn,chsh}', 0o4711)
+        # named, so that warren-tag-handlers and systemd are not needed here
+        r.TagSpec('tmpfiles', r'%(prefix)s/lib/tmpfiles\.d/.*\.conf')
+        r.TagSpec('units', r'%(prefix)s/lib/systemd/system/fstrim\..*')
+        # required by capsules of the image
+        r.Provides('rpm: util-linux', '%(bindir)s/mount')
+        r.Provides('rpm: util-linux-core', '%(bindir)s/mount')
+        # systemd-udev loads these at run time and names them as rpms
+        for lib in ('blkid', 'fdisk', 'mount'):
+            r.Provides('rpm: lib' + lib + '.so.1[64bit]',
+                       '%(libdir)s/lib' + lib + r'\.so\.1\..*')
+        if not Use.selinux:
+            r.Run('! readelf -d $(find %(destdir)s -type f -name "*.so*" -o '
+                  '-type f -perm /111) 2>/dev/null | '
+                  'grep -E "NEEDED.*lib(selinux|audit)[.]"')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

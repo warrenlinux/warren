@@ -1,0 +1,3 @@
+#%PAM-1.0
+# These tools use the password rules only.
+password   substack     system-auth

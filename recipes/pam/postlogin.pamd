@@ -1,0 +1,4 @@
+#%PAM-1.0
+# What follows a login, after system-auth or password-auth.
+session    optional     pam_umask.so silent
+session    optional     pam_lastlog2.so silent

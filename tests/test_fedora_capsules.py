@@ -131,8 +131,8 @@ def test_the_build_stops_before_the_commit(tmp_path):
     with open(os.path.join(HERE, "tests", "fixtures",
                            "rmake-installing-final.log")) as f:
         text = f.read()
-    line = "    filesystem=%s/3.18-1-1\n" % FC45
-    assert line in text
+    line, = [l for l in text.splitlines(True)
+             if l.startswith("    filesystem=%s/" % FC45)]
     info = tmp_path / "root.log"
     info.write_text(text.replace(line, line + "    cmake=%s/4.1-1-1\n" % FC45))
     p, log = stage_run(tmp_path, "3", "gmp devel\n", state="commit",

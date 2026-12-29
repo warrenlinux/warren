@@ -1,0 +1,113 @@
+# e2fsprogs, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: e2fsprogs-1.47.4.tar.xz from www.kernel.org, the version of Fedora 45.
+# The SHA-256 below was computed from the download; it is the same
+# file as the one in Fedora's source package.
+# Conary's source actions have no SHA-256 keyword, so the recipe checks the
+# pinned hash itself, before the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none.  libblkid and libuuid are those of util-linux.  Not built:
+# fuse2fs and e2scrub, which needs LVM.
+
+
+class E2fsprogs(CPackageRecipe):
+    name = 'e2fsprogs'
+    version = '1.47.4'
+    sha256 = 'fd5bf388cbdbe006a3d3b318d983b2948382440acc85a87f1e7d108653e8db0b'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'pkgconf:runtime',
+        'perl:runtime',
+        'procps-ng:runtime',
+        'bzip2:runtime',
+        'acl:runtime',
+        'util-linux:lib',
+        'util-linux:devel',
+        'util-linux:devellib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'xz:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://www.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v%(version)s/'
+                    'e2fsprogs-%(version)s.tar.xz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  e2fsprogs-%(version)s.tar.xz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xJf e2fsprogs-%(version)s.tar.xz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu '
+                    '--sbindir=%(bindir)s --with-root-prefix=%(prefix)s '
+                    '--enable-elf-shlibs --disable-libblkid --disable-libuuid '
+                    '--disable-uuidd --disable-fsck --disable-fuse2fs '
+                    '--disable-e2initrd-helper --without-libarchive '
+                    '--with-udev-rules-dir=%(prefix)s/lib/udev/rules.d '
+                    '--with-crond-dir=no --with-systemd-unit-dir=no')
+        r.Run('make -j8 V=1')
+        r.Run('make -j8 PRINT_FAILED=yes fullcheck')
+        r.Run('make install install-libs DESTDIR=%(destdir)s root_sbindir=%(bindir)s '
+              'root_libdir=%(libdir)s')
+        r.Remove('%(libdir)s/*.a')
+        # e2scrub needs LVM; upstream has no switch for it
+        r.Remove('%(bindir)s/e2scrub*')
+        r.Remove('%(sysconfdir)s/e2scrub.conf')
+        r.Remove('%(prefix)s/lib/udev/rules.d/96-e2scrub.rules')
+        r.Remove('%(mandir)s/man8/e2scrub*')
+        # a hard link of et/com_err.h upstream; Conary refuses hard links across
+        # directories
+        r.Run('cmp %(destdir)s%(includedir)s/com_err.h '
+              '%(destdir)s%(includedir)s/et/com_err.h && '
+              'ln -sf et/com_err.h %(destdir)s%(includedir)s/com_err.h')
+        # required by capsules of the image
+        r.Provides('rpm: e2fsprogs', '%(bindir)s/mke2fs')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

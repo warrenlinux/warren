@@ -1,0 +1,180 @@
+# Linux-PAM, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: Linux-PAM-1.7.4.tar.xz from github.com/linux-pam, newer than the 1.7.2
+# of Fedora 45: it has the fix for CVE-2026-137898 and those of 1.7.3.
+# The SHA-256 below was computed from the download; its
+# signature was checked once (key FB3DCD19FF874735E4F61CE64E9FE8522F160EC2).
+# Conary's source actions have no SHA-256 keyword, so the recipe checks the
+# pinned hash itself, before the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none.  Fedora's extra modules (pam_console, pam_postgresok and
+# others) are left out, and so are the manual pages and translations, which
+# need DocBook and gettext.
+#
+# The configuration is a plain set of files, without authselect: system-auth
+# and password-auth hold the shared rules, postlogin what follows a login, and
+# other denies every service that has no file of its own.  nsswitch.conf is here
+# because authselect owned it; it belongs to Warren's base files.
+
+
+class Pam(CPackageRecipe):
+    name = 'pam'
+    version = '1.7.4'
+    sha256 = 'c343f85891c6fbdd039599612a63144a4c6ebc1b74cad7cfd1e49315d67c0ab2'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'nsswitch.conf':
+            'e3e16d53b6e4e13b8432319cbfb762b6b531502df44ec5bd30eed98bdb64ec14',
+        'other.pamd':
+            '5e1e700c310c463cf2767984e6b78d0c0f0e3598ced437c73897f9179b6f6616',
+        'pam.tmpfiles':
+            '5631f224e90c4f0459361c2a5b250112e3a91ba849754bb6f67d69d683a2e5ac',
+        'password-auth.pamd':
+            '1111e16a551995787b6eb4249444c6d013aa02db3d7e3b2d0fb4ccf63dd05306',
+        'postlogin.pamd':
+            '259ddfe76c3cefaa4e54ddb3649d1c88e994ad02be52b5f2a2a26fce00f66afc',
+        'system-auth.pamd':
+            'bd92e2b2d8f0db1761340c2475ffaeb361322ac5f931fd2d05da125b2bf3ca5f',
+        'systemd-run0.pamd':
+            'ec32437c5158fe5387742032ac64ef326022cb452909d009f0d79e0d587c32d9',
+        'systemd-user.pamd':
+            '73c251898ed5dc459fe6e3dab28550f643d737208048cd8ac5a1394c17fd8e5a',
+    }
+
+    file_origins = {
+        'nsswitch.conf': 'Warren',
+        'other.pamd': 'Warren',
+        'pam.tmpfiles': 'Warren',
+        'password-auth.pamd': 'Warren',
+        'postlogin.pamd': 'Warren',
+        'system-auth.pamd': 'Warren',
+        'systemd-run0.pamd': 'Warren',
+        'systemd-user.pamd': 'Warren',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'meson:runtime',
+        'meson:data',
+        'ninja:runtime',
+        'pkgconf:runtime',
+        'flex:runtime',
+        'bison:runtime',
+        'bison:data',
+        'm4:runtime',
+        'libxcrypt:lib',
+        'libxcrypt:devel',
+        'libxcrypt:devellib',
+        'libeconf:lib',
+        'libeconf:devel',
+        'libeconf:devellib',
+        'gdbm:lib',
+        'gdbm:devel',
+        'gdbm:devellib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'xz:runtime',
+        'gzip',
+        'diffutils',
+    ]
+    if Use.selinux:
+        buildRequires += ['libselinux:devel', 'libselinux:devellib']
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/linux-pam/linux-pam/releases/download/v%(version)s/'
+                    'Linux-PAM-%(version)s.tar.xz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  Linux-PAM-%(version)s.tar.xz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xJf Linux-PAM-%(version)s.tar.xz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.macros.selinux = 'enabled' if Use.selinux else 'disabled'
+        # the second tree is for the tests alone: they open a service, and the
+        # build root has no /etc/pam.d
+        for tree, vendordir in (('build', ''),
+                                ('build-tests', '%(builddir)s/vendor')):
+            r.Run("CFLAGS='%(cflags)s' meson setup " + tree + ' '
+                  '--prefix=%(prefix)s --sysconfdir=%(sysconfdir)s '
+                  '--libdir=%(libdir)s --sbindir=%(bindir)s '
+                  '--localstatedir=%(localstatedir)s --buildtype=plain '
+                  '-Dsecuredir=%(libdir)s/security '
+                  '-Dsystemdunitdir=%(prefix)s/lib/systemd/system '
+                  '-Dvendordir=' + vendordir + ' '
+                  '-Dselinux=%(selinux)s -Daudit=disabled -Dnis=disabled '
+                  '-Dlogind=disabled -Delogind=disabled -Dpwaccess=disabled '
+                  '-Di18n=disabled -Ddocs=disabled -Dexamples=false '
+                  '-Deconf=enabled -Dpam_unix=enabled -Dpam_userdb=enabled '
+                  '-Ddb=gdbm')
+        r.Run('ninja -v -j8 -C build')
+        r.Run('mkdir -p vendor/pam.d && cp other.pamd vendor/pam.d/other')
+        r.Run('ninja -j8 -C build-tests && '
+              'meson test -C build-tests --print-errorlogs')
+        r.Run('DESTDIR=%(destdir)s meson install -C build --no-rebuild')
+        # of the setup package
+        r.Remove('%(sysconfdir)s/environment')
+        for f in ('system-auth', 'password-auth', 'postlogin', 'other'):
+            r.Install(f + '.pamd', '%(sysconfdir)s/pam.d/' + f, mode=0o644)
+        if not Use.selinux:
+            for f in ('systemd-user', 'systemd-run0'):
+                r.Install(f + '.pamd', '%(sysconfdir)s/pam.d/' + f, mode=0o644)
+        r.Install('nsswitch.conf', '%(sysconfdir)s/nsswitch.conf', mode=0o644)
+        r.Install('pam.tmpfiles', '%(prefix)s/lib/tmpfiles.d/pam.conf', mode=0o644)
+        # setuid root: they read /etc/shadow for a program that may not
+        r.SetModes('%(bindir)s/unix_chkpwd', 0o4755)
+        r.SetModes('%(bindir)s/pam_timestamp_check', 0o4755)
+        if Use.selinux:
+            # built with SELinux only, and for root alone
+            r.SetModes('%(bindir)s/unix_update', 0o700)
+        # named, so that warren-tag-handlers and systemd are not needed here
+        r.TagSpec('tmpfiles', r'%(prefix)s/lib/tmpfiles\.d/pam\.conf')
+        r.TagSpec('units', r'%(prefix)s/lib/systemd/system/.*\.service')
+        # required by capsules of the image
+        r.Provides('rpm: pam', r'%(libdir)s/libpam\.so\.0\..*')
+        # systemd-pam names the library as an rpm
+        r.Provides('rpm: libpam.so.0[64bit]', r'%(libdir)s/libpam\.so\.0\..*')
+        if not Use.selinux:
+            r.Run('! readelf -d $(find %(destdir)s -type f -name "*.so*" -o '
+                  '-type f -perm /111) 2>/dev/null | '
+                  'grep -E "NEEDED.*lib(selinux|audit)[.]"')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

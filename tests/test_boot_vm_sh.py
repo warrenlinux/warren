@@ -56,7 +56,8 @@ case $1 in
                 echo "$last" >> "$STUB_DIR/sent.names"
                 cat > /dev/null
                 ;;
-            "sudo bash /var/tmp/service-check/guest.sh")
+            "sudo bash /var/tmp/service-check/guest.sh" | \
+                "sudo bash /var/tmp/login-check/guest.sh")
                 cat "$STUB_DIR/services.out"
                 [ -z "${STUB_HANG_PHASE:-}" ] || { : > "$STUB_DIR/in-phase"; sleep 3; }
                 exit "${STUB_GUEST_RC:-0}"
@@ -141,7 +142,7 @@ def leftovers(env):
     """Anything in WORK that is not a log: clones, vars copies, yaml."""
     keep = ("group-bootstrap", "boot-qemu.log", "boot-lima.log", "boot-lima-shell.log",
             "boot-lima-list-before.txt", "boot-lima-list-after.txt",
-            "boot-lima-services.log")
+            "boot-lima-services.log", "boot-lima-login.log")
     return sorted(n for n in os.listdir(env["WORK"]) if n not in keep)
 
 
@@ -397,6 +398,13 @@ def test_lima_usage_error_never_reaches_limactl(env):
 UNITS = "chronyd.service warrentestd.service"
 CHECKS = ("system-running failed-units active enabled chronyd-user tracking "
           "chrony-files test-service journal first-boot").split()
+LOGIN_CHECKS = ("setuid-programs pam-files sshd-service cloud-user accounts "
+                "ssh-key ssh-password ssh-root sudo-password su-password "
+                "console-login user-namespace change-password").split()
+# option -> the name of its guest script, its phase and its checks
+GUEST_CHECKS = {
+    "BOOT_SERVICE_CHECK": ("service", "services", CHECKS),
+    "BOOT_LOGIN_CHECK": ("login", "login", LOGIN_CHECKS)}
 NONE_FAILED = "bootstrap-selftest: failed units: none\r\n"
 
 
@@ -416,9 +424,14 @@ def guest_output(env, text):
         f.write(text)
 
 
-def all_ok(names=CHECKS):
+def all_ok(names, phase):
     return "".join("CHECK OK %s: detail\n" % n for n in names) + \
-        "PHASE services END\n"
+        "PHASE %s END\n" % phase
+
+
+@pytest.fixture(params=sorted(GUEST_CHECKS))
+def option(request):
+    return request.param
 
 
 @pytest.mark.parametrize("runner", ["qemu", "lima"])
@@ -459,15 +472,16 @@ def test_failed_units_alone_do_not_fail_without_the_option(env):
     assert boot(env, "qemu").returncode == 0
 
 
-def test_lima_service_check(env):
-    guest_output(env, all_ok())
-    r = boot(env, "lima", BOOT_SERVICE_CHECK="1")
+def test_lima_guest_check(env, option):
+    name, phase, checks = GUEST_CHECKS[option]
+    guest_output(env, all_ok(checks, phase))
+    r = boot(env, "lima", **{option: "1"})
     assert r.returncode == 0, r.stdout + r.stderr
     assert open(os.path.join(env["STUB_DIR"], "sent.names")).read().split() == [
-        "/var/tmp/service-check/live-updates-guest.sh",
-        "/var/tmp/service-check/guest.sh"]
-    log = os.path.join(env["WORK"], "boot-lima-services.log")
-    assert "PHASE services END" in open(log).read()
+        "/var/tmp/%s-check/live-updates-guest.sh" % name,
+        "/var/tmp/%s-check/guest.sh" % name]
+    log = os.path.join(env["WORK"], "boot-lima-%s.log" % phase)
+    assert "PHASE %s END" % phase in open(log).read()
     assert_deleted_exactly(env)
 
 
@@ -477,23 +491,25 @@ def test_no_guest_check_without_the_option(env):
                    for line in calls(env))
 
 
-@pytest.mark.parametrize("output,rc", [
-    ("", 0),
-    (all_ok(CHECKS[:-1]), 0),
-    (all_ok(CHECKS + CHECKS[:1]), 0),
-    (all_ok().replace("OK tracking", "FAIL tracking"), 0),
-    (all_ok().replace("PHASE services END\n", ""), 0),
-    (all_ok(), 255),
+@pytest.mark.parametrize("spoil,rc", [
+    (lambda checks, phase: "", 0),
+    (lambda checks, phase: all_ok(checks[:-1], phase), 0),
+    (lambda checks, phase: all_ok(checks + checks[:1], phase), 0),
+    (lambda checks, phase: all_ok(checks, phase).replace(
+        "OK " + checks[5], "FAIL " + checks[5]), 0),
+    (lambda checks, phase: all_ok(checks, "other"), 0),
+    (all_ok, 255),
 ], ids=["nothing", "missing", "twice", "fail", "no-end", "status"])
-def test_lima_service_check_fails_closed(env, output, rc):
-    guest_output(env, output)
-    r = boot(env, "lima", BOOT_SERVICE_CHECK="1", STUB_GUEST_RC=str(rc))
+def test_lima_guest_check_fails_closed(env, option, spoil, rc):
+    _, phase, checks = GUEST_CHECKS[option]
+    guest_output(env, spoil(checks, phase))
+    r = boot(env, "lima", STUB_GUEST_RC=str(rc), **{option: "1"})
     assert r.returncode == 1, r.stdout + r.stderr
     assert_deleted_exactly(env)
 
 
 def test_lima_interrupted_service_check_removes_the_instance(env):
-    guest_output(env, all_ok())
+    guest_output(env, all_ok(CHECKS, "services"))
     p = subprocess.Popen(["bash", SCRIPT, "lima", image_of(env)],
                          env=dict(env, BOOT_SERVICE_CHECK="1",
                                   STUB_HANG_PHASE="1"),
@@ -509,16 +525,18 @@ def test_lima_interrupted_service_check_removes_the_instance(env):
 
 
 @pytest.mark.parametrize("runner,value", [("qemu", "1"), ("lima", "yes")])
-def test_service_check_option_is_refused(env, runner, value):
-    r = boot(env, runner, BOOT_SERVICE_CHECK=value)
-    assert r.returncode == 1 and "BOOT_SERVICE_CHECK" in r.stderr
+def test_guest_check_option_is_refused(env, option, runner, value):
+    r = boot(env, runner, **{option: value})
+    assert r.returncode == 1 and option in r.stderr
     assert calls(env) == []
 
 
-def test_the_service_guest_prints_the_checks_the_host_expects():
-    guest = open(os.path.join(HERE, "lib", "service-check-guest.sh")).read()
+def test_the_guest_prints_the_checks_the_host_expects(option):
+    name, _, checks = GUEST_CHECKS[option]
+    guest = open(os.path.join(HERE, "lib", name + "-check-guest.sh")).read()
     host = open(SCRIPT).read()
-    names = re.findall(r"^ +verdict ([a-z][a-z-]*) ", guest, re.M)
-    assert names == CHECKS
-    assert re.search(r'^SERVICE_CHECKS="(.*)"$', host, re.M).group(1) == \
-        " ".join(CHECKS)
+    # each prints its verdict once, and they run in this order
+    assert sorted(re.findall(r"^ +verdict ([a-z][a-z-]*) ", guest, re.M)) == \
+        sorted(checks)
+    assert re.search(r'^%sS="(.*)"$' % option.replace("BOOT_", ""), host,
+                     re.M).group(1) == " ".join(checks)

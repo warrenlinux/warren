@@ -1,0 +1,14 @@
+# Makes a host key that is missing or empty; a key that is there is never touched.
+# cloud-init switches these units off by their name and makes the keys itself.
+[Unit]
+Description=OpenSSH %i host key
+ConditionFileNotEmpty=!/etc/ssh/ssh_host_%i_key
+Before=sshd-keygen.target
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/rm -f /etc/ssh/ssh_host_%i_key /etc/ssh/ssh_host_%i_key.pub
+ExecStart=/usr/bin/ssh-keygen -q -t %i -f /etc/ssh/ssh_host_%i_key -N "" -C ""
+
+[Install]
+WantedBy=sshd-keygen.target

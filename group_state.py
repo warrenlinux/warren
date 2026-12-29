@@ -89,11 +89,14 @@ def check_label(label):
 
 
 def read_image_sources(text):
-    """[(name, components, capsules)] of image-sources.txt."""
+    """[(name, components, capsules)] of image-sources.txt; a lone "-" is no
+    capsule."""
     out, taken = [], set()
     for line in source_state.list_lines(text):
         words = line.split()
-        names = words[:1] + words[2:]
+        replaces = len(words) != 3 or words[2] != "-"
+        capsule_names = words[2:] if replaces else []
+        names = words[:1] + capsule_names
         if len(words) < 3 or not all(map(source_state.NAME_RE.match, names)):
             raise ValueError("bad line in the image source list: %r" % line)
         components = words[1].split(",")
@@ -101,11 +104,12 @@ def read_image_sources(text):
             raise ValueError("bad components in the image source list: %r"
                              % line)
         # names of packages, and names of capsules, are used once each
-        new = {("package", words[0])} | {("capsule", c) for c in words[2:]}
+        new = {("package", words[0])}
+        new |= {("capsule", c) for c in capsule_names}
         if len(new) != len(names) or new & taken:
             raise ValueError("listed twice in the image source list: %r" % line)
         taken |= new
-        out.append((words[0], components, words[2:]))
+        out.append((words[0], components, capsule_names))
     if not out:
         raise ValueError("the image source list names no package")
     return out

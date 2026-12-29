@@ -77,3 +77,12 @@ coreutils
 iproute
 kmod
 procps-ng
+#
+# Disks, users and login.  The others are linked with pam, and e2fsprogs with
+# util-linux.
+pam
+util-linux
+e2fsprogs
+shadow-utils
+sudo
+openssh

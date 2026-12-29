@@ -320,6 +320,36 @@ PINNED = {
         "https://downloads.sourceforge.net/procps-ng/procps-ng-4.0.6.tar.xz",
         ["make:runtime", "pkgconf:runtime", "tar:runtime", "xz:runtime"] + dev("ncurses"),
         'make check', [BP]),
+    "pam": ("1.7.4",
+        "c343f85891c6fbdd039599612a63144a4c6ebc1b74cad7cfd1e49315d67c0ab2",
+        "https://github.com/linux-pam/linux-pam/releases/download/v1.7.4/Linux-PAM-1.7.4.tar.xz",
+        ["meson:runtime", "meson:data", "ninja:runtime", "pkgconf:runtime", "flex:runtime", "bison:runtime", "bison:data", "m4:runtime", "tar:runtime", "xz:runtime"] + dev("libxcrypt", "libeconf", "gdbm"),
+        "meson test -C build-tests", [BP, "nsswitch.conf", "other.pamd", "pam.tmpfiles", "password-auth.pamd", "postlogin.pamd", "system-auth.pamd", "systemd-run0.pamd", "systemd-user.pamd"]),
+    "util-linux": ("2.42.4",
+        "fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec",
+        "https://www.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz",
+        ["make:runtime", "pkgconf:runtime", "sqlite:runtime", "bzip2:runtime", "tar:runtime", "xz:runtime"] + dev("pam", "ncurses", "readline", "sqlite", "zlib-ng-compat", "libcap-ng", "libxcrypt", "libeconf", "file"),
+        "tests/run.sh", [BP, "chsh-chfn.pamd", "login.pamd", "remote.pamd", "runuser-l.pamd", "runuser.pamd", "su-l.pamd", "su.pamd"]),
+    "e2fsprogs": ("1.47.4",
+        "fd5bf388cbdbe006a3d3b318d983b2948382440acc85a87f1e7d108653e8db0b",
+        "https://www.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.4/e2fsprogs-1.47.4.tar.xz",
+        ["make:runtime", "pkgconf:runtime", "perl:runtime", "procps-ng:runtime", "bzip2:runtime", "acl:runtime", "tar:runtime", "xz:runtime"] + dev("util-linux"),
+        "fullcheck", [BP]),
+    "shadow-utils": ("4.21.1",
+        "152995040083fff50aab77be76e674efe1dab32958e03deb37f8cbd06efb0e5a",
+        "https://github.com/shadow-maint/shadow/releases/download/4.21.1/shadow-4.21.1.tar.xz",
+        ["make:runtime", "pkgconf:runtime", "cmake:runtime", "tar:runtime", "xz:runtime"] + dev("pam", "acl", "attr", "libxcrypt", "libeconf"),
+        "make check", [BP, "login.defs", "passwd.pamd", "useradd.default"]),
+    "sudo": ("1.9.17p2",
+        "4a38a1ab3adb1199257edc2a7c4a2bd714665eb605b04368843b06dada2cfcfb",
+        "https://www.sudo.ws/dist/sudo-1.9.17p2.tar.gz",
+        ["make:runtime", "patch:runtime", "pkgconf:runtime", "tar:runtime"] + dev("pam", "openssl", "zlib-ng-compat"),
+        "make check", [BP, "sudo-i.pamd", "sudo.pamd", "sudoers"]),
+    "openssh": ("10.7p2",
+        "16f91007ae0b9730bafaa2d5f2ecf085e03e815d2c4283c325b4bfbb20d12460",
+        "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.7p2.tar.gz",
+        ["make:runtime", "pkgconf:runtime", "openssl:runtime", "tar:runtime"] + dev("pam", "openssl", "zlib-ng-compat", "libxcrypt"),
+        "bash run-tests.sh", [BP, "run-tests.sh", "sshd-keygen.target", "sshd-keygen@.service", "sshd.pamd", "sshd.service", "sshd.socket", "sshd.sysusers", "sshd@.service", "testshell.c", "warren-sshd.conf"]),
 }
 LIBRARIES = ["xz", "bzip2", "zstd", "lz4", "expat", "popt", "libmnl",
              "keyutils", "libffi", "attr", "acl", "ncurses", "readline",
@@ -329,9 +359,11 @@ LIBRARIES = ["xz", "bzip2", "zstd", "lz4", "expat", "popt", "libmnl",
 TOOLS = ["bash", "grep", "gawk", "diffutils", "gzip", "cpio", "hostname",
          "psmisc", "sed", "findutils", "coreutils", "iproute", "kmod",
          "procps-ng"]
+# disks, users and login
+LOGIN = ["pam", "util-linux", "e2fsprogs", "shadow-utils", "sudo", "openssh"]
 # can be built with SELinux, and are not
 SELINUX = ["psmisc", "sed", "findutils", "coreutils", "iproute",
-           "procps-ng"]
+           "procps-ng"] + [n for n in LOGIN if n != "e2fsprogs"]
 # what a Fedora package of the image asks for by the name of the rpm; the build
 # finds library names by itself
 RPM_NAMES = {
@@ -346,6 +378,11 @@ RPM_NAMES = {
 RPM_NAMES.update({n: [n] for n in TOOLS if n != "coreutils"})
 RPM_NAMES["kmod"].append("libkmod.so.2[64bit]")
 RPM_NAMES["procps-ng"].append("procps")
+RPM_NAMES.update({n: [n] for n in LOGIN})
+RPM_NAMES["pam"].append("libpam.so.0[64bit]")
+RPM_NAMES["util-linux"] += ["util-linux-core"] + [
+    "lib%s.so.1[64bit]" % n for n in ("blkid", "fdisk", "mount")]
+RPM_NAMES["openssh"] = ["openssh-server"]
 # built in stage 1 too, from the same recipe (tests/test_stage1_recipes.py)
 STAGE1_TOO = ["tcl", "expect", "dejagnu", "bison"]
 SECURITY = ["tar-1.35-CVE-2025-45582.patch", "tar-1.35-CVE-2026-5704.patch",
@@ -355,6 +392,8 @@ SECURITY = ["tar-1.35-CVE-2025-45582.patch", "tar-1.35-CVE-2026-5704.patch",
 # the dist-git commit of the Fedora patches, and the SHA-256 of the list of
 # their names, hashes and levels: a second, deliberate edit here as well
 PATCHES = {
+    "sudo": ("43462f3e6cfca42ded5082bdbf2d85fe7a60eeca",
+             "5459397d8674f3eeeba4ab762c7e439b278c420f005cb8dca0ac7180e2edac50"),
     "json-c": ("4d25eb8ae3ed1637a074b96e025b8f223a1baf53",
                "adb34fb4d6ba6e8ce258bd1dd76503288e2ef8c2a192c1fbe4c686fef497e407"),
     "meson": ("0ed1d7e9572145c40ccc6132338fdf9bd61b2bce",
@@ -412,6 +451,12 @@ INSTEAD_OF_MAKE = {
     "procps-ng": ("make -j8", "MakeInstall"),
     "hostname": ("make CFLAGS=", "DESTDIR="),
     "iproute": ("make -j8 V=1", "DESTDIR="),
+    "pam": ("ninja -v -j8 -C build", "DESTDIR="),
+    "util-linux": ("make -j8", "MakeInstall"),
+    "e2fsprogs": ("make -j8 V=1", "DESTDIR="),
+    "shadow-utils": ("make -j8", "MakeInstall"),
+    "sudo": ("make -j8", "MakeInstall"),
+    "openssh": ("make -j8", "MakeInstall"),
 }
 
 
@@ -440,10 +485,10 @@ def test_the_build_tools_go_to_the_build_only_label():
         (n, "repo.warrenlinux.org@warren:1") for n in LIBRARIES[:-1]] + [
         ("cmake", "repo.warrenlinux.org@warren:1-devel"),
         ("json-c", "repo.warrenlinux.org@warren:1")] + [
-        (n, "repo.warrenlinux.org@warren:1") for n in TOOLS]
+        (n, "repo.warrenlinux.org@warren:1") for n in TOOLS + LOGIN]
 
 
-@pytest.mark.parametrize("name", LIBRARIES + TOOLS)
+@pytest.mark.parametrize("name", LIBRARIES + TOOLS + LOGIN)
 def test_the_packages_provide_the_rpm_names_the_image_needs(name):
     _, _, calls = recorded_setup(load_recipe(name))
     given = [a[0] for n, a, _ in calls if n == "Provides"]
@@ -850,7 +895,7 @@ def test_json_c_is_built_with_our_cmake():
         assert "-D" + option in text
 
 
-@pytest.mark.parametrize("name", TOOLS)
+@pytest.mark.parametrize("name", TOOLS + LOGIN)
 def test_selinux_is_an_option_that_is_off(name):
     text = load_recipe(name)
     (cls, _, calls), (cls_on, _, _) = (
@@ -866,14 +911,16 @@ def test_selinux_is_an_option_that_is_off(name):
              if n == "Run" and a[0].startswith("! readelf -d ")
              and "NEEDED.*lib(selinux|audit)[.]" in a[0]]
     install = max(i for i, (n, a, _) in enumerate(calls)
-                  if n == "MakeInstall" or n == "Run" and "install DESTDIR" in a[0])
+                  if n == "MakeInstall" or n == "Run" and ("install DESTDIR" in a[0]
+                                                or "meson install" in a[0]))
     assert len(links) == 1 and links[0] > install
     _, _, with_it = recorded_setup(text, selinux=True)
     assert not [a for n, a, _ in with_it if a and "readelf -d" in str(a[0])]
 
 
 @pytest.mark.parametrize("name", ["psmisc", "sed", "findutils", "coreutils",
-                                  "procps-ng"])
+                                  "procps-ng", "util-linux", "shadow-utils",
+                                  "sudo", "openssh"])
 def test_configure_is_told_about_selinux(name):
     text = load_recipe(name)
     on, off = {
@@ -1032,3 +1079,136 @@ def test_only_procps_is_built_with_the_systemd_library_of_fedora():
     # /usr/sbin is a link in the image: sysctl goes where Fedora has it
     assert {"--with-systemd", "--disable-kill",
             macros.format("--sbindir=%(bindir)s")} <= set(conf.split())
+
+
+# every program of these packages that runs as root for another user, with its
+# mode: a new one is a decision, here and in the recipe
+SETUID = {
+    "pam": {"unix_chkpwd": 0o4755, "pam_timestamp_check": 0o4755},
+    "util-linux": {"su": 0o4755, "mount": 0o4755, "umount": 0o4755,
+                   "chfn": 0o4711, "chsh": 0o4711},
+    "e2fsprogs": {},
+    "shadow-utils": {n: 0o4755 for n in (
+        "chage", "gpasswd", "newgrp", "passwd", "newuidmap", "newgidmap")},
+    "sudo": {"sudo": 0o4511},
+    "openssh": {},
+}
+
+
+def braces(path):
+    m = re.fullmatch(r"(.*)\{(.*)\}(.*)", path)
+    return [m[1] + p + m[3] for p in m[2].split(",")] if m else [path]
+
+
+@pytest.mark.parametrize("name", LOGIN)
+def test_the_setuid_programs_are_those_on_the_list(name):
+    _, _, calls = recorded_setup(load_recipe(name))
+    modes = [(p, m) for n, a, _ in calls if n == "SetModes"
+             for g in a[:-1] for p in braces(g) for m in a[-1:]]
+    modes += [(a[-1], k["mode"]) for n, a, k in calls if "mode" in k]
+    assert {p: m for p, m in modes if m & 0o6000} == {
+        "%(bindir)s/" + p: m for p, m in SETUID[name].items()}
+
+
+def pamd(package):
+    """{file: [(type, control, module, arguments)]} of a package's PAM files."""
+    d = os.path.join(HERE, "recipes", package)
+    out = {}
+    for f in sorted(os.listdir(d)):
+        if f.endswith(".pamd"):
+            with open(os.path.join(d, f)) as g:
+                rules = [l.split() for l in g if l.strip() and l[0] != "#"]
+            out[f[:-5]] = [(r[0].lstrip("-"), r[1], r[2], r[3:]) for r in rules]
+    return out
+
+
+def test_pam_refuses_what_no_rule_allows():
+    files = pamd("pam")
+    assert {(t, c, m) for t, c, m, _ in files["other"]} == {
+        (t, "required", "pam_deny.so")
+        for t in ("auth", "account", "password", "session")}
+    for f in ("system-auth", "password-auth"):
+        for kind in ("auth", "password"):
+            rules = [r for r in files[f] if r[0] == kind]
+            assert rules[-1][1:3] == ("required", "pam_deny.so"), f
+            # the password is the only thing that is enough by itself
+            assert [r[2] for r in rules if r[1] == "sufficient"] == ["pam_unix.so"]
+
+
+@pytest.mark.parametrize("name", LOGIN)
+def test_pam_files_name_no_module_or_file_that_left_the_image(name):
+    # authselect's files, and the modules of an SELinux or audit build
+    gone = {"config-util", "fingerprint-auth", "smartcard-auth", "pam_selinux.so",
+            "pam_sepermit.so", "pam_tty_audit.so", "pam_chroot.so",
+            "pam_postgresok.so"}
+    assert not gone & {m for rules in pamd(name).values() for _, _, m, _ in rules}
+
+
+def test_the_shared_rules_need_no_module_of_another_package():
+    # pam_pwquality wants a dictionary that the image has not: nobody but root
+    # could change a password
+    own = {"pam_env.so", "pam_faildelay.so", "pam_unix.so", "pam_deny.so",
+           "pam_keyinit.so", "pam_limits.so"}
+    with open(os.path.join(HERE, "recipes", "pam", "system-auth.pamd")) as f:
+        lines = f.read().splitlines()
+    # "-": may be missing
+    assert [l for l in lines if l.startswith("-")] == [
+        "-session   optional     pam_systemd.so"]
+    for f in ("system-auth", "password-auth"):
+        rules = pamd("pam")[f]
+        assert {m for _, _, m, _ in rules} == own | {"pam_systemd.so"}
+        change, = [a for t, _, m, a in rules
+                   if (t, m) == ("password", "pam_unix.so")]
+        assert change == ["yescrypt", "shadow", "nullok", "minlen=8"]
+
+
+def test_only_root_may_skip_the_password_of_su():
+    assert [r[2] for r in pamd("util-linux")["su"]
+            if r[0] == "auth" and r[1] == "sufficient"] == ["pam_rootok.so"]
+    # sudo asks for the user's password by the rules every service shares
+    assert not [r for rules in pamd("sudo").values() for r in rules
+                if r[0] == "auth" and r[1] == "sufficient"]
+
+
+def test_root_cannot_log_in_over_ssh_with_a_password():
+    with open(os.path.join(HERE, "recipes", "openssh", "warren-sshd.conf")) as f:
+        conf = dict(l.split(None, 1) for l in f.read().splitlines()
+                    if l.strip() and l[0] != "#")
+    assert conf["PermitRootLogin"] == "prohibit-password"
+    # through PAM this one would take a password from root all the same
+    assert conf["KbdInteractiveAuthentication"] == "no"
+    assert conf["UsePAM"] == "yes"
+    _, _, calls = recorded_setup(load_recipe("openssh"))
+    # sshd takes the first value it finds: ours come before the defaults
+    assert [a for n, a, _ in calls if n == "Run" and "cat " in a[0]] == [
+        ("cat warren-sshd.conf sshd_config.out > "
+         "%(destdir)s%(sysconfdir)s/ssh/sshd_config",)]
+    assert "install-nokeys" in str([k for n, _, k in calls if n == "MakeInstall"])
+
+
+def test_nothing_of_the_tests_of_openssh_is_installed():
+    _, _, calls = recorded_setup(load_recipe("openssh"))
+    assert not [a for n, a, _ in calls if n == "Install"
+                and ("test" in a[0] or a[0].endswith((".so", ".sh")))]
+
+
+def test_the_unit_tests_of_shadow_cannot_be_left_out_in_silence():
+    runs = [a[0] for n, a, _ in recorded_setup(load_recipe("shadow-utils"))[2]
+            if n == "Run"]
+    at = next(i for i, r in enumerate(runs) if "make check" in r)
+    assert runs[at + 1] == \
+        'grep -q "^# TOTAL: [1-9]" tests/unit/test-suite.log'
+
+
+def test_only_these_tests_of_util_linux_are_left_out():
+    run, = [a[0] for n, a, _ in recorded_setup(load_recipe("util-linux"))[2]
+            if n == "Run" and "tests/run.sh" in a[0]]
+    assert re.search('--exclude="([^"]*)"', run)[1].split() == [
+        "lsblk/lsblk", "setarch/setarch", "lsfd/mkfds-eventpoll",
+        "lsfd/column-xmode", "lsfd/option-hyperlink"]
+
+
+def test_e2scrub_is_not_installed():
+    _, _, calls = recorded_setup(load_recipe("e2fsprogs"))
+    gone = [a[0] for n, a, _ in calls if n == "Remove" and "scrub" in a[0]]
+    assert len(gone) == 4

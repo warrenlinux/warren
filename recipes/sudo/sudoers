@@ -1,0 +1,18 @@
+# Who may run what as whom.  Edit this file with visudo; see sudoers(5).
+Defaults    !visiblepw
+Defaults    always_set_home
+Defaults    match_group_by_gid
+Defaults    always_query_group_plugin
+Defaults    env_reset
+Defaults    env_keep = "COLORS DISPLAY HOSTNAME HISTSIZE LS_COLORS"
+Defaults    env_keep += "MAIL USERNAME LANG LC_ADDRESS LC_CTYPE LC_COLLATE"
+Defaults    env_keep += "LC_IDENTIFICATION LC_MEASUREMENT LC_MESSAGES LC_MONETARY"
+Defaults    env_keep += "LC_NAME LC_NUMERIC LC_PAPER LC_TELEPHONE LC_TIME LC_ALL"
+Defaults    env_keep += "LANGUAGE LINGUAS XAUTHORITY"
+Defaults    secure_path = /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+
+root        ALL=(ALL)       ALL
+%wheel      ALL=(ALL)       ALL
+
+# files of packages and of the administrator, also edited with visudo -f
+@includedir /etc/sudoers.d

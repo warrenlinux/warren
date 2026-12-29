@@ -1,0 +1,12 @@
+#%PAM-1.0
+# systemd's file without pam_selinux.so, which it requires and which is not
+# built here.  /etc/pam.d comes before /usr/lib/pam.d.
+-account   sufficient   pam_systemd_home.so
+account    sufficient   pam_unix.so no_pass_expiry
+account    include      system-auth
+session    required     pam_loginuid.so
+session    optional     pam_keyinit.so force revoke
+session    required     pam_namespace.so
+-session   optional     pam_systemd_home.so
+session    optional     pam_umask.so silent
+session    include      system-auth

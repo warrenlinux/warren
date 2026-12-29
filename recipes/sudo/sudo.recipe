@@ -1,0 +1,171 @@
+# sudo, built from the upstream release tarball.  Not generated: written by hand
+# for Warren, tracked by hand.
+#
+# Source: sudo-1.9.17p2.tar.gz from www.sudo.ws, the version of Fedora 45.
+# The SHA-256 below was computed from the download; it is the same
+# file as the one in Fedora's source package.
+# Conary's source actions have no SHA-256 keyword, so the recipe checks the
+# pinned hash itself, before the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: Fedora's five: four security fixes (CVE-2026-35535, CVE-2026-96512,
+# CVE-2026-150135, CVE-2026-149763) and OpenSSL 4.0.
+# Without LDAP, SSSD, Python, the log server and mail.
+
+
+class Sudo(CPackageRecipe):
+    name = 'sudo'
+    version = '1.9.17p2'
+    sha256 = '4a38a1ab3adb1199257edc2a7c4a2bd714665eb605b04368843b06dada2cfcfb'
+
+    fedora_commit = '43462f3e6cfca42ded5082bdbf2d85fe7a60eeca'
+    # (file, SHA-256, patch -p level), in the order they are applied
+    fedora_patches = [
+        ('0001-cve-2026-35535.patch',
+         '92e5e9d5bb75f2baca0fe91fa4eacd3133b23db9ebaccf80314715618d6408f5', 1),
+        ('0002-Fix-OpenSSL-4.0-compatibility.patch',
+         '4e7d44f0a75d8b82fe3a51f88347dfb42f488169985d249a68f39801691a22ab', 1),
+        ('0003-cve-2026-96512.patch',
+         'cd19a2704f51bec28104615abfd1fbf95604c681ae2ab55e7b250cdb6451f62c', 1),
+        ('0004-cve-2026-150135.patch',
+         '0bbeec570b62df1bc81e191c3f738463990a91363ca9ab39236bb9dfe8bfd597', 1),
+        ('0005-cve-2026-149763.patch',
+         'b959ef58eedc41f5e3b0f3603c143eb37a7bc1d5ae88a5cf10ff0c9392cb3dcd', 1),
+    ]
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'sudo-i.pamd':
+            '268616ef041372c9cdc170df1b4deea85cbf67928b17451759bfd24ac689b803',
+        'sudo.pamd':
+            'fb766aab394fc417c72f07365ea29f9ba65bb101991293a14a6e81aed6202f77',
+        'sudoers':
+            '1d2c283a7b3ea0d035b5e5b3f0242d9158461a65eddd77378c4760de10ad0264',
+    }
+
+    file_origins = {
+        'sudo-i.pamd': 'Warren',
+        'sudo.pamd': 'Warren',
+        'sudoers': 'Warren',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'patch:runtime',
+        'pkgconf:runtime',
+        'pam:lib',
+        'pam:devel',
+        'pam:devellib',
+        'openssl:lib',
+        'openssl:devel',
+        'openssl:devellib',
+        'zlib-ng-compat:lib',
+        'zlib-ng-compat:devel',
+        'zlib-ng-compat:devellib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+    if Use.selinux:
+        buildRequires += ['libselinux:devel', 'libselinux:devellib']
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.fedora_commit = r.fedora_commit
+        r.macros.sums = ''.join(
+            '%s  %s\\n' % (h, f) for f, h in
+            [(f, h) for f, h, _ in r.fedora_patches] +
+            sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://www.sudo.ws/dist/'
+                    'sudo-%(version)s.tar.gz')
+        for f, _, _ in r.fedora_patches:
+            r.addSource('https://src.fedoraproject.org/rpms/sudo/raw/'
+                        '%(fedora_commit)s/f/' + f)
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  sudo-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf sudo-%(version)s.tar.gz --strip-components=1')
+        for f, _, level in r.fedora_patches:
+            r.Run('patch -p%d -i %s' % (level, f))
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.macros.selinux = '--with-selinux' if Use.selinux else '--without-selinux'
+        # the copy of zlib in the tarball
+        r.Run('rm -r lib/zlib')
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu --sbindir=%(bindir)s '
+                    '--libexecdir=%(libexecdir)s --with-rundir=/run/sudo '
+                    '--with-vardir=%(localstatedir)s/db/sudo '
+                    '--enable-tmpfiles.d=%(prefix)s/lib/tmpfiles.d '
+                    '--enable-openssl --enable-zlib=system --disable-log-server '
+                    '--disable-intercept --disable-python --with-pam '
+                    '--with-pam-login --with-logging=syslog --with-logfac=authpriv '
+                    '--with-editor=%(bindir)s/vi --with-env-editor '
+                    '--with-tty-tickets --without-sendmail --without-ldap '
+                    '--without-sssd --without-linux-audit '
+                    "--with-passprompt='[sudo] password for %%p: ' %(selinux)s")
+        r.Run('make -j8')
+        r.Run('make check')
+        r.MakeInstall('install_uid=$(id -u)', 'install_gid=$(id -g)',
+                      'sudoers_uid=$(id -u)', 'sudoers_gid=$(id -g)')
+        r.Remove('%(sysconfdir)s/sudoers.dist')
+        # NonBinariesInBindirs wants the plugins executable
+        r.SetModes('%(libexecdir)s/sudo/*.so', 0o755)
+        r.Remove('%(datadir)s/examples', recursive=True)
+        r.Install('sudoers', '%(sysconfdir)s/sudoers', mode=0o440)
+        # the policy file is valid
+        r.Run('plugins/sudoers/visudo -c -f sudoers')
+        for f in ('sudo', 'sudo-i'):
+            r.Install(f + '.pamd', '%(sysconfdir)s/pam.d/' + f, mode=0o644)
+        r.MakeDirs('%(sysconfdir)s/sudoers.d', mode=0o750)
+        r.MakeDirs('%(localstatedir)s/db/sudo/lectured', mode=0o700)
+        r.SetModes('%(localstatedir)s/db/sudo', 0o700)
+        # tmpfiles.d makes it
+        r.Run('rm -rf %(destdir)s/run')
+        # setuid root; Fedora has 4111, but the cook must read the file
+        r.SetModes('%(bindir)s/sudo', 0o4511)
+        # named, so that warren-tag-handlers and systemd are not needed here
+        r.TagSpec('tmpfiles', r'%(prefix)s/lib/tmpfiles\.d/sudo\.conf')
+        # required by capsules of the image
+        r.Provides('rpm: sudo', '%(bindir)s/sudo')
+        if not Use.selinux:
+            r.Run('! readelf -d $(find %(destdir)s -type f -name "*.so*" -o '
+                  '-type f -perm /111) 2>/dev/null | '
+                  'grep -E "NEEDED.*lib(selinux|audit)[.]"')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

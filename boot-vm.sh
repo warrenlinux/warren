@@ -26,6 +26,8 @@
 #                      failed unit in the selftest's line
 #   BOOT_SERVICE_CHECK (0)  1, lima only: run lib/service-check-guest.sh in the
 #                      guest; its output goes to WORK/boot-lima-services.log
+#   BOOT_LOGIN_CHECK (0)    1, lima only: run lib/login-check-guest.sh, who can
+#                      log in and what is setuid; WORK/boot-lima-login.log
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -48,6 +50,8 @@ fi
 LIMACTL=${LIMACTL:-limactl}
 # the checks of lib/service-check-guest.sh, in order
 SERVICE_CHECKS="system-running failed-units active enabled chronyd-user tracking chrony-files test-service journal first-boot"
+# the checks of lib/login-check-guest.sh, in order
+LOGIN_CHECKS="setuid-programs pam-files sshd-service cloud-user accounts ssh-key ssh-password ssh-root sudo-password su-password console-login user-namespace change-password"
 
 usage() { echo "usage: $0 qemu|lima IMAGE" >&2; exit 2; }
 die() { echo "boot-vm: $*" >&2; exit 1; }
@@ -68,11 +72,13 @@ IMAGE=$(cd "$(dirname "$IMAGE")" && pwd)/$(basename "$IMAGE")
 mkdir -p "$WORK"
 WORK=$(cd "$WORK" && pwd)
 
-case ${BOOT_SERVICE_CHECK:-0} in
-0) ;;
-1) [ "$runner" = lima ] || die "BOOT_SERVICE_CHECK needs the lima runner" ;;
-*) die "BOOT_SERVICE_CHECK must be 0 or 1" ;;
-esac
+for option in BOOT_SERVICE_CHECK BOOT_LOGIN_CHECK; do
+    case ${!option:-0} in
+    0) ;;
+    1) [ "$runner" = lima ] || die "$option needs the lima runner" ;;
+    *) die "$option must be 0 or 1" ;;
+    esac
+done
 extra=0
 if [ -n "${BOOT_EXTRAS:-}" ]; then
     [ -s "$BOOT_EXTRAS" ] || die "no extras file $BOOT_EXTRAS"
@@ -241,24 +247,32 @@ run_lima() {
     # still up: the selftest did not power the guest off
     "$LIMACTL" shell "$name" true || { say "guest not reachable after the selftest"; return 1; }
     if [ "${BOOT_SERVICE_CHECK:-0}" = 1 ]; then
-        service_check || return 1
+        # shellcheck disable=SC2086 # the check names are words
+        guest_check service services $SERVICE_CHECKS || return 1
+    fi
+    if [ "${BOOT_LOGIN_CHECK:-0}" = 1 ]; then
+        # shellcheck disable=SC2086
+        guest_check login login $LOGIN_CHECKS || return 1
     fi
     copy_serial "$lima_dir" "$log"
     check_started "$log"
 }
 
-# the services in the running guest; the guest script reuses the check helpers
-# of the live update one
-service_check() {
-    local services=$WORK/boot-lima-services.log status=0
-    GUEST=/var/tmp/service-check
-    send "$HERE/lib/live-updates-guest.sh" live-updates-guest.sh &&
-        send "$HERE/lib/service-check-guest.sh" guest.sh ||
-        { say "copying the guest scripts failed"; return 1; }
-    guest bash "$GUEST/guest.sh" > "$services" 2>&1 || status=$?
-    cat "$services"
-    # shellcheck disable=SC2086 # the check names are words
-    evaluate "$services" services "$status" $SERVICE_CHECKS
+# guest_check NAME PHASE CHECK...: run lib/NAME-check-guest.sh in the running
+# guest and judge it; it reuses the check helpers of the live update script
+guest_check() {
+    local which=$1 phase=$2 status=0
+    local results=$WORK/boot-lima-$phase.log
+    shift 2
+    GUEST=/var/tmp/$which-check
+    if ! send "$HERE/lib/live-updates-guest.sh" live-updates-guest.sh ||
+        ! send "$HERE/lib/$which-check-guest.sh" guest.sh; then
+        say "copying the guest scripts failed"
+        return 1
+    fi
+    guest bash "$GUEST/guest.sh" > "$results" 2>&1 || status=$?
+    cat "$results"
+    evaluate "$results" "$phase" "$status" "$@"
 }
 
 case $runner in

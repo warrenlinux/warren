@@ -4,7 +4,8 @@
 #   PACKAGE COMPONENT[,COMPONENT...] CAPSULE [CAPSULE...]
 #
 # group-bootstrap (commit-group.sh) installs only the named components of
-# PACKAGE, at its latest version on the label, and leaves the capsules out.
+# PACKAGE, at its latest version on the label, and leaves the capsules out.  "-"
+# in place of the capsules is a package that Fedora has not: it is added.
 # Development files, compilers and debug information stay out of the image.
 glibc           runtime,lib,config,data,locale  glibc glibc-common glibc-minimal-langpack
 gcc             lib,data                        libgcc libstdc++ libgomp
@@ -51,3 +52,11 @@ coreutils       runtime,locale                  coreutils coreutils-common
 iproute         runtime,data                    iproute
 kmod            runtime,lib,data                kmod kmod-libs
 procps-ng       runtime,lib,locale              procps-ng
+pam             runtime,lib,config              pam pam-libs authselect authselect-libs
+util-linux      runtime,lib,config,locale       util-linux util-linux-core libblkid libmount libuuid libfdisk libsmartcols liblastlog2
+e2fsprogs       runtime,lib,config,data,locale  e2fsprogs e2fsprogs-libs libss libcom_err
+shadow-utils    runtime,lib,config,locale       shadow-utils
+sudo            runtime,lib,config,locale       sudo
+openssh         runtime,lib,config,data         openssh openssh-server
+# creates the users of our packages and applies the presets of their units
+warren-tag-handlers  runtime,lib                -

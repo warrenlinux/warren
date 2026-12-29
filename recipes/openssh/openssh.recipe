@@ -1,0 +1,186 @@
+# OpenSSH, built from the upstream release tarball.  Not generated: written by hand
+# for Warren, tracked by hand.
+#
+# Source: openssh-10.7p2.tar.gz from cdn.openbsd.org, newer than the 10.6p1 of
+# Fedora 45 for its security fixes.
+# The SHA-256 below was computed from the download; its signature
+# was checked once (key 7168B983815A5EEF59A4ADFD2A3F414E736060BA).
+# Conary's source actions have no SHA-256 keyword, so the recipe checks the
+# pinned hash itself, before the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none of Fedora's 53, which are for GSSAPI, FIPS, SELinux, audit and the
+# system-wide crypto policy: sshd uses upstream's own lists of algorithms.
+# Without Kerberos and USB security keys on the client side; the server accepts
+# such keys.
+
+
+class Openssh(CPackageRecipe):
+    name = 'openssh'
+    version = '10.7p2'
+    sha256 = '16f91007ae0b9730bafaa2d5f2ecf085e03e815d2c4283c325b4bfbb20d12460'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'run-tests.sh':
+            'dc7109fca62b7b8167f7fe88c3d0fb9d35e00b77d49ea5d14a9c9a84197c1ad0',
+        'sshd-keygen.target':
+            '80726a17053e12bb2d2efa956c1a50e262671ad2f20471db041f6bdee8c5f027',
+        'sshd-keygen@.service':
+            'd0e405b55cf8ff55289612dc9df58b343e9f6317970722eebbba47fc0ac176c8',
+        'sshd.pamd':
+            'f15b5e1f2f66b9dfeb86df44db9260d353416481f3ea96901e12f121e9920d1f',
+        'sshd.service':
+            'a135e310b3294af929f56f773b44374b5f393e37ec9b9269dd8143de315d89df',
+        'sshd.socket':
+            '692c0daa44d733a5db3d604cceba0d9cecf8b06f83585f0d6185cf29bfda3207',
+        'sshd.sysusers':
+            '54d0af645f0a1c62c0d384cd4e5775360a96f7168228814a23a1c914c4d79fbc',
+        'sshd@.service':
+            '1de34bd0a7989e3e6b602efb4cbd0db29f7f686078f6cb80ebbd47333038b4dc',
+        'testshell.c':
+            '23120cf1aa3ae907a22d245abf97922ceb54cc2fc5166996435bb8753bc4fa9b',
+        'warren-sshd.conf':
+            '9e27599ebd7234ba00495649ac0039427150cfaf380a41c8daa198686a1bdcda',
+    }
+
+    file_origins = {
+        'sshd-keygen.target': 'Warren',
+        'sshd-keygen@.service': 'Warren',
+        'sshd.pamd': 'Warren',
+        'sshd.service': 'Warren',
+        'sshd.socket': 'Warren',
+        'sshd.sysusers': 'Warren',
+        'sshd@.service': 'Warren',
+        'warren-sshd.conf': 'Warren',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'pkgconf:runtime',
+        'openssl:runtime',
+        'pam:lib',
+        'pam:devel',
+        'pam:devellib',
+        'openssl:lib',
+        'openssl:devel',
+        'openssl:devellib',
+        'zlib-ng-compat:lib',
+        'zlib-ng-compat:devel',
+        'zlib-ng-compat:devellib',
+        'libxcrypt:lib',
+        'libxcrypt:devel',
+        'libxcrypt:devellib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+    if Use.selinux:
+        buildRequires += ['libselinux:devel', 'libselinux:devellib']
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/'
+                    'openssh-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  openssh-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf openssh-%(version)s.tar.gz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.macros.selinux = '--with-selinux' if Use.selinux else '--without-selinux'
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu --sbindir=%(bindir)s '
+                    '--sysconfdir=%(sysconfdir)s/ssh '
+                    '--libexecdir=%(libexecdir)s/openssh '
+                    '--with-default-path=/usr/local/bin:/usr/bin '
+                    '--with-superuser-path=/usr/local/bin:/usr/bin '
+                    '--with-privsep-path=%(datadir)s/empty.sshd '
+                    '--with-pid-dir=/run --with-mantype=doc --disable-strip '
+                    '--with-ipaddr-display --with-pie --with-pam '
+                    '--with-sandbox=seccomp_filter --without-audit '
+                    '--without-kerberos5 --without-libedit '
+                    '--without-security-key-builtin %(selinux)s')
+        r.Run('make -j8')
+        r.Run('grep -q "^#define SANDBOX_SECCOMP_FILTER 1" config.h && '
+              'grep -q "^#define USE_PAM 1" config.h')
+        # sshd wants a login shell and a home directory, and the build user has
+        # neither: a preloaded library for the tests alone names some
+        r.Run('mkdir -m 0700 testhome && gcc -shared -fPIC -O2 '
+              "-DTESTHOME='\"%(builddir)s/testhome\"' "
+              '-o testshell.so testshell.c')
+        r.Run('make -j8 regress-binaries regress-unit-binaries && '
+              'export LD_PRELOAD=%(builddir)s/testshell.so '
+              'TEST_SSH_SSHD_ENV=LD_PRELOAD=%(builddir)s/testshell.so '
+              'HOME=%(builddir)s/testhome TEST_SSH_UNSAFE_PERMISSIONS=1 && '
+              'make file-tests unit interop-tests extra-tests && '
+              'bash run-tests.sh')
+        r.MakeInstall(installtarget='install-nokeys')
+        # for host-based logins, which are off; it would have to be setuid root
+        r.Remove('%(libexecdir)s/openssh/ssh-keysign')
+        r.Remove('%(mandir)s/man8/ssh-keysign.8')
+        r.Run('cat warren-sshd.conf sshd_config.out > '
+              '%(destdir)s%(sysconfdir)s/ssh/sshd_config')
+        r.SetModes('%(sysconfdir)s/ssh/sshd_config', 0o600)
+        r.MakeDirs('%(sysconfdir)s/ssh/sshd_config.d', mode=0o700)
+        r.SetModes('%(datadir)s/empty.sshd', 0o711)
+        if Use.selinux:
+            # the context of the session, around the login uid
+            r.Run("sed -i 's/^session.*pam_loginuid.so$/session    required     "
+                  "pam_selinux.so close\\n&\\nsession    required     "
+                  "pam_selinux.so open/' sshd.pamd && "
+                  "grep -c pam_selinux.so sshd.pamd")
+        r.Install('sshd.pamd', '%(sysconfdir)s/pam.d/sshd', mode=0o644)
+        r.Install('sshd.sysusers', '%(prefix)s/lib/sysusers.d/openssh-server.conf', mode=0o644)
+        for f in ('sshd.service', 'sshd@.service', 'sshd.socket',
+                  'sshd-keygen.target', 'sshd-keygen@.service'):
+            r.Install(f, '%(prefix)s/lib/systemd/system/', mode=0o644)
+        # named, so that warren-tag-handlers and systemd are not needed here
+        r.TagSpec('sysusers', r'%(prefix)s/lib/sysusers\.d/.*\.conf')
+        r.TagSpec('units', '%(prefix)s/lib/systemd/system/.*')
+        r.TagSpec('unit-program', '%(bindir)s/sshd')
+        # required by capsules of the image
+        r.Provides('rpm: openssh-server', '%(bindir)s/sshd')
+        if not Use.selinux:
+            r.Run('! readelf -d $(find %(destdir)s -type f -name "*.so*" -o '
+                  '-type f -perm /111) 2>/dev/null | '
+                  'grep -E "NEEDED.*lib(selinux|audit)[.]"')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

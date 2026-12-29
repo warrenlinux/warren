@@ -363,9 +363,21 @@ def test_the_image_source_list_is_read():
         ("zlib-ng-compat", ["lib"], ["zlib-ng-compat"])]
 
 
+def test_a_package_can_replace_no_capsule():
+    listed = group_state.read_image_sources(LIST + "handlers runtime,lib -\n")
+    assert listed[-1] == ("handlers", ["runtime", "lib"], [])
+    new = group_state.Source("handlers", ["runtime", "lib"], [], "1.0-1-1")
+    before, after = (
+        {n: v for n, v, _ in group_state.members(ENTRIES, CONARY, LABEL, s)}
+        for s in (SRC, SRC + [new]))
+    assert after == {**before, "handlers": ONE + "/1.0-1-1"}
+
+
 @pytest.mark.parametrize("line", [
     "", "# only a comment", "glibc", "glibc lib", "glibc lib, glibc", "glibc li'b glibc",
     "glibc lib glib'c", "gl:ibc lib glibc", "glibc lib glibc glibc",
+    "glibc lib - glibc", "glibc lib glibc -", "glibc lib - -",
+    "a lib -\na lib -",
     "gmp lib gmp\ngmp lib mpfr", "gmp lib gmp\nmpfr lib gmp"])
 def test_a_bad_image_source_list_is_refused(line):
     with pytest.raises(ValueError):
@@ -399,7 +411,13 @@ def test_the_tracked_list_leaves_development_files_out():
         "elfutils": ["elfutils-libelf", "elfutils-libs"],
         "openssl": ["openssl", "openssl-libs"], "json-c": ["json-c"],
         "coreutils": ["coreutils", "coreutils-common"],
-        "kmod": ["kmod", "kmod-libs"], **{n: [n] for n in TOOLS}}
+        "kmod": ["kmod", "kmod-libs"], **{n: [n] for n in TOOLS},
+        "pam": ["pam", "pam-libs", "authselect", "authselect-libs"],
+        "util-linux": ["util-linux", "util-linux-core", "libblkid", "libmount",
+                       "libuuid", "libfdisk", "libsmartcols", "liblastlog2"],
+        "e2fsprogs": ["e2fsprogs", "e2fsprogs-libs", "libss", "libcom_err"],
+        "shadow-utils": ["shadow-utils"], "sudo": ["sudo"],
+        "openssh": ["openssh", "openssh-server"], "warren-tag-handlers": []}
     # gcc:runtime is the compiler
     assert "runtime" not in listed["gcc"][0]
     # /bin/sh is promised by a component of its own
@@ -408,6 +426,9 @@ def test_the_tracked_list_leaves_development_files_out():
         assert ("runtime" if name in TOOLS + ["coreutils", "kmod"]
                 else "lib") in comps
         assert not {"devel", "devellib", "debuginfo"} & set(comps)
+    # the settings, PAM's files among them, are in :config
+    for name in ("pam", "util-linux", "shadow-utils", "sudo", "openssh"):
+        assert {"runtime", "lib", "config"} <= set(listed[name][0])
 
 
 def test_our_package_replaces_its_capsules():

@@ -48,21 +48,24 @@ Warren is a proof of concept. There is nothing to download or install yet.
 What works, on aarch64:
 
 - Conary and rMake, its build service, run on Python 3.
-- 68 packages are built from source with rMake, each in a clean chroot. They
+- 74 packages are built from source with rMake, each in a clean chroot. They
   are the toolchain (gcc, glibc, binutils and the libraries gcc needs), 17
   build tools such as perl, make, cmake and meson, 26 base libraries such as
   xz, zstd, sqlite and OpenSSL, the shell and 13 core tools such as coreutils,
-  grep and sed, and zlib-ng-compat, chrony and Warren's own service handlers.
+  grep and sed, the disk and login programs (PAM, util-linux, e2fsprogs,
+  shadow-utils, sudo and OpenSSH), and zlib-ng-compat, chrony and Warren's own
+  service handlers.
 - The toolchain builds itself. The compiler that builds the other packages was
   built by an earlier Warren compiler. Upstream's test suites run during the
   build. The results and the tests that do not run are in
   [docs/build-notes.md](docs/build-notes.md).
-- `group-bootstrap` installs a complete system into an empty root: 165 Fedora 45
-  RPMs, wrapped as Conary packages ("capsules"), 45 of our own packages in place
-  of Fedora's (glibc, the gcc libraries, base libraries, the shell and the core
-  tools), and Conary.
+- `group-bootstrap` installs a complete system into an empty root: 145 Fedora 45
+  RPMs, wrapped as Conary packages ("capsules"), 52 of our own packages (glibc,
+  the gcc libraries, base libraries, the shell, the core tools, the disk and
+  login programs, and the service handlers), and Conary.
 - The disk image made from that root boots under QEMU and Lima and checks its
-  own package count.
+  own package count. Logins with a key and with a password, `sudo`, `su` and the
+  list of setuid programs are tested in the booted image.
 - Packages can add users, directories and systemd services. Updates and
   removals of a service are tested on a running system.
 - The repository server runs in a VM with PostgreSQL, gunicorn and nginx, over
@@ -76,10 +79,10 @@ What is missing:
   `repo.warrenlinux.org`, but no server answers there yet.
 - Packages are not signed.
 - There is no x86_64 build.
-- Most of the image is still Fedora's binaries. The login programs are the next
-  to be built from source.
-- The packages built so far have no SELinux support. Six of the core tools have
-  it as a build option, which is off.
+- Most of the image is still Fedora's binaries. Its base files, such as the
+  release and time zone files, are the next to be replaced.
+- The packages built so far have no SELinux support. Eleven of them have it as a
+  build option, which is off.
 
 ## Build it
 
