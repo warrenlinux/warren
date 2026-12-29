@@ -24,6 +24,8 @@ CMAKE = {"cmake", "cmake-data", "cmake-filesystem", "emacs-filesystem",
 GXX = {"gcc-c++", "libstdc++-devel"}
 # the libraries chronyd is linked to, whose runtime capsules are on fc45
 CHRONY = {"libcap-devel": "libcap", "libseccomp-devel": "libseccomp"}
+# libsystemd, for ps, w and uptime
+PROCPS = {"systemd-devel": "systemd-libs"}
 
 
 @pytest.fixture(scope="module")
@@ -34,8 +36,8 @@ def entries():
 def test_exactly_the_toolchain_and_the_build_requirements_of_packages(entries):
     names = [e.name for e in entries]
     assert names == sorted(names)
-    assert set(names) == TOOLCHAIN | CMAKE | GXX | set(CHRONY)
-    assert len(names) == 29
+    assert set(names) == TOOLCHAIN | CMAKE | GXX | set(CHRONY) | set(PROCPS)
+    assert len(names) == 30
 
 
 def test_every_line_is_pinned(entries):
@@ -56,7 +58,7 @@ def test_gxx_is_the_build_of_the_gcc_capsule(entries):
 
 
 @pytest.mark.parametrize("devel_name,runtime_name", sorted(
-    dict(CHRONY, **{"glibc-devel": "glibc"}).items()))
+    dict(CHRONY, **PROCPS, **{"glibc-devel": "glibc"}).items()))
 def test_a_devel_capsule_is_the_build_of_its_runtime_capsule(
         entries, devel_name, runtime_name):
     """work/manifest.tsv is the fetch result the runtime label is committed

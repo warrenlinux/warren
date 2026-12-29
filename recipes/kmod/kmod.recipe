@@ -1,0 +1,109 @@
+# kmod, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: kmod-34.2.tar.xz from www.kernel.org, the version of Fedora 45.
+# The SHA-256 below was computed from the download; it is the same file as the
+# one in Fedora's source package.  Conary's source actions have no SHA-256
+# keyword, so the recipe checks the pinned hash itself, before the tarball is
+# extracted; a mismatch fails the cook.
+#
+# Patches: none.  The manual pages need scdoc and are left out.
+
+
+class Kmod(CPackageRecipe):
+    name = 'kmod'
+    version = '34.2'
+    sha256 = '5a5d5073070cc7e0c7a7a3c6ec2a0e1780850c8b47b3e3892226b93ffcb9cb54'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'pkgconf:runtime',
+        'xz:lib',
+        'xz:devel',
+        'xz:devellib',
+        'zlib-ng-compat:lib',
+        'zlib-ng-compat:devel',
+        'zlib-ng-compat:devellib',
+        'zstd:lib',
+        'zstd:devel',
+        'zstd:devellib',
+        'openssl:lib',
+        'openssl:devel',
+        'openssl:devellib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'xz:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://www.kernel.org/pub/linux/utils/kernel/kmod/'
+                    'kmod-%(version)s.tar.xz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  kmod-%(version)s.tar.xz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xJf kmod-%(version)s.tar.xz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu '
+                    '--sbindir=%(bindir)s --with-openssl --with-zlib '
+                    '--with-xz --with-zstd --disable-manpages')
+        r.Run('make -j8 V=1')
+        # The other tests load modules that are built with the files of a kernel,
+        # which no label has.
+        r.Run('cp -r testsuite/rootfs-pristine testsuite/rootfs && '
+              'for t in array hash list strbuf; do '
+              'make testsuite/test-$t && ./testsuite/test-$t || exit 1; done')
+        r.MakeInstall()
+        r.Run('mkdir -p %(destdir)s%(sysconfdir)s/{depmod,modprobe}.d '
+              '%(destdir)s%(prefix)s/lib/modprobe.d')
+        # required by capsules of the image
+        r.Provides('rpm: kmod', '%(bindir)s/kmod')
+        # systemd-udev loads the library at run time and names it as an rpm
+        r.Provides('rpm: libkmod.so.2[64bit]', r'%(libdir)s/libkmod\.so\.2\..*')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

@@ -1,16 +1,12 @@
-Installing blocks of the build root of json-c, STAGE=3, 2026-12-29: the final
-toolchain and the libraries built so far from :1, the rest from Fedora.  Edited in
-one place: json-c is the package this job built, in place of the capsule.
-[2026-12-29 09:23:22] installing 1 of 10:
+Installing blocks of the build root of kmod, STAGE=3, 2026-12-29: the final
+toolchain, the libraries and the shell and core tools from :1, the rest from
+Fedora.
+[2026-12-29 12:33:30] installing 1 of 16:
     conary-policy=repo.warrenlinux.org@warren:tools/1.4_gita0de5ec8c169-1-1
     conary-policy:lib=repo.warrenlinux.org@warren:tools/1.4_gita0de5ec8c169-1-1
-[2026-12-29 09:23:22] installing 2 of 10:
-    coreutils-common=localhost@bootstrap:fc45/9.11-1-1
-    coreutils-common:rpm=localhost@bootstrap:fc45/9.11-1-1
+[2026-12-29 12:33:31] installing 2 of 16:
     fedora-release-identity-basic=localhost@bootstrap:fc45/45-1-1
     fedora-release-identity-basic:rpm=localhost@bootstrap:fc45/45-1-1
-    gnulib-l10n=localhost@bootstrap:fc45/20241231-1-1
-    gnulib-l10n:rpm=localhost@bootstrap:fc45/20241231-1-1
     libssh-config=localhost@bootstrap:fc45/0.12.2-1-1
     libssh-config:rpm=localhost@bootstrap:fc45/0.12.2-1-1
     publicsuffix-list-dafsa=localhost@bootstrap:fc45/20261213-1-1
@@ -21,39 +17,57 @@ one place: json-c is the package this job built, in place of the capsule.
     redhat-systemd-presets:rpm=localhost@bootstrap:fc45/102-1-1
     tzdata=localhost@bootstrap:fc45/2026f-1-1
     tzdata:rpm=localhost@bootstrap:fc45/2026f-1-1
-[2026-12-29 09:23:23] installing 3 of 10:
+[2026-12-29 12:33:31] installing 3 of 16:
     acl=repo.warrenlinux.org@warren:1/2.4.0-1-1
     acl:lib=repo.warrenlinux.org@warren:1/2.4.0-1-1
     attr=repo.warrenlinux.org@warren:1/2.6.0-1-1
     attr:config=repo.warrenlinux.org@warren:1/2.6.0-1-1
     attr:lib=repo.warrenlinux.org@warren:1/2.6.0-1-1
+    bash:config=repo.warrenlinux.org@warren:1/5.3-5-1
     bzip2=repo.warrenlinux.org@warren:1/1.0.8-1-1
     bzip2:lib=repo.warrenlinux.org@warren:1/1.0.8-1-1
-    expat=repo.warrenlinux.org@warren:1/2.11.0-1-1
-    expat:lib=repo.warrenlinux.org@warren:1/2.11.0-1-1
     file:data=repo.warrenlinux.org@warren:1/5.48-1-1
+    gawk:config=repo.warrenlinux.org@warren:1/5.4.1-1-1
+    gawk:data=repo.warrenlinux.org@warren:1/5.4.1-1-1
     gcc:data=repo.warrenlinux.org@warren:1/16.2.0-1-1
     glibc:config=repo.warrenlinux.org@warren:1/2.44-1-1
     glibc:data=repo.warrenlinux.org@warren:1/2.44-1-1
     glibc:lib=repo.warrenlinux.org@warren:1/2.44-1-1
-[2026-12-29 09:23:23] installing 4 of 10:
+[2026-12-29 12:33:31] installing 4 of 16:
+    diffutils=repo.warrenlinux.org@warren:1/3.12-1-1
+    diffutils:doc=repo.warrenlinux.org@warren:1/3.12-1-1
+    diffutils:locale=repo.warrenlinux.org@warren:1/3.12-1-1
+    diffutils:runtime=repo.warrenlinux.org@warren:1/3.12-1-1
+    diffutils:supdoc=repo.warrenlinux.org@warren:1/3.12-1-1
+    expat=repo.warrenlinux.org@warren:1/2.11.0-1-1
+    expat:lib=repo.warrenlinux.org@warren:1/2.11.0-1-1
+    findutils=repo.warrenlinux.org@warren:1/4.11.0-1-1
+    findutils:doc=repo.warrenlinux.org@warren:1/4.11.0-1-1
+    findutils:locale=repo.warrenlinux.org@warren:1/4.11.0-1-1
+    findutils:runtime=repo.warrenlinux.org@warren:1/4.11.0-1-1
+    findutils:supdoc=repo.warrenlinux.org@warren:1/4.11.0-1-1
     gcc:devel=repo.warrenlinux.org@warren:1/16.2.0-1-1
     gcc:devellib=repo.warrenlinux.org@warren:1/16.2.0-1-1
     gcc:lib=repo.warrenlinux.org@warren:1/16.2.0-1-1
+[2026-12-29 12:33:32] installing 5 of 16:
     gdbm=repo.warrenlinux.org@warren:1/1.23-1-1
     gdbm:lib=repo.warrenlinux.org@warren:1/1.23-1-1
     glibc:devel=repo.warrenlinux.org@warren:1/2.44-1-1
     glibc:devellib=repo.warrenlinux.org@warren:1/2.44-1-1
     gmp=repo.warrenlinux.org@warren:1/6.3.0-1-1
     gmp:lib=repo.warrenlinux.org@warren:1/6.3.0-1-1
+    json-c=repo.warrenlinux.org@warren:1/0.18-1-1
+    json-c:lib=repo.warrenlinux.org@warren:1/0.18-1-1
     kernel-headers=repo.warrenlinux.org@warren:1-devel/7.3.3-1-1
     kernel-headers:devel=repo.warrenlinux.org@warren:1-devel/7.3.3-1-1
     keyutils:config=repo.warrenlinux.org@warren:1/1.6.3-1-1
     libcap=repo.warrenlinux.org@warren:1/2.78-1-1
     libcap:lib=repo.warrenlinux.org@warren:1/2.78-1-1
-[2026-12-29 09:23:24] installing 5 of 10:
     libffi=repo.warrenlinux.org@warren:1/3.5.2-1-1
     libffi:lib=repo.warrenlinux.org@warren:1/3.5.2-1-1
+[2026-12-29 12:33:32] installing 6 of 16:
+    gawk:devel=repo.warrenlinux.org@warren:1/5.4.1-1-1
+    gawk:lib=repo.warrenlinux.org@warren:1/5.4.1-1-1
     libmpc=repo.warrenlinux.org@warren:1-devel/1.4.1-1-1
     libmpc:lib=repo.warrenlinux.org@warren:1-devel/1.4.1-1-1
     libxcrypt=repo.warrenlinux.org@warren:1/4.5.2-1-1
@@ -67,54 +81,94 @@ one place: json-c is the package this job built, in place of the capsule.
     ncurses=repo.warrenlinux.org@warren:1/6.6-1-1
     ncurses:data=repo.warrenlinux.org@warren:1/6.6-1-1
     ncurses:lib=repo.warrenlinux.org@warren:1/6.6-1-1
-[2026-12-29 09:23:24] installing 6 of 10:
+[2026-12-29 12:33:32] installing 7 of 16:
+    bash:runtime=repo.warrenlinux.org@warren:1/5.3-5-1
+    glibc=repo.warrenlinux.org@warren:1/2.44-1-1
+    glibc:runtime=repo.warrenlinux.org@warren:1/2.44-1-1
+    gzip=repo.warrenlinux.org@warren:1/1.14-1-1
+    gzip:doc=repo.warrenlinux.org@warren:1/1.14-1-1
+    gzip:runtime=repo.warrenlinux.org@warren:1/1.14-1-1
+    gzip:supdoc=repo.warrenlinux.org@warren:1/1.14-1-1
+    keyutils=repo.warrenlinux.org@warren:1/1.6.3-1-1
+    keyutils:data=repo.warrenlinux.org@warren:1/1.6.3-1-1
+    keyutils:lib=repo.warrenlinux.org@warren:1/1.6.3-1-1
+    libtool=repo.warrenlinux.org@warren:1-devel/2.5.4-1-1
+    libtool:data=repo.warrenlinux.org@warren:1-devel/2.5.4-1-1
+    libtool:lib=repo.warrenlinux.org@warren:1-devel/2.5.4-1-1
     openssl:config=repo.warrenlinux.org@warren:1/4.0.4-1-1
-    patch=repo.warrenlinux.org@warren:1-devel/2.8.1-1-1
-    patch:runtime=repo.warrenlinux.org@warren:1-devel/2.8.1-1-1
+[2026-12-29 12:33:33] installing 8 of 16:
+    grep=repo.warrenlinux.org@warren:1/3.12-1-1
+    grep:doc=repo.warrenlinux.org@warren:1/3.12-1-1
+    grep:locale=repo.warrenlinux.org@warren:1/3.12-1-1
+    grep:runtime=repo.warrenlinux.org@warren:1/3.12-1-1
+    grep:supdoc=repo.warrenlinux.org@warren:1/3.12-1-1
     pcre2=repo.warrenlinux.org@warren:1/10.49-1-1
     pcre2:lib=repo.warrenlinux.org@warren:1/10.49-1-1
+    pkgconf=repo.warrenlinux.org@warren:1-devel/2.5.1-1-1
+    pkgconf:lib=repo.warrenlinux.org@warren:1-devel/2.5.1-1-1
+    pkgconf:runtime=repo.warrenlinux.org@warren:1-devel/2.5.1-1-1
     popt=repo.warrenlinux.org@warren:1/1.19-1-1
     popt:lib=repo.warrenlinux.org@warren:1/1.19-1-1
     readline=repo.warrenlinux.org@warren:1/8.3-1-1
     readline:lib=repo.warrenlinux.org@warren:1/8.3-1-1
+[2026-12-29 12:33:33] installing 9 of 16:
+    gawk=repo.warrenlinux.org@warren:1/5.4.1-1-1
+    gawk:doc=repo.warrenlinux.org@warren:1/5.4.1-1-1
+    gawk:locale=repo.warrenlinux.org@warren:1/5.4.1-1-1
+    gawk:runtime=repo.warrenlinux.org@warren:1/5.4.1-1-1
+    gawk:supdoc=repo.warrenlinux.org@warren:1/5.4.1-1-1
+    sed=repo.warrenlinux.org@warren:1/4.10-1-1
+    sed:doc=repo.warrenlinux.org@warren:1/4.10-1-1
+    sed:locale=repo.warrenlinux.org@warren:1/4.10-1-1
+    sed:runtime=repo.warrenlinux.org@warren:1/4.10-1-1
+    sed:supdoc=repo.warrenlinux.org@warren:1/4.10-1-1
     tar=repo.warrenlinux.org@warren:1-devel/1.35-1-1
     tar:runtime=repo.warrenlinux.org@warren:1-devel/1.35-1-1
-    xz=repo.warrenlinux.org@warren:1/5.8.3-1-1
-    xz:lib=repo.warrenlinux.org@warren:1/5.8.3-1-1
-    zlib-ng-compat=repo.warrenlinux.org@warren:1/2.3.3-1-1
-    zlib-ng-compat:lib=repo.warrenlinux.org@warren:1/2.3.3-1-1
-[2026-12-29 09:23:24] installing 7 of 10:
+[2026-12-29 12:33:33] installing 10 of 16:
     binutils=repo.warrenlinux.org@warren:1-devel/2.47-1-1
     binutils:lib=repo.warrenlinux.org@warren:1-devel/2.47-1-1
     binutils:runtime=repo.warrenlinux.org@warren:1-devel/2.47-1-1
-    elfutils=repo.warrenlinux.org@warren:1/0.197-1-1
-    elfutils:lib=repo.warrenlinux.org@warren:1/0.197-1-1
     file=repo.warrenlinux.org@warren:1/5.48-1-1
     file:lib=repo.warrenlinux.org@warren:1/5.48-1-1
     gcc=repo.warrenlinux.org@warren:1/16.2.0-1-1
     gcc:runtime=repo.warrenlinux.org@warren:1/16.2.0-1-1
-    openssl=repo.warrenlinux.org@warren:1/4.0.4-1-1
     openssl:lib=repo.warrenlinux.org@warren:1/4.0.4-1-1
+    xz=repo.warrenlinux.org@warren:1/5.8.3-1-1
+    xz:devel=repo.warrenlinux.org@warren:1/5.8.3-1-1
+    xz:devellib=repo.warrenlinux.org@warren:1/5.8.3-1-1
+    xz:lib=repo.warrenlinux.org@warren:1/5.8.3-1-1
+    xz:runtime=repo.warrenlinux.org@warren:1/5.8.3-1-1
+    zlib-ng-compat:lib=repo.warrenlinux.org@warren:1/2.3.3-1-1
+[2026-12-29 12:33:33] installing 11 of 16:
+    coreutils=repo.warrenlinux.org@warren:1/9.11-1-1
+    coreutils:doc=repo.warrenlinux.org@warren:1/9.11-1-1
+    coreutils:locale=repo.warrenlinux.org@warren:1/9.11-1-1
+    coreutils:runtime=repo.warrenlinux.org@warren:1/9.11-1-1
+    coreutils:supdoc=repo.warrenlinux.org@warren:1/9.11-1-1
+    openssl=repo.warrenlinux.org@warren:1/4.0.4-1-1
+    openssl:devel=repo.warrenlinux.org@warren:1/4.0.4-1-1
+    openssl:devellib=repo.warrenlinux.org@warren:1/4.0.4-1-1
     sqlite=repo.warrenlinux.org@warren:1/3.54.1-1-1
     sqlite:lib=repo.warrenlinux.org@warren:1/3.54.1-1-1
-    zstd=repo.warrenlinux.org@warren:1/1.6.0-1-1
+    zlib-ng-compat=repo.warrenlinux.org@warren:1/2.3.3-1-1
+    zlib-ng-compat:devel=repo.warrenlinux.org@warren:1/2.3.3-1-1
+    zlib-ng-compat:devellib=repo.warrenlinux.org@warren:1/2.3.3-1-1
     zstd:lib=repo.warrenlinux.org@warren:1/1.6.0-1-1
-[2026-12-29 09:23:26] installing 8 of 10:
+[2026-12-29 12:33:34] installing 12 of 16:
+    elfutils=repo.warrenlinux.org@warren:1/0.197-1-1
+    elfutils:lib=repo.warrenlinux.org@warren:1/0.197-1-1
+[2026-12-29 12:33:35] installing 13 of 16:
     alternatives:rpm=localhost@bootstrap:fc45/1.33-1-1
-    bash:rpm=localhost@bootstrap:fc45/5.3.15-1-1
+    bash:binsh=repo.warrenlinux.org@warren:1/5.3-5-1
     ca-certificates:rpm=localhost@bootstrap:fc45/2026.2.94_v10.0.405-1-1
-    coreutils:rpm=localhost@bootstrap:fc45/9.11-1-1
     crypto-policies:rpm=localhost@bootstrap:fc45/20260713-1-1
     curl:rpm=localhost@bootstrap:fc45/8.21.0-2-1
     cyrus-sasl-lib:rpm=localhost@bootstrap:fc45/2.1.28-1-1
-    diffutils:rpm=localhost@bootstrap:fc45/3.12-1-1
     fedora-gpg-keys:rpm=localhost@bootstrap:fc45/45-1-1
     fedora-release-common:rpm=localhost@bootstrap:fc45/45-1-1
     fedora-release:rpm=localhost@bootstrap:fc45/45-1-1
     fedora-repos:rpm=localhost@bootstrap:fc45/45-1-1
     filesystem:rpm=localhost@bootstrap:fc45/3.18-1-1
-    findutils:rpm=localhost@bootstrap:fc45/4.11.0-1-1
-    gawk:rpm=localhost@bootstrap:fc45/5.4.1-1-1
     gnupg2-dirmngr:rpm=localhost@bootstrap:fc45/2.4.9-1-1
     gnupg2-gpg-agent:rpm=localhost@bootstrap:fc45/2.4.9-1-1
     gnupg2-gpgconf:rpm=localhost@bootstrap:fc45/2.4.9-1-1
@@ -122,12 +176,7 @@ one place: json-c is the package this job built, in place of the capsule.
     gnupg2-verify:rpm=localhost@bootstrap:fc45/2.4.9-1-1
     gnupg2:rpm=localhost@bootstrap:fc45/2.4.9-1-1
     gnutls:rpm=localhost@bootstrap:fc45/3.8.14-1-1
-    grep:rpm=localhost@bootstrap:fc45/3.12-1-1
-    gzip:rpm=localhost@bootstrap:fc45/1.14-1-1
     ima-evm-utils-libs:rpm=localhost@bootstrap:fc45/1.7-1-1
-    json-c:lib=repo.warrenlinux.org@warren:1/0.18-1-1
-    keyutils:data=repo.warrenlinux.org@warren:1/1.6.3-1-1
-    keyutils:lib=repo.warrenlinux.org@warren:1/1.6.3-1-1
     krb5-libs:rpm=localhost@bootstrap:fc45/1.22.3-1-1
     libarchive:rpm=localhost@bootstrap:fc45/3.8.9-1-1
     libassuan:rpm=localhost@bootstrap:fc45/2.5.7-1-1
@@ -151,8 +200,6 @@ one place: json-c is the package this job built, in place of the capsule.
     libtasn1:rpm=localhost@bootstrap:fc45/4.21.0-1-1
     libtomcrypt:rpm=localhost@bootstrap:fc45/1.18.2-1-1
     libtommath:rpm=localhost@bootstrap:fc45/1.3.1~rc1-1-1
-    libtool:data=repo.warrenlinux.org@warren:1-devel/2.5.4-1-1
-    libtool:lib=repo.warrenlinux.org@warren:1-devel/2.5.4-1-1
     libunistring:rpm=localhost@bootstrap:fc45/1.1-1-1
     libusb1:rpm=localhost@bootstrap:fc45/1.0.30-1-1
     libuuid:rpm=localhost@bootstrap:fc45/2.42.4-1-1
@@ -177,28 +224,27 @@ one place: json-c is the package this job built, in place of the capsule.
     rpm-sequoia:rpm=localhost@bootstrap:fc45/1.10.3-1-1
     rpm-sign-libs:rpm=localhost@bootstrap:fc45/6.1.0-1-1
     rpm:rpm=localhost@bootstrap:fc45/6.1.0-1-1
-    sed:rpm=localhost@bootstrap:fc45/4.10-1-1
     setup:rpm=localhost@bootstrap:fc45/2.15.1-1-1
     systemd-libs:rpm=localhost@bootstrap:fc45/262.2-1-1
     systemd-shared:rpm=localhost@bootstrap:fc45/262.2-1-1
     systemd-sysusers:rpm=localhost@bootstrap:fc45/262.2-1-1
     tpm2-tss:rpm=localhost@bootstrap:fc45/4.2.3-1-1
-[2026-12-29 09:23:31] installing 9 of 10:
+[2026-12-29 12:33:39] installing 14 of 16:
     alternatives=localhost@bootstrap:fc45/1.33-1-1
-    bash=localhost@bootstrap:fc45/5.3.15-1-1
+    bash=repo.warrenlinux.org@warren:1/5.3-5-1
+    bash:doc=repo.warrenlinux.org@warren:1/5.3-5-1
+    bash:locale=repo.warrenlinux.org@warren:1/5.3-5-1
+    bash:supdoc=repo.warrenlinux.org@warren:1/5.3-5-1
+[2026-12-29 12:33:39] installing 15 of 16:
     ca-certificates=localhost@bootstrap:fc45/2026.2.94_v10.0.405-1-1
-    coreutils=localhost@bootstrap:fc45/9.11-1-1
     crypto-policies=localhost@bootstrap:fc45/20260713-1-1
     curl=localhost@bootstrap:fc45/8.21.0-2-1
     cyrus-sasl-lib=localhost@bootstrap:fc45/2.1.28-1-1
-    diffutils=localhost@bootstrap:fc45/3.12-1-1
     fedora-gpg-keys=localhost@bootstrap:fc45/45-1-1
     fedora-release=localhost@bootstrap:fc45/45-1-1
     fedora-release-common=localhost@bootstrap:fc45/45-1-1
     fedora-repos=localhost@bootstrap:fc45/45-1-1
     filesystem=localhost@bootstrap:fc45/3.18-1-1
-    findutils=localhost@bootstrap:fc45/4.11.0-1-1
-    gawk=localhost@bootstrap:fc45/5.4.1-1-1
     gnupg2=localhost@bootstrap:fc45/2.4.9-1-1
     gnupg2-dirmngr=localhost@bootstrap:fc45/2.4.9-1-1
     gnupg2-gpg-agent=localhost@bootstrap:fc45/2.4.9-1-1
@@ -206,11 +252,7 @@ one place: json-c is the package this job built, in place of the capsule.
     gnupg2-keyboxd=localhost@bootstrap:fc45/2.4.9-1-1
     gnupg2-verify=localhost@bootstrap:fc45/2.4.9-1-1
     gnutls=localhost@bootstrap:fc45/3.8.14-1-1
-    grep=localhost@bootstrap:fc45/3.12-1-1
-    gzip=localhost@bootstrap:fc45/1.14-1-1
     ima-evm-utils-libs=localhost@bootstrap:fc45/1.7-1-1
-    json-c=repo.warrenlinux.org@warren:1/0.18-1-1
-    keyutils=repo.warrenlinux.org@warren:1/1.6.3-1-1
     krb5-libs=localhost@bootstrap:fc45/1.22.3-1-1
     libarchive=localhost@bootstrap:fc45/3.8.9-1-1
     libassuan=localhost@bootstrap:fc45/2.5.7-1-1
@@ -234,7 +276,6 @@ one place: json-c is the package this job built, in place of the capsule.
     libtasn1=localhost@bootstrap:fc45/4.21.0-1-1
     libtomcrypt=localhost@bootstrap:fc45/1.18.2-1-1
     libtommath=localhost@bootstrap:fc45/1.3.1~rc1-1-1
-    libtool=repo.warrenlinux.org@warren:1-devel/2.5.4-1-1
     libunistring=localhost@bootstrap:fc45/1.1-1-1
     libusb1=localhost@bootstrap:fc45/1.0.30-1-1
     libuuid=localhost@bootstrap:fc45/2.42.4-1-1
@@ -259,23 +300,20 @@ one place: json-c is the package this job built, in place of the capsule.
     rpm-libs=localhost@bootstrap:fc45/6.1.0-1-1
     rpm-sequoia=localhost@bootstrap:fc45/1.10.3-1-1
     rpm-sign-libs=localhost@bootstrap:fc45/6.1.0-1-1
-    sed=localhost@bootstrap:fc45/4.10-1-1
     setup=localhost@bootstrap:fc45/2.15.1-1-1
     systemd-libs=localhost@bootstrap:fc45/262.2-1-1
     systemd-shared=localhost@bootstrap:fc45/262.2-1-1
     systemd-sysusers=localhost@bootstrap:fc45/262.2-1-1
     tpm2-tss=localhost@bootstrap:fc45/4.2.3-1-1
-[2026-12-29 09:23:32] installing 10 of 10:
-    cmake=repo.warrenlinux.org@warren:1-devel/4.5.2-1-1
-    cmake:data=repo.warrenlinux.org@warren:1-devel/4.5.2-1-1
-    cmake:runtime=repo.warrenlinux.org@warren:1-devel/4.5.2-1-1
-    conary=repo.warrenlinux.org@warren:tools/2.5.9_git3844f618210e-1-1
-    conary:config=repo.warrenlinux.org@warren:tools/2.5.9_git3844f618210e-1-1
-    conary:data=repo.warrenlinux.org@warren:tools/2.5.9_git3844f618210e-1-1
-    conary:doc=repo.warrenlinux.org@warren:tools/2.5.9_git3844f618210e-1-1
-    conary:lib=repo.warrenlinux.org@warren:tools/2.5.9_git3844f618210e-1-1
-    conary:python=repo.warrenlinux.org@warren:tools/2.5.9_git3844f618210e-1-1
-    conary:runtime=repo.warrenlinux.org@warren:tools/2.5.9_git3844f618210e-1-1
-    conary:supdoc=repo.warrenlinux.org@warren:tools/2.5.9_git3844f618210e-1-1
-    glibc=repo.warrenlinux.org@warren:1/2.44-1-1
-    glibc:runtime=repo.warrenlinux.org@warren:1/2.44-1-1
+[2026-12-29 12:33:40] installing 16 of 16:
+    conary=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1
+    conary:config=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1
+    conary:data=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1
+    conary:doc=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1
+    conary:lib=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1
+    conary:python=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1
+    conary:runtime=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1
+    conary:supdoc=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1
+    zstd=repo.warrenlinux.org@warren:1/1.6.0-1-1
+    zstd:devel=repo.warrenlinux.org@warren:1/1.6.0-1-1
+    zstd:devellib=repo.warrenlinux.org@warren:1/1.6.0-1-1

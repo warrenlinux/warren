@@ -1,0 +1,216 @@
+# GNU bash, built from the upstream release tarball.  Not generated: written
+# by hand for Warren, tracked by hand.
+#
+# Source: bash-5.3.tar.gz from ftp.gnu.org.  The SHA-256 below was computed from
+# the download, whose signature by the maintainer (key 7C0135FB088AAF6C66C650B9
+# BB5869F064EA74AB) was checked.  Fedora has an earlier upload of the same
+# release; only the compiled translations differ.  Conary's source actions have
+# no SHA-256 keyword, so the recipe checks the pinned hash itself, before the
+# tarball is extracted; a mismatch fails the cook.
+#
+# Patches: upstream's 1 to 15, from the pinned dist-git commit below, so this
+# is bash 5.3.15.  None of Fedora's own is used.
+#
+# The path bash uses when PATH is not set is Fedora's: the one of upstream
+# ends in the current directory.
+#
+# /etc/skel: the three dot files are those of Fedora's package.
+#
+# Left out: the loadable builtins, bashbug, the header files, the manual pages
+# of the single builtins.
+
+
+class Bash(CPackageRecipe):
+    name = 'bash'
+    version = '5.3'
+    sha256 = '0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba'
+
+    fedora_commit = '2768211b5135c7169f513965d79e9f89e0ca6124'
+    # (file, SHA-256, patch -p level), in the order they are applied
+    fedora_patches = [
+        ('bash-5.3-patch-1.patch',
+         '4bde5e2d4a950ae93cd18a1f97f92ef29fffc574266849d650452d9a3b6d557b', 1),
+        ('bash-5.3-patch-2.patch',
+         '4b77b2df20b67040eef3e9c2a8c781f36ab8704dc71939a316d585aa6ff4e623', 1),
+        ('bash-5.3-patch-3.patch',
+         '589ba576c1d2fc01205c4eb31763ec1f687cb38f6c0c422ee95e224b7be3120e', 1),
+        ('bash-5.3-patch-4.patch',
+         '6dc58dba4f574d40273baaee05947f69fb098c0fe3f9334c682db0c100651e15', 1),
+        ('bash-5.3-patch-5.patch',
+         'a89eb99be9ec51d979c485ae5d66b569caf79a6487b7fb7b29a8e2ffba57b4bb', 1),
+        ('bash-5.3-patch-6.patch',
+         '0845a2db2c9a2c46dea37f637109565b1574cdf7db9de166c44321f4e6527684', 1),
+        ('bash-5.3-patch-7.patch',
+         'b27a72102e0767caa2a1d11c1c2030e67ca8adf9730eb4e1e93a0bc2d1244d93', 1),
+        ('bash-5.3-patch-8.patch',
+         '9399b2b9d3ebee6191c8be09519fe90b43d5534c3552723b1671e032533bb627', 1),
+        ('bash-5.3-patch-9.patch',
+         '7028bdc51f96617a25a5394864b2cbd4c9ea016a41c860456dcab005c0d92334', 1),
+        ('bash-5.3-patch-10.patch',
+         '00253e30e136907c4fd4144dae05b15809b4556e40e80d40539221311813113b', 1),
+        ('bash-5.3-patch-11.patch',
+         '3d939f99379958ce3810c943b46c7f5636e0ea044da8a4f75e3a40b965f6ad4f', 1),
+        ('bash-5.3-patch-12.patch',
+         '521f045c8c98386abd0bf54a558fbc46823392c31479555ec05b09df515b2710', 1),
+        ('bash-5.3-patch-13.patch',
+         'aa6be0b3d728f11f6b40f089a0e57ede58504d304931c01e52df794fc5006ccc', 1),
+        ('bash-5.3-patch-14.patch',
+         'e77d104cbbbdc124513fd1db655c927c563cf197f0727282053aec1b2e0b3c2c', 1),
+        ('bash-5.3-patch-15.patch',
+         '99b1b218c7d33150d5196815a852276c36259360560f909216d54af20bcc2f51', 1),
+    ]
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'known-differences.txt':
+            '58e8a49f8148e98593d77d870a9b0d469bf01814c32cf19ea4b8cf7bc7d301ec',
+        'dot-bash_logout':
+            '2584c4ba8b0d2a52d94023f420b7e356a1b1a3f2291ad5eba06683d58c48570d',
+        'dot-bash_profile':
+            '53fb514aefa7b5280314277abffc9b008910c0689304c267be0d38ba16dd5319',
+        'dot-bashrc':
+            'c5566fb3645f14ef9f8fd2bcb0ad468bf6ef8a0c51a55633cb57f4c3e572aac6',
+    }
+
+    file_origins = {
+        'dot-bash_logout':
+            'Fedora rpms/bash 2768211b5135c7169f513965d79e9f89e0ca6124, GPL-3.0-or-later',
+        'dot-bash_profile':
+            'Fedora rpms/bash 2768211b5135c7169f513965d79e9f89e0ca6124, GPL-3.0-or-later',
+        'dot-bashrc':
+            'Fedora rpms/bash 2768211b5135c7169f513965d79e9f89e0ca6124, GPL-3.0-or-later',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'ncurses:lib',
+        'ncurses:devel',
+        'ncurses:devellib',
+        'patch:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.fedora_commit = r.fedora_commit
+        r.macros.sums = ''.join(
+            '%s  %s\\n' % (h, f) for f, h in
+            [(f, h) for f, h, _ in r.fedora_patches] +
+            sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://ftp.gnu.org/gnu/bash/'
+                    'bash-%(version)s.tar.gz')
+        for f, _, _ in r.fedora_patches:
+            r.addSource('https://src.fedoraproject.org/rpms/bash/raw/'
+                        '%(fedora_commit)s/f/' + f)
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  bash-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf bash-%(version)s.tar.gz --strip-components=1')
+        for f, _, level in r.fedora_patches:
+            r.Run('patch -p%d -i %s' % (level, f))
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        # upstream's value ends in '.'
+        r.Run(r"""sed -i '1i #define DEFAULT_PATH_VALUE "/usr/local/bin:/usr/bin"' config-top.h""")
+        # the tests skip what needs a locale: the image has C.UTF-8 only.
+        # configure looks for some of them too
+        r.Run('mkdir loc && for l in en_US,UTF-8 en_US,ISO-8859-1 fr_FR,UTF-8 '
+              'fr_FR,ISO-8859-1 de_DE,UTF-8 de_DE,ISO-8859-1 tr_TR,UTF-8 '
+              'ja_JP,UTF-8 ja_JP,EUC-JP ja_JP,SHIFT_JIS ru_RU,UTF-8 '
+              'ru_RU,KOI8-R ru_RU,CP1251 zh_CN,GB18030 zh_TW,BIG5 '
+              'zh_HK,BIG5-HKSCS; do '
+              'd=loc/${l%%,*}.$(echo ${l#*,} | tr A-Z a-z | tr -d _- | '
+              'sed s/shiftjis/sjis/); '
+              'localedef -c -i ${l%%,*} -f ${l#*,} $d 2>/dev/null; '
+              'test -s $d/LC_CTYPE || exit 1; done')
+        r.Environment('LOCPATH', '%(builddir)s/loc')
+        # locale -a does not look into LOCPATH, and the tests ask it
+        r.Run('mkdir tbin && echo \'/usr/bin/locale "$@"; test "$1" != -a || '
+              'printf "%%s\\n" en_US.UTF-8 de_DE.UTF-8 fr_FR.ISO8859-1 zh_TW.big5 '
+              'zh_TW.BIG5 ja_JP.SJIS\' '
+              '> tbin/locale && chmod 0755 tbin/locale && tbin/locale -a')
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu '
+                    '--without-bash-malloc')
+        r.Run('make -j8')
+        # with a terminal, and none of the signals that rMake and Python ignore
+        r.Run('PATH=$PWD/tbin:$PATH python3 -c "import pty; '
+              'pty.spawn([\'env\', \'--default-signal\', \'make\', \'check\'])" '
+              '> check.log; cat check.log')
+        # The suite always succeeds.  In known-differences.txt: limits of the
+        # container, the order of signal numbers, hexdump (not installed) and one
+        # printf test; Fedora's bash gives the same lines
+        r.Run(r"""sed 's/[ \r]*$//' check.log | awk '/^Any output/ { on = 1; next } """
+              r"""!on || /^warning:/ || /^$/ { next } """
+              r"""/^run-/ { name = $0; n++; next } name == "run-trap" { next } """
+              r"""name { print name; name = "" } { print } """
+              r"""END { exit n < 80 }' > differences.txt && """
+              r"""diff known-differences.txt differences.txt""")
+        # run-trap counts signals of child processes, and on a busy machine two
+        # of them can arrive as one: it must pass once in five times
+        r.Run('B=$PWD && cd tests && for i in 1 2 3 4 5; do '
+              'BUILD_DIR=$B THIS_SH=$B/bash BASH_TSTOUT=$B/trap.out '
+              'PATH=$B/tests:$PATH env --default-signal sh ./run-trap && '
+              'exit 0; done; exit 1')
+        r.MakeInstall()
+        r.Remove('%(bindir)s/bashbug')
+        r.Remove('%(libdir)s/bash', recursive=True)
+        r.Remove('%(includedir)s/bash', recursive=True)
+        r.Remove('%(libdir)s/pkgconfig', recursive=True)
+        r.Symlink('bash', '%(bindir)s/sh')
+        for f in ('bashrc', 'bash_profile', 'bash_logout'):
+            r.Install('dot-' + f, '%(sysconfdir)s/skel/.' + f, mode=0o644)
+        # /bin/sh is there when both bash and the link /bin of filesystem are.
+        # A component of its own says so: a capsule whose install script needs
+        # /bin/sh is then installed together with filesystem, and bash:runtime
+        # in a step before.  bash:runtime itself must neither require filesystem
+        # nor own the link: Conary would put it into the step of the capsules,
+        # and in a step the capsules come first
+        r.Create('%(datadir)s/bash/bin-sh', mode=0o644,
+                 contents='/bin/sh is /usr/bin/sh through the link /bin.\n')
+        r.ComponentSpec('binsh', '%(datadir)s/bash/bin-sh')
+        r.Provides('file: /bin/sh', '%(datadir)s/bash/bin-sh')
+        r.Requires('bash:runtime', '%(datadir)s/bash/bin-sh')
+        r.Requires('filesystem:rpm', '%(datadir)s/bash/bin-sh')
+        # required by capsules of the image
+        r.Provides('rpm: bash', '%(bindir)s/bash')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

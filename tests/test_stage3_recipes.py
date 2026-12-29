@@ -9,7 +9,7 @@ import pytest
 
 import source_state
 from recipe_ast import (TOOLCHAIN, attr, checksum_before_extraction, class_of,
-                        load_recipe, logs_the_toolchain, recorded_setup,
+                        code_of, load_recipe, logs_the_toolchain, recorded_setup,
                         stage_list)
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -19,6 +19,13 @@ ZLIB = ["zlib-ng-compat:devel", "zlib-ng-compat:devellib",
         "zlib-ng-compat:lib"]
 AUTOTOOLS = ["autoconf:runtime", "autoconf:data", "automake:runtime",
              "automake:data", "make:runtime", "m4:runtime", "perl:runtime"]
+
+
+
+def dev(*libraries):
+    """The components a program needs to be compiled with LIBRARIES."""
+    return [l + ":" + c for l in libraries for c in ("lib", "devel", "devellib")]
+
 
 # name -> version, SHA-256 of the tarball (here as well, so a change of the
 # recipe's hash needs a second, deliberate edit), its URL, the components of
@@ -243,12 +250,88 @@ PINNED = {
         "https://github.com/json-c/json-c/archive/json-c-0.18-20240915/json-c-0.18.tar.gz",
         ["make:runtime", "cmake:runtime", "patch:runtime", "tar:runtime"],
         "ctest -j8 --no-tests=error", [BP]),
+    "bash": ("5.3",
+        "0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba",
+        "https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz",
+        ["make:runtime", "patch:runtime", "tar:runtime"] + dev("ncurses"),
+        "make', 'check'", [BP, "dot-bash_logout", "dot-bash_profile", "dot-bashrc", "known-differences.txt"]),
+    "grep": ("3.12",
+        "2649b27c0e90e632eadcd757be06c6e9a4f48d941de51e7c0f83ff76408a07b9",
+        "https://ftp.gnu.org/gnu/grep/grep-3.12.tar.xz",
+        ["make:runtime", "pkgconf:runtime", "perl:runtime", "tar:runtime", "xz:runtime"] + dev("pcre2"),
+        'make -j8 check', [BP]),
+    "gawk": ("5.4.1",
+        "07f6f7342b7febe4313fc2c2542ad93d64fe20ad8717200109f105a826f5fd37",
+        "https://ftp.gnu.org/gnu/gawk/gawk-5.4.1.tar.xz",
+        ["make:runtime", "tar:runtime", "xz:runtime"] + dev("gmp", "mpfr", "readline"),
+        'PAGER=cat make check', [BP]),
+    "diffutils": ("3.12",
+        "7c8b7f9fc8609141fdea9cece85249d308624391ff61dedaf528fcb337727dfd",
+        "https://ftp.gnu.org/gnu/diffutils/diffutils-3.12.tar.xz",
+        ["make:runtime", "perl:runtime", "patch:runtime", "tar:runtime", "xz:runtime"],
+        'make -j8 check', [BP]),
+    "gzip": ("1.14",
+        "01a7b881bd220bfdf615f97b8718f80bdfd3f6add385b993dcf6efd14e8c0ac6",
+        "https://ftp.gnu.org/gnu/gzip/gzip-1.14.tar.xz",
+        ["make:runtime", "patch:runtime", "perl:runtime", "tar:runtime", "xz:runtime"],
+        'make -j8 check', [BP]),
+    "cpio": ("2.15",
+        "937610b97c329a1ec9268553fb780037bcfff0dcffe9725ebc4fd9c1aa9075db",
+        "https://ftp.gnu.org/gnu/cpio/cpio-2.15.tar.bz2",
+        ["make:runtime", "patch:runtime", "tar:runtime", "bzip2:runtime"],
+        'make check', [BP]),
+    "hostname": ("3.25",
+        "5bb5d1be011158090157c9e7587ae5606c262a5020ecdc5caac6686b9910592e",
+        "https://deb.debian.org/debian/pool/main/h/hostname/hostname_3.25.tar.xz",
+        ["make:runtime", "tar:runtime", "xz:runtime"],
+        'test "$(./hostname)" = "$(uname -n)" && ./hostname --version', [BP]),
+    "psmisc": ("23.7",
+        "58c55d9c1402474065adae669511c191de374b0871eec781239ab400b907c327",
+        "https://sourceforge.net/projects/psmisc/files/psmisc/psmisc-23.7.tar.xz",
+        ["make:runtime", "dejagnu:runtime", "expect:runtime", "tar:runtime", "xz:runtime"] + dev("ncurses"),
+        'make check', [BP]),
+    "sed": ("4.10",
+        "b8e72182b2ec96a3574e2998c47b7aaa64cc20ce000d8e9ac313cc07cecf28c7",
+        "https://ftp.gnu.org/gnu/sed/sed-4.10.tar.xz",
+        ["make:runtime", "perl:runtime", "tar:runtime", "xz:runtime"] + dev("acl", "attr"),
+        'make -j8 check', [BP]),
+    "findutils": ("4.11.0",
+        "bfd19cb06cc71f3352d567e90284d8cdac02ac89774bbeadf0b533b0c11432fd",
+        "https://ftp.gnu.org/gnu/findutils/findutils-4.11.0.tar.xz",
+        ["make:runtime", "perl:runtime", "dejagnu:runtime", "expect:runtime", "tar:runtime", "xz:runtime"],
+        'make -j8 check', [BP]),
+    "coreutils": ("9.11",
+        "394024eda0a5955217ceda9cd1201e65dc8fa3aa29c2951135a49521d57c3cc3",
+        "https://ftp.gnu.org/gnu/coreutils/coreutils-9.11.tar.xz",
+        ["make:runtime", "perl:runtime", "autoconf:runtime", "autoconf:data", "automake:runtime", "automake:data", "m4:runtime", "attr:runtime", "acl:runtime", "patch:runtime", "tar:runtime", "xz:runtime"] + dev("acl", "attr", "gmp", "libcap", "openssl"),
+        'make -j8 check', [BP]),
+    "iproute": ("7.0.0",
+        "e62890f7b5de63c05a3bf331dc8deb4c015c336013f341a4edf46969797f2f4e",
+        "https://www.kernel.org/pub/linux/utils/net/iproute2/iproute2-7.0.0.tar.xz",
+        ["make:runtime", "bison:runtime", "bison:data", "flex:runtime", "m4:runtime", "pkgconf:runtime", "tar:runtime", "xz:runtime"] + dev("elfutils", "libcap", "libmnl", "zlib-ng-compat", "zstd"),
+        './ip/ip -V', [BP]),
+    "kmod": ("34.2",
+        "5a5d5073070cc7e0c7a7a3c6ec2a0e1780850c8b47b3e3892226b93ffcb9cb54",
+        "https://www.kernel.org/pub/linux/utils/kernel/kmod/kmod-34.2.tar.xz",
+        ["make:runtime", "pkgconf:runtime", "tar:runtime", "xz:runtime"] + dev("xz", "zlib-ng-compat", "zstd", "openssl"),
+        './testsuite/test-$t', [BP]),
+    "procps-ng": ("4.0.6",
+        "67bea6fbc3a42a535a0230c9e891e5ddfb4d9d39422d46565a2990d1ace15216",
+        "https://downloads.sourceforge.net/procps-ng/procps-ng-4.0.6.tar.xz",
+        ["make:runtime", "pkgconf:runtime", "tar:runtime", "xz:runtime"] + dev("ncurses"),
+        'make check', [BP]),
 }
 LIBRARIES = ["xz", "bzip2", "zstd", "lz4", "expat", "popt", "libmnl",
              "keyutils", "libffi", "attr", "acl", "ncurses", "readline",
              "libedit", "gdbm", "sqlite", "pcre2", "libxcrypt", "libcap",
              "libcap-ng", "libseccomp", "libeconf", "file", "elfutils",
              "openssl", "json-c"]
+TOOLS = ["bash", "grep", "gawk", "diffutils", "gzip", "cpio", "hostname",
+         "psmisc", "sed", "findutils", "coreutils", "iproute", "kmod",
+         "procps-ng"]
+# can be built with SELinux, and are not
+SELINUX = ["psmisc", "sed", "findutils", "coreutils", "iproute",
+           "procps-ng"]
 # what a Fedora package of the image asks for by the name of the rpm; the build
 # finds library names by itself
 RPM_NAMES = {
@@ -258,7 +341,11 @@ RPM_NAMES = {
     "libffi": ["libffi"], "gdbm": ["gdbm"], "pcre2": ["pcre2"],
     "libseccomp": ["libseccomp.so.2[64bit]"],
     "openssl": ["openssl", "openssl-libs", "openssl-libs[aarch-64]"],
+    "coreutils": ["coreutils", "coreutils-common"],
 }
+RPM_NAMES.update({n: [n] for n in TOOLS if n != "coreutils"})
+RPM_NAMES["kmod"].append("libkmod.so.2[64bit]")
+RPM_NAMES["procps-ng"].append("procps")
 # built in stage 1 too, from the same recipe (tests/test_stage1_recipes.py)
 STAGE1_TOO = ["tcl", "expect", "dejagnu", "bison"]
 SECURITY = ["tar-1.35-CVE-2025-45582.patch", "tar-1.35-CVE-2026-5704.patch",
@@ -284,6 +371,16 @@ PATCHES = {
              "7dc6613f30b87b51d8fed5e93a5b9126d5e7763bd392cfb00c1d873c52f86b93"),
     "file": ("d92e0521fbd4f9998a651a5b275481d07ac2757d",
              "5c58cc42d3cb968655ff24fac98d73af07d2cb4ccd211909ce149dfb7be9e875"),
+    "bash": ("2768211b5135c7169f513965d79e9f89e0ca6124",
+               "e01f235bec3520a622dfad96a31ec01fd87b5134a93317cd4713f58ef132ce60"),
+    "diffutils": ("f5bfb31c883d73fddbe99dc5ac8d254f700af008",
+               "96b063258a41a9471c254cc85a8d7265df55a7233a12e1425affd025da3fdef1"),
+    "gzip": ("716438fae20b37dab5cbabf8f91ce0839a283d60",
+               "e17a64ff2d30c728bbc668cf6eada01977b6eb8c609b1acecfb65c0e48ebabab"),
+    "cpio": ("71eb8b05f5018ca52f1e6d25d54b9d54f93349cd",
+               "54f822643df97a3626a907f402091e4951088bd0cbf0c1c276b528a6bc4a1363"),
+    "coreutils": ("08a268447f66d6a0552cf6fd5056265bf82da808",
+               "160b8bc5a40d66014963938a817bcb8e2a3041b0592b57be5f954ff2e75e681d"),
 }
 
 
@@ -301,6 +398,20 @@ INSTEAD_OF_MAKE = {
     "sqlite": ("make -j8 all testfixture", "DESTDIR="),
     "libcap": ("make %(options)s", "DESTDIR="),
     "libeconf": ("ninja -v", "DESTDIR="),
+    "bash": ("make -j8", "MakeInstall"),
+    "grep": ("make -j8", "MakeInstall"),
+    "gawk": ("make -j8", "MakeInstall"),
+    "diffutils": ("make -j8", "MakeInstall"),
+    "gzip": ("make -j8", "MakeInstall"),
+    "cpio": ("make -j8", "MakeInstall"),
+    "psmisc": ("make -j8", "MakeInstall"),
+    "sed": ("make -j8", "MakeInstall"),
+    "findutils": ("make -j8", "MakeInstall"),
+    "coreutils": ("make -j8", "MakeInstall"),
+    "kmod": ("make -j8", "MakeInstall"),
+    "procps-ng": ("make -j8", "MakeInstall"),
+    "hostname": ("make CFLAGS=", "DESTDIR="),
+    "iproute": ("make -j8 V=1", "DESTDIR="),
 }
 
 
@@ -328,14 +439,18 @@ def test_the_build_tools_go_to_the_build_only_label():
         "dejagnu", "bison")] + [
         (n, "repo.warrenlinux.org@warren:1") for n in LIBRARIES[:-1]] + [
         ("cmake", "repo.warrenlinux.org@warren:1-devel"),
-        ("json-c", "repo.warrenlinux.org@warren:1")]
+        ("json-c", "repo.warrenlinux.org@warren:1")] + [
+        (n, "repo.warrenlinux.org@warren:1") for n in TOOLS]
 
 
-@pytest.mark.parametrize("name", LIBRARIES)
-def test_the_libraries_provide_the_rpm_names_the_image_needs(name):
+@pytest.mark.parametrize("name", LIBRARIES + TOOLS)
+def test_the_packages_provide_the_rpm_names_the_image_needs(name):
     _, _, calls = recorded_setup(load_recipe(name))
     given = [a[0] for n, a, _ in calls if n == "Provides"]
-    assert given == ["rpm: " + n for n in RPM_NAMES.get(name, [])]
+    # bash is also /bin/sh, which many scripts name
+    assert [g for g in given if g != "file: /bin/sh"] == [
+        "rpm: " + n for n in RPM_NAMES.get(name, [])]
+    assert ("file: /bin/sh" in given) == (name == "bash")
 
 
 @pytest.mark.parametrize("name", LIBRARIES)
@@ -403,7 +518,9 @@ def test_the_tests_run_between_the_build_and_the_install(name):
     assert index(first) < at[0] < index(last)
     # a failure is not swallowed: what follows || ends in false
     text = calls[at[0]][1][0]
-    assert "||" not in text or text.rstrip().endswith("false; }")
+    # (what gawk forgives has a test of its own)
+    assert "||" not in text or name == "gawk" or text.rstrip().endswith(
+        ("false; }", "|| exit 1; done"))
 
 
 def test_the_files_of_the_directory_are_pinned_and_added(name):
@@ -731,3 +848,187 @@ def test_json_c_is_built_with_our_cmake():
     for option in ("CMAKE_BUILD_TYPE=Release", "ENABLE_THREADING=ON",
                    "BUILD_STATIC_LIBS=OFF", "BUILD_TESTING=ON"):
         assert "-D" + option in text
+
+
+@pytest.mark.parametrize("name", TOOLS)
+def test_selinux_is_an_option_that_is_off(name):
+    text = load_recipe(name)
+    (cls, _, calls), (cls_on, _, _) = (
+        recorded_setup(text, selinux=x) for x in (False, True))
+    lib = {"libselinux:devel", "libselinux:devellib"}
+    assert not lib & set(cls.buildRequires)
+    assert lib <= set(cls_on.buildRequires) if name in SELINUX else \
+        "selinux" not in code_of(text)
+    if name not in SELINUX:
+        return
+    # the build without it fails if a program is linked with the library
+    links = [i for i, (n, a, _) in enumerate(calls)
+             if n == "Run" and a[0].startswith("! readelf -d ")
+             and "NEEDED.*lib(selinux|audit)[.]" in a[0]]
+    install = max(i for i, (n, a, _) in enumerate(calls)
+                  if n == "MakeInstall" or n == "Run" and "install DESTDIR" in a[0])
+    assert len(links) == 1 and links[0] > install
+    _, _, with_it = recorded_setup(text, selinux=True)
+    assert not [a for n, a, _ in with_it if a and "readelf -d" in str(a[0])]
+
+
+@pytest.mark.parametrize("name", ["psmisc", "sed", "findutils", "coreutils",
+                                  "procps-ng"])
+def test_configure_is_told_about_selinux(name):
+    text = load_recipe(name)
+    on, off = {
+        "psmisc": ("--enable-selinux", "--disable-selinux"),
+        "procps-ng": ("--enable-libselinux", "--disable-libselinux"),
+    }.get(name, ("--with-selinux", "--without-selinux"))
+    for selinux, want in ((True, on), (False, off)):
+        _, macros, calls = recorded_setup(text, selinux=selinux)
+        conf, = [macros.format(a[0]) for n, a, _ in calls if n == "Configure"]
+        assert want in conf.split()
+
+
+@pytest.mark.parametrize("needed, ok", [
+    ("libc.so.6", True), ("libselinux.so.1", False), ("libaudit.so.1", False)])
+def test_the_link_check_decides(tmp_path, needed, ok):
+    _, _, calls = recorded_setup(load_recipe("sed"))
+    step, = [a[0] for n, a, _ in calls if n == "Run" and "! readelf" in a[0]]
+    root, fake = tmp_path / "root", tmp_path / "bin"
+    for d in (root, fake):
+        d.mkdir()
+    for f, text in ((root / "sed", ""), (fake / "readelf",
+                    "#!/bin/sh\necho ' (NEEDED) Shared library: [%s]'\n" % needed)):
+        f.write_text(text)
+        f.chmod(0o755)
+    # GNU find has -perm /111; here every file is a program
+    (fake / "find").write_text("#!/bin/sh\necho %s\n" % (root / "sed"))
+    (fake / "find").chmod(0o755)
+    p = subprocess.run(["sh", "-ec", step.replace("%(destdir)s", str(root))],
+                       env=dict(os.environ, PATH="%s:%s" % (fake, os.environ["PATH"])))
+    assert (p.returncode == 0) == ok
+
+
+def bash_runs():
+    return [a[0] for n, a, _ in recorded_setup(load_recipe("bash"))[2]
+            if n == "Run"]
+
+
+def bash_check(tmp_path, log):
+    step, = [r for r in bash_runs() if "known-differences.txt" in r and "diff " in r]
+    (tmp_path / "check.log").write_text(log)
+    with open(os.path.join(HERE, "recipes", "bash", "known-differences.txt")) as f:
+        (tmp_path / "known-differences.txt").write_text(f.read())
+    return subprocess.run(["sh", "-ec", step], cwd=tmp_path,
+                          capture_output=True, text=True).returncode == 0
+
+
+def bash_log(drop="", extra="", count=86):
+    """What "make check" of bash prints when only the known tests differ."""
+    with open(os.path.join(HERE, "recipes", "bash", "known-differences.txt")) as f:
+        known = re.split(r"^(run-.*)\n", f.read(), flags=re.M)[1:]
+    known = dict(zip(known[::2], known[1::2]))
+    names = list(known) + ["run-trap", "run-x"]
+    names += ["run-%d" % i for i in range(count - len(names))]
+    out = "make output\nAny output from any test is an anomaly\r\n"
+    for n in names:
+        out += n + "\r\nwarning: may differ\r\n"
+        if n != drop:
+            out += known.get(n, "").replace("\n", " \r\n")
+        if n == "run-trap":
+            out += "113a114\r\n> CHLD\r\n"
+        if n == "run-x":
+            out += extra
+    return out
+
+
+def test_a_new_difference_in_the_tests_of_bash_fails_the_build(tmp_path):
+    assert bash_check(tmp_path, bash_log())
+    assert not bash_check(tmp_path, bash_log(extra="1c1\r\n"))
+    # one that is gone, and tests that did not run
+    assert not bash_check(tmp_path, bash_log(drop="run-printf"))
+    assert not bash_check(tmp_path, bash_log(count=40))
+    assert not bash_check(tmp_path, "")
+
+
+def test_the_signal_test_of_bash_must_pass_by_itself():
+    step, = [r for r in bash_runs() if "./run-trap" in r]
+    assert "for i in 1 2 3 4 5; do" in step
+    assert step.endswith("./run-trap && exit 0; done; exit 1")
+
+
+def test_bash_does_not_look_for_programs_in_the_current_directory():
+    text = load_recipe("bash")
+    assert 'DEFAULT_PATH_VALUE "/usr/local/bin:/usr/bin"' in text
+
+
+@pytest.mark.parametrize("left, output, ok", [
+    ("_pma", "warning: personality: Operation not permitted\n1\n2\n", True),
+    ("_pma", "1\n1\n", False), ("_other", "1\n2\n", False),
+    ("_pma _other", "1\n2\n", False)])
+def test_only_the_warning_of_a_container_is_forgiven_to_gawk(
+        tmp_path, left, output, ok):
+    step, = [a for n, a in steps("gawk") if n == "Run" and "make check" in a]
+    (tmp_path / "test").mkdir()
+    (tmp_path / "test" / "pma.ok").write_text("1\n2\n")
+    for f in left.split():
+        (tmp_path / "test" / f).write_text(output)
+    (tmp_path / "make").write_text("#!/bin/sh\nexit 2\n")
+    (tmp_path / "make").chmod(0o755)
+    p = subprocess.run(["sh", "-ec", step], cwd=tmp_path, capture_output=True,
+                       env=dict(os.environ, PATH="%s:%s" % (
+                           tmp_path, os.environ["PATH"])))
+    assert (p.returncode == 0) == ok
+
+
+def test_the_security_fixes_of_the_tools_are_applied():
+    for name, want in (("coreutils", ("CVE-2026-56391", "unexpand-heap")),
+                       ("gzip", ("CVE-2026-41911",))):
+        names = repr(attr(class_of(load_recipe(name)), "fedora_patches"))
+        assert all(w in names for w in want)
+
+
+def test_what_belongs_to_other_packages_is_not_installed():
+    # kill is of util-linux or procps-ng, uptime of procps-ng; tc and routel
+    # are Fedora's iproute-tc, rmt comes with tar
+    assert "--enable-no-install-program=kill,uptime" in load_recipe("coreutils")
+    assert "{tc,routel}" in load_recipe("iproute")
+    assert "--with-rmt=%(sysconfdir)s/rmt" in load_recipe("cpio")
+
+
+@pytest.mark.parametrize("line, ok", [
+    ("SUBDIRS = gl find xargs locate doc", True),
+    # the makefile changed and the edit no longer fits
+    ("SUBDIRS = gl find xargs locate", False)])
+def test_locate_is_left_out_of_findutils(tmp_path, line, ok):
+    step, = [a for n, a in steps("findutils") if n == "Run" and "SUBDIRS" in a]
+    (tmp_path / "Makefile.in").write_text(
+        line + "\nbuilt_programs = find xargs frcode locate updatedb\n")
+    p = subprocess.run(["sh", "-ec", step], cwd=tmp_path, capture_output=True)
+    assert (p.returncode == 0) == ok
+    if ok:
+        assert (tmp_path / "Makefile.in").read_text().startswith(
+            "SUBDIRS = gl find xargs doc\n")
+
+
+def test_bin_sh_is_promised_once_bash_and_the_link_are_there():
+    # crypto-policies runs /bin/sh, and /bin is a link of filesystem.  In
+    # bash:runtime the promise, the link or a requirement on filesystem would
+    # install one of the two too late
+    _, _, calls = recorded_setup(load_recipe("bash"))
+    path = "%(datadir)s/bash/bin-sh"
+    assert ("ComponentSpec", ("binsh", path), {}) in calls
+    assert [a for n, a, _ in calls if n == "Provides" and "/bin/sh" in a[0]] == [
+        ("file: /bin/sh", path)]
+    assert [a for n, a, _ in calls if n == "Requires"] == [
+        ("bash:runtime", path), ("filesystem:rpm", path)]
+    assert not [a for n, a in steps("bash") if n == "Run" and "ln -s usr/" in a]
+
+
+def test_only_procps_is_built_with_the_systemd_library_of_fedora():
+    # systemd itself is still a Fedora package: the user allowed its headers
+    # for this one
+    assert [n for n in PINNED if "systemd-devel" in
+            attr(class_of(load_recipe(n)), "buildRequires")] == ["procps-ng"]
+    _, macros, calls = recorded_setup(load_recipe("procps-ng"))
+    conf, = [macros.format(a[0]) for n, a, _ in calls if n == "Configure"]
+    # /usr/sbin is a link in the image: sysctl goes where Fedora has it
+    assert {"--with-systemd", "--disable-kill",
+            macros.format("--sbindir=%(bindir)s")} <= set(conf.split())

@@ -14,6 +14,17 @@
 make perl make
 tar perl make patch pkgconf gperf flex autoconf automake libtool tar
 
+# Replaced by our own on :1: used by the tools built before them.
+bash bash
+grep bash grep
+gawk bash grep gawk
+diffutils bash grep gawk diffutils
+gzip bash grep gawk diffutils gzip
+sed bash grep gawk diffutils gzip cpio hostname psmisc sed
+findutils bash grep gawk diffutils gzip cpio hostname psmisc sed findutils
+coreutils bash grep gawk diffutils gzip cpio hostname psmisc sed findutils coreutils
+coreutils-common bash grep gawk diffutils gzip cpio hostname psmisc sed findutils coreutils
+
 # For one package.
 bzip2 tar
 libcap-devel chrony
@@ -24,6 +35,7 @@ pkgconf chrony
 pkgconf-m4 chrony
 pkgconf-pkg-config chrony
 systemd chrony warren-test-service
+systemd-devel procps-ng
 util-linux-core tcl
 libsmartcols tcl
 libblkid tcl chrony warren-test-service
@@ -33,23 +45,17 @@ libmount tcl chrony warren-test-service
 # need: in every build root.
 alternatives
 audit-libs
-bash
 ca-certificates
-coreutils
-coreutils-common
 crypto-policies
 curl
 cyrus-sasl-lib
-diffutils
 fedora-gpg-keys
 fedora-release
 fedora-release-common
 fedora-release-identity-basic
 fedora-repos
 filesystem
-findutils
 fips-provider
-gawk
 gnulib-l10n
 gnupg2
 gnupg2-dirmngr
@@ -58,8 +64,6 @@ gnupg2-gpgconf
 gnupg2-keyboxd
 gnupg2-verify
 gnutls
-grep
-gzip
 ima-evm-utils-libs
 krb5-libs
 libarchive
@@ -114,7 +118,6 @@ rpm-build-libs
 rpm-libs
 rpm-sequoia
 rpm-sign-libs
-sed
 setup
 systemd-libs
 systemd-shared

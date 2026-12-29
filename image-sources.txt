@@ -37,3 +37,17 @@ file            lib,data                        file-libs
 elfutils        lib,locale                      elfutils-libelf elfutils-libs
 openssl         runtime,lib,config              openssl openssl-libs
 json-c          lib                             json-c
+bash            runtime,binsh,config,locale     bash
+grep            runtime,locale                  grep
+gawk            runtime,lib,config,data,locale  gawk
+diffutils       runtime,locale                  diffutils
+gzip            runtime                         gzip
+cpio            runtime,locale                  cpio
+hostname        runtime                         hostname
+psmisc          runtime,locale                  psmisc
+sed             runtime,locale                  sed
+findutils       runtime,locale                  findutils
+coreutils       runtime,locale                  coreutils coreutils-common
+iproute         runtime,data                    iproute
+kmod            runtime,lib,data                kmod kmod-libs
+procps-ng       runtime,lib,locale              procps-ng

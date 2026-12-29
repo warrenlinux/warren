@@ -23,7 +23,9 @@
 # exactly the pinned ones.  In local mode there are no builds of our own and
 # every member is a capsule.
 #
-# Environment: DRY_DIR (/build/bootstrap-dry).  Log: $BOOT/logs/group.log.
+# Environment: DRY_DIR (/build/bootstrap-dry); ALLOW_FLAVOR_CHANGE=1 for one run
+# in which members with another build option (SELinux) change the flavor of the
+# group.  Log: $BOOT/logs/group.log.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

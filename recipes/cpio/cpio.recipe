@@ -1,0 +1,115 @@
+# GNU cpio, built from the upstream release tarball.  Not generated: written
+# by hand for Warren, tracked by hand.
+#
+# Source: cpio-2.15.tar.bz2 from ftp.gnu.org, the version of Fedora 45.  The
+# SHA-256 below was computed from the download; it is the same file as the one
+# in Fedora's source package.  Conary's source actions have no SHA-256
+# keyword, so the recipe checks the pinned hash itself, before the tarball is
+# extracted; a mismatch fails the cook.
+#
+# Patches: four of Fedora's seven: device numbers over 127, a crash with -E
+# and a file that does not exist, long names in ustar archives, and an exit
+# code of 1 for a file that is too big for the archive format.  Not used:
+# another meaning of -c, ssh as the remote shell, and a text.
+
+
+class Cpio(CPackageRecipe):
+    name = 'cpio'
+    version = '2.15'
+    sha256 = '937610b97c329a1ec9268553fb780037bcfff0dcffe9725ebc4fd9c1aa9075db'
+
+    fedora_commit = '71eb8b05f5018ca52f1e6d25d54b9d54f93349cd'
+    # (file, SHA-256, patch -p level), in the order they are applied
+    fedora_patches = [
+        ('cpio-2.14-exitCode.patch',
+         '42250ab3a9c851db57cee04d568a2eb77763021cbd318ff17a3e0fc333c18dd3', 1),
+        ('cpio-2.14-dev_number.patch',
+         'db1382cf89baa7cbde4a0951ba2e1f9ecd26c4f13cab80922a0ff8b233b64a9c', 1),
+        ('cpio-2.14-patternnamesigsegv.patch',
+         '76d2b66fc2acbe9e5812fee60f933d431bec13ed5598915ed784cbc78e421835', 1),
+        ('cpio-2.10-longnames-split.patch',
+         'a14134eecb67d67d6a3b62b7bd1993decf9e5e7f6b3191c13625abdaf376ce0f', 1),
+    ]
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'patch:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'bzip2:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.fedora_commit = r.fedora_commit
+        r.macros.sums = ''.join(
+            '%s  %s\\n' % (h, f) for f, h in
+            [(f, h) for f, h, _ in r.fedora_patches] +
+            sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://ftp.gnu.org/gnu/cpio/'
+                    'cpio-%(version)s.tar.bz2')
+        for f, _, _ in r.fedora_patches:
+            r.addSource('https://src.fedoraproject.org/rpms/cpio/raw/'
+                        '%(fedora_commit)s/f/' + f)
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  cpio-%(version)s.tar.bz2\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xjf cpio-%(version)s.tar.bz2 --strip-components=1')
+        for f, _, level in r.fedora_patches:
+            r.Run('patch -p%d -i %s' % (level, f))
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        # the patch changes testsuite.at and what is made from it
+        r.Run('touch tests/testsuite')
+        r.macros.cflags += ' -std=gnu17'
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu '
+                    '--with-rmt=%(sysconfdir)s/rmt')
+        r.Run('make -j8')
+        r.Run('make check')
+        r.MakeInstall()
+        # required by capsules of the image
+        r.Provides('rpm: cpio', '%(bindir)s/cpio')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

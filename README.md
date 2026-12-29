@@ -48,18 +48,19 @@ Warren is a proof of concept. There is nothing to download or install yet.
 What works, on aarch64:
 
 - Conary and rMake, its build service, run on Python 3.
-- 54 packages are built from source with rMake, each in a clean chroot. They
+- 68 packages are built from source with rMake, each in a clean chroot. They
   are the toolchain (gcc, glibc, binutils and the libraries gcc needs), 17
   build tools such as perl, make, cmake and meson, 26 base libraries such as
-  xz, zstd, sqlite and OpenSSL, and zlib-ng-compat, chrony and Warren's own
-  service handlers.
+  xz, zstd, sqlite and OpenSSL, the shell and 13 core tools such as coreutils,
+  grep and sed, and zlib-ng-compat, chrony and Warren's own service handlers.
 - The toolchain builds itself. The compiler that builds the other packages was
   built by an earlier Warren compiler. Upstream's test suites run during the
   build. The results and the tests that do not run are in
   [docs/build-notes.md](docs/build-notes.md).
-- `group-bootstrap` installs a complete system into an empty root: 181 Fedora 45
-  RPMs, wrapped as Conary packages ("capsules"), 31 of our own packages in place
-  of Fedora's (glibc, the gcc libraries and base libraries), and Conary.
+- `group-bootstrap` installs a complete system into an empty root: 165 Fedora 45
+  RPMs, wrapped as Conary packages ("capsules"), 45 of our own packages in place
+  of Fedora's (glibc, the gcc libraries, base libraries, the shell and the core
+  tools), and Conary.
 - The disk image made from that root boots under QEMU and Lima and checks its
   own package count.
 - Packages can add users, directories and systemd services. Updates and
@@ -75,10 +76,10 @@ What is missing:
   `repo.warrenlinux.org`, but no server answers there yet.
 - Packages are not signed.
 - There is no x86_64 build.
-- Most of the image is still Fedora's binaries. The shell, the
-  core tools and the login programs are the next to be built from source.
-- The packages built so far have no SELinux support. It is planned as a build
-  option.
+- Most of the image is still Fedora's binaries. The login programs are the next
+  to be built from source.
+- The packages built so far have no SELinux support. Six of the core tools have
+  it as a build option, which is off.
 
 ## Build it
 

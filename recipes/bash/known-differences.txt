@@ -1,0 +1,69 @@
+run-builtins
+479c479
+< 0
+---
+> unlimited
+481d480
+< ./builtins11.sub: line 28: ulimit: core file size: cannot modify limit: Invalid argument
+485a485
+> ./builtins11.sub: line 39: ulimit: max user processes: cannot modify limit: Operation not permitted
+run-execscript
+29d28
+< trap -- 'echo USR1' SIGUSR1
+30a30
+> trap -- 'echo USR1' SIGUSR1
+36d35
+< trap -- 'echo USR1' SIGUSR1
+37a37
+> trap -- 'echo USR1' SIGUSR1
+run-printf
+345,358c345,373
+< ./printf6.sub: line 19: hexdump: command not found
+< ./printf6.sub: line 22: hexdump: command not found
+< ./printf6.sub: line 30: hexdump: command not found
+< ./printf6.sub: line 31: hexdump: command not found
+< ./printf6.sub: line 32: hexdump: command not found
+< ./printf6.sub: line 33: hexdump: command not found
+< ./printf6.sub: line 35: hexdump: command not found
+< ./printf6.sub: line 36: hexdump: command not found
+< ./printf6.sub: line 38: hexdump: command not found
+< ./printf6.sub: line 39: hexdump: command not found
+< ./printf6.sub: line 40: hexdump: command not found
+< ./printf6.sub: line 41: hexdump: command not found
+< ./printf6.sub: line 43: hexdump: command not found
+< ./printf6.sub: line 44: hexdump: command not found
+---
+> 0000000 000
+> 0000001
+> 0000000 000
+> 0000001
+> 0000000 340 262 207 340 262 263 340 262 277 340 262 225 340 263 206 340
+> 0000010 262 227 340 262 263 340 263 201 012
+> 0000019
+> 0000000 340 262 207 340 262 263 012
+> 0000007
+> 0000000 340 262 207 012
+> 0000004
+> 0000000 340 262 207 340 262 263 012
+> 0000007
+> 0000000 040 040 340 262 207 340 262 263 012
+> 0000009
+> 0000000 340 262 207 340 262 263 040 040 055 055 055 012
+> 000000c
+> 0000000 340 262 207 012
+> 0000004
+> 0000000 340 262 207 012
+> 0000004
+> 0000000 340 262 207 012
+> 0000004
+> 0000000 340 262 207 012
+> 0000004
+> 0000000 040 040 040 340 262 207 012
+> 0000007
+> 0000000 340 262 207 040 040 040 055 055 055 012
+> 000000a
+376,377c391
+< ./printf7.sub: line 88: printf: Value too large for defined data type
+<
+---
+> XY

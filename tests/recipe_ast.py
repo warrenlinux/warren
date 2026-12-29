@@ -4,6 +4,7 @@ import ast
 import os
 import subprocess
 import tempfile
+import types
 
 import source_state
 
@@ -137,6 +138,9 @@ class _Macros:
     """Stands for r.macros: attributes are what the recipe set, format()
     expands %(name)s the way Conary does (unknown names stay)."""
 
+    # Conary's own value, for a recipe that appends to it
+    cflags = "%(cflags)s"
+
     def format(self, text):
         class _Keep(dict):
             def __missing__(self, key):
@@ -144,12 +148,12 @@ class _Macros:
         return text % _Keep(vars(self))
 
 
-def recorded_setup(text, version=None):
+def recorded_setup(text, version=None, selinux=False):
     """Run the recipe's setup() against a recorder instead of Conary and
     return (class, macros, [(action, args, kwargs)]).  Actions are the calls
     of r.addSource, r.Run, r.Configure ... in order; the recipe's loops and
     string arithmetic are evaluated, nothing is built.  ``version`` replaces
-    the recipe's own."""
+    the recipe's own, ``selinux`` is the build option Use.selinux."""
     calls = []
 
     class Recorder:
@@ -162,7 +166,8 @@ def recorded_setup(text, version=None):
             return lambda *a, **k: calls.append((name, a, k))
 
     scope = {"CPackageRecipe": Recorder, "PackageRecipe": Recorder,
-             "clearBuildReqs": lambda: None}
+             "clearBuildReqs": lambda: None,
+             "Use": types.SimpleNamespace(selinux=selinux)}
     exec(compile(text, "<recipe>", "exec"), scope)
     cls, = [v for v in scope.values()
             if isinstance(v, type) and v is not Recorder

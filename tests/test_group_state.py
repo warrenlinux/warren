@@ -372,6 +372,11 @@ def test_a_bad_image_source_list_is_refused(line):
         group_state.read_image_sources(line + "\n")
 
 
+# one capsule each, of the same name
+TOOLS = ["bash", "grep", "gawk", "diffutils", "gzip", "cpio", "hostname",
+         "psmisc", "sed", "findutils", "iproute", "procps-ng"]
+
+
 def test_the_tracked_list_leaves_development_files_out():
     with open(os.path.join(HERE, "image-sources.txt")) as f:
         listed = {n: (c, r) for n, c, r in group_state.read_image_sources(f.read())}
@@ -392,11 +397,16 @@ def test_the_tracked_list_leaves_development_files_out():
         "libseccomp": ["libseccomp"], "libeconf": ["libeconf"],
         "file": ["file-libs"],
         "elfutils": ["elfutils-libelf", "elfutils-libs"],
-        "openssl": ["openssl", "openssl-libs"], "json-c": ["json-c"]}
+        "openssl": ["openssl", "openssl-libs"], "json-c": ["json-c"],
+        "coreutils": ["coreutils", "coreutils-common"],
+        "kmod": ["kmod", "kmod-libs"], **{n: [n] for n in TOOLS}}
     # gcc:runtime is the compiler
     assert "runtime" not in listed["gcc"][0]
-    for comps, _ in listed.values():
-        assert "lib" in comps
+    # /bin/sh is promised by a component of its own
+    assert "binsh" in listed["bash"][0]
+    for name, (comps, _) in listed.items():
+        assert ("runtime" if name in TOOLS + ["coreutils", "kmod"]
+                else "lib") in comps
         assert not {"devel", "devellib", "debuginfo"} & set(comps)
 
 

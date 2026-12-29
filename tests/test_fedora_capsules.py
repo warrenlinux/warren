@@ -49,6 +49,7 @@ ONE_BUILD = {
     "pkgconf-m4": "chrony",
     "pkgconf-pkg-config": "chrony",
     "systemd": "chrony warren-test-service",
+    "systemd-devel": "procps-ng",
     "tar": "autoconf automake flex gperf libtool make "
            "patch perl pkgconf tar",
     "util-linux-core": "tcl",
@@ -130,7 +131,7 @@ def test_the_build_stops_before_the_commit(tmp_path):
     with open(os.path.join(HERE, "tests", "fixtures",
                            "rmake-installing-final.log")) as f:
         text = f.read()
-    line = "    coreutils-common=%s/9.11-1-1\n" % FC45
+    line = "    filesystem=%s/3.18-1-1\n" % FC45
     assert line in text
     info = tmp_path / "root.log"
     info.write_text(text.replace(line, line + "    cmake=%s/4.1-1-1\n" % FC45))
@@ -148,4 +149,4 @@ def test_the_capsules_of_every_build_are_printed(tmp_path):
         lines = [l for l in p.stdout.splitlines()
                  if l.startswith("source: gmp: %s: " % which)
                  and "Fedora capsules, all allowed: " in l]
-        assert len(lines) == 1 and " bash " in lines[0]
+        assert len(lines) == 1 and " filesystem " in lines[0]

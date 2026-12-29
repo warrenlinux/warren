@@ -4323,6 +4323,72 @@ unit. With the files of the image, Python and curl connect to public servers, an
 certificate is refused that is expired, has another host name or an unknown issuer, is
 signed with SHA-1 or has a key of 1024 bits.
 
+### The shell and the core tools (2026-12-29)
+
+bash, grep, gawk, diffutils, gzip, cpio, hostname, psmisc, sed, findutils, coreutils,
+iproute, kmod and procps-ng are on `repo.warrenlinux.org@warren:1`. Each was built once
+as a dry run and compared with Fedora's package before it was written.
+
+| Package | Differences from Fedora's build, and tests that do not run |
+|---|---|
+| bash | `known-differences.txt` holds the test output that differs in the container; Fedora's bash gives the same lines. `run-trap` must pass once in five runs: it also fails now and then with Fedora's bash |
+| gawk | the `pma` test prints a warning about `personality` in the container, as Fedora's does |
+| gzip | `zless` is not built: `less` is not on a label |
+| findutils | `locate` and `updatedb` are not built |
+| coreutils | no systemd support: `who` lists logins that have a terminal. `kill` comes from util-linux, `uptime` from procps-ng |
+| iproute | `tc` and `routel` are not packaged, libbpf is off |
+| kmod | four unit tests run; the others need a kernel build tree |
+| procps-ng | built with Fedora's `systemd-devel`, from `localhost@bootstrap:fc45-devel` |
+
+psmisc, sed, findutils, coreutils, iproute and procps-ng have the SELinux option
+(`Use.selinux`). It is off: the recipe then checks that no program it installs is linked
+to `libselinux` or `libaudit`, and the build fails if one is. The option is part of the
+flavor of these packages, `~!selinux`, and so of the group. Conary refuses a group whose
+flavor changed. `ALLOW_FLAVOR_CHANGE=1` for `commit-group.sh` confirms the change for one
+run.
+
+Fedora's versions of these tools are allowed only in the build roots of the tools built
+before them (`fedora-build-capsules.txt`). A build root now has 76 Fedora packages, 10
+fewer than before.
+
+#### The order of bash and filesystem
+
+`/bin` is a link that the capsule `filesystem` installs. The capsule `crypto-policies` has
+an install script that `/bin/sh` runs. With Fedora's bash, which is a capsule too, rpm
+puts all of them in order. With our bash, Conary decides the order, by three rules:
+
+- A package is installed in a step after the packages it requires.
+- Packages that own the same path are installed in the same step.
+- In a step, capsules are installed before other packages.
+
+Three forms of the recipe failed in an empty root with "failed to exec scriptlet
+interpreter /bin/sh":
+
+| `bash:runtime` | What happened |
+|---|---|
+| provides `/bin/sh` | `crypto-policies` was installed after bash and before `filesystem` |
+| requires `filesystem` as well | bash and the capsules shared a step, and bash came last |
+| owns the link `/bin` | the same step again, because `filesystem` owns the link too |
+
+`/bin/sh` works when both bash and `filesystem` are installed. The component `bash:binsh`
+states that. It provides `file: /bin/sh` and requires `bash:runtime` and
+`filesystem:rpm`. `bash:runtime` is then installed in an earlier step, and
+`crypto-policies` in the step of `filesystem`. A group that has bash must have
+`bash:binsh`. The builds 5.3-1, 5.3-2 and 5.3-3 on the label have the fault; 5.3-5
+is the build in the image.
+
+#### Results
+
+`group-bootstrap=fc45_0f65c431d3f4` is on `localhost@bootstrap:fc45`.
+
+| Step | Result |
+|---|---|
+| group | 211 members: 165 capsules, 45 from source, conary; a rerun prints skip |
+| install | all root checks pass, 212 troves |
+| links | 175 programs and libraries of the 14 tools, none linked to `libselinux` or `libaudit` |
+| QEMU | `OK troves=212`, 13 s to the selftest line, no failed unit |
+| Lima | `limactl shell` works, 212 troves, no failed unit |
+
 ## Stage 3: packages built by the final toolchain (packages-stage3.txt)
 
 `STAGE=3 build-source.sh WORKDIR` builds the packages of `packages-stage3.txt`
@@ -4519,7 +4585,8 @@ The root has 14 different `file:` requirements, all met by capsules:
 
 `/bin/sh` and `/sbin/nologin` are not real paths: `/bin` and `/sbin` are links.
 A package built from source provides `/usr/bin/sh` by itself and `/bin/sh` only when
-its recipe says so: `r.Provides('file: /bin/sh', '%(bindir)s/sh')`. Conary ignored
+its recipe says so with `r.Provides('file: /bin/sh', PATH)`. Conary ignored
 the name in that line until 2026-12-28 (conary commit "feat(build): let r.Provides
-name the path of a file provision"). bash and util-linux need such a line, for `/bin/sh` and
+name the path of a file provision"). bash has such a line, in a component of its own
+(see "The order of bash and filesystem"); util-linux needs one for
 `/sbin/nologin`. `tests/test_commit_group.py` tests a group with and without it.

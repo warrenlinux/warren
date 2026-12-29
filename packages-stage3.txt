@@ -61,3 +61,19 @@ openssl
 # cmake, a build tool, is linked with the libraries above; json-c is built with it
 cmake devel
 json-c
+#
+# The shell and the core tools.
+bash
+grep
+gawk
+diffutils
+gzip
+cpio
+hostname
+psmisc
+sed
+findutils
+coreutils
+iproute
+kmod
+procps-ng

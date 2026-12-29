@@ -25,8 +25,11 @@ group_dry_cook() {
 # group_commit_cook GROUP RECIPE VERSION ACTION: ACTION is the plan: full (new
 # source), resync (new commit of the source) or cook (the source is there).
 # Every step is chained with && / || return: the caller runs it in an `if`.
+# A group has the flavor of its members.  Conary refuses a cook whose flavor is
+# not that of the group before; ALLOW_FLAVOR_CHANGE=1 says that it is meant.
 group_commit_cook() {
-    local group=$1 recipe=$2 version=$3 action=$4 dir=$BOOT/checkouts/$1
+    local group=$1 recipe=$2 version=$3 action=$4 dir=$BOOT/checkouts/$1 flavor=()
+    [ "${ALLOW_FLAVOR_CHANGE:-0}" != 1 ] || flavor=(--allow-flavor-change)
     rm -rf "${dir:?}"
     case $action in
     full)
@@ -44,6 +47,6 @@ group_commit_cook() {
         (cd "$dir" && repo_cvc commit -m "$group $version") || return 1
         ;;
     esac
-    (cd "$BOOT/tmp" && repo_cvc cook "$group") || return 1
+    (cd "$BOOT/tmp" && repo_cvc cook "${flavor[@]}" "$group") || return 1
     rm -rf "${dir:?}"
 }

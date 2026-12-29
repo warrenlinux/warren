@@ -158,6 +158,44 @@ def test_bin_sh_needs_an_explicit_provide(tmp_path, tiny_rpms, provides):
     assert no_listener(port)
 
 
+FLAVOR_GROUP = """class GroupFlavor(GroupRecipe):
+    name = 'group-flavor'
+    version = '%s'
+    clearBuildRequires()
+
+    def setup(r):
+%s        r.add('aaa-one')
+"""
+COOK_GROUP = """set -e
+. "$0/lib/repo.sh"; . "$0/lib/group_commit.sh"
+repo_init; trap repo_stop EXIT; repo_start
+group_commit_cook group-flavor "$1" 1 full
+group_commit_cook group-flavor "$2" 2 resync
+"""
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("allowed", [None, "0", "1"])
+def test_another_flavor_of_a_group_has_to_be_meant(tmp_path, tiny_rpms, allowed):
+    work, boot, port = cooked(tmp_path, tiny_rpms, ["aaa-one", "conary"])
+    args = []
+    for version, use in ((1, ""), (2, "        if Use.selinux:\n            pass\n")):
+        d = tmp_path / str(version)
+        d.mkdir()
+        (d / "group-flavor.recipe").write_text(FLAVOR_GROUP % (version, use))
+        args.append(str(d / "group-flavor.recipe"))
+    env = dict(os.environ, BOOT=str(boot), REPO_PORT=str(port))
+    env.pop("ALLOW_FLAVOR_CHANGE", None)
+    if allowed is not None:
+        env["ALLOW_FLAVOR_CHANGE"] = allowed
+    p = subprocess.run(["bash", "-c", COOK_GROUP, HERE] + args, env=env,
+                       capture_output=True, text=True, timeout=300)
+    assert "group flavors that were cooked changed" in p.stdout + p.stderr or \
+        allowed == "1", p.stdout + p.stderr
+    assert (p.returncode == 0) == (allowed == "1"), p.stdout + p.stderr
+    assert no_listener(port)
+
+
 @pytest.mark.slow
 def test_no_conary_on_the_label_says_to_run_commit_conary(tmp_path,
                                                          tiny_rpms):
