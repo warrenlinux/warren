@@ -104,8 +104,10 @@
 # (nothing is committed, no other package is looked at) and logs the chroot.
 # With KEEP_DRY_CHANGESET=FILE the dry run's changeset is also copied to FILE,
 # for check-stage1-chroot.sh to install before anything is committed.
+# With DRY_REBUILD=1 the package is built even when its recipe is on the label
+# already: does it still build with what the labels hold now?
 #
-# Environment: STAGE (1, 2, 3, test or release), STAGE1_REBUILD, REPO_MODE, REPO_URL, DISTRO (/distro), RMAKE_SRC (/rmake),
+# Environment: STAGE (1, 2, 3, test or release), STAGE1_REBUILD, DRY_REBUILD, REPO_MODE, REPO_URL, DISTRO (/distro), RMAKE_SRC (/rmake),
 # SRC (/src), POLICY (/policy), RMAKE_BUILD_TIMEOUT (seconds, default 1800),
 # RMAKE_NODE_LOG (default /var/log/rmake/rmake-node.log).
 set -euo pipefail
@@ -124,6 +126,13 @@ case $STAGE in
 "" | 1 | 2 | 3 | test | release) ;;
 *) echo "build-source: STAGE must be 1, 2, 3, test or release, not '$STAGE'" >&2; exit 2 ;;
 esac
+
+case ${DRY_REBUILD:-0} in
+0 | 1) ;;
+*) echo "build-source: DRY_REBUILD must be 0 or 1, not '$DRY_REBUILD'" >&2; exit 2 ;;
+esac
+[ "${DRY_REBUILD:-0}" = 0 ] || [ -n "${DRY_RUN_ONLY:-}" ] ||
+    { echo "build-source: DRY_REBUILD=1 needs DRY_RUN_ONLY=NAME" >&2; exit 2; }
 
 if [ "$(python3 "$HERE/source_state.py" mode "$REPO_MODE")" = skip ]; then
     case $STAGE in
@@ -396,6 +405,10 @@ for name in "${names[@]}"; do
     # DRY_RUN_ONLY=NAME: dry-run that one recipe and commit nothing
     [ -z "${DRY_RUN_ONLY:-}" ] || [ "$DRY_RUN_ONLY" = "$name" ] || continue
     state=$(csrc "$state_of" "$name") || die "cannot compare the recipe of $name with the label"
+    if [ "${DRY_REBUILD:-0}" = 1 ]; then
+        log "$name: DRY_REBUILD, building it again ($state on $LABEL)"
+        state=commit
+    fi
     if [ "$state" = unchanged ]; then
         log "$name: recipe unchanged on $LABEL"
         decision=$(csrc decision "$name") || die "cannot read $name from $LABEL"
@@ -404,7 +417,7 @@ for name in "${names[@]}"; do
             continue
         fi
         log "$name: ${decision#*$'\t'}"
-    else
+    elif [ "${DRY_REBUILD:-0}" = 0 ]; then
         log "$name: the recipe differs from the label's, to be committed"
     fi
     if [ "${DRY_RUN_ONLY:-}" = "$name" ] && [ "$state" != commit ]; then

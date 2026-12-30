@@ -517,6 +517,27 @@ def test_dry_run_only_keeps_the_changeset_only_when_asked(tmp_path):
     assert not list((tmp_path / "unset").rglob("kept.ccs"))
 
 
+@pytest.mark.parametrize("state, decision", [
+    ("unchanged", "skip"), ("unchanged", "build"), ("commit", "build")])
+def test_a_dry_rebuild_builds_what_is_on_the_label_and_commits_nothing(
+        tmp_path, state, decision):
+    p, log = stage_run(tmp_path, "1", "gmp\n", state=state, decision=decision,
+                       DRY_RUN_ONLY="gmp", DRY_REBUILD="1")
+    assert p.returncode == 0, p.stderr
+    assert "rmake build --no-watch gmp.recipe" in log
+    assert "DRY_RUN_ONLY, nothing is committed" in p.stdout
+    assert "commit-source commit" not in log and "rmake commit" not in log
+
+
+@pytest.mark.parametrize("env", [{"DRY_REBUILD": "1"},
+                                 {"DRY_REBUILD": "yes", "DRY_RUN_ONLY": "gmp"}])
+def test_a_dry_rebuild_needs_a_package_and_a_clear_value(tmp_path, env):
+    p, log = stage_run(tmp_path, "1", "gmp\n", **env)
+    assert p.returncode == 2
+    assert "DRY_REBUILD" in p.stderr
+    assert "rmake" not in log
+
+
 def test_dry_run_only_does_nothing_for_a_recipe_that_is_on_the_label(tmp_path):
     p, log = stage_run(tmp_path, "1", "gmp\n", state="unchanged",
                        decision="build", DRY_RUN_ONLY="gmp")

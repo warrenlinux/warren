@@ -48,7 +48,8 @@ repo_conary() {
 
 TOOLS = {
     "id": '[ "$1" = -u ] && { echo 0; exit 0; }; exec /usr/bin/id "$@"',
-    "rpm": 'case "$*" in *FILEFLAGS*) ;; *) cat "$BOOT/stub-rpmqa.txt" ;; esac',
+    "rpm": 'case "$*" in *FILEFLAGS*) ;; '
+           '*SOURCERPM*) printf "aaa\\t%s-1.0-1.fc45.src.rpm\\n" "${AAA_SOURCE:-aaa}" ;; *) cat "$BOOT/stub-rpmqa.txt" ;; esac',
     "chroot": 'case "$*" in *--version*) echo 2.5.9 ;; '
               '*) cat "$BOOT/stub-query.txt" ;; esac',
 }
@@ -59,7 +60,7 @@ def run_script(tmp_path, mode, update_rc=0, stale_marker=False, verify="",
                s_rpm=True):
     """Run install-root.sh; returns (process, calls.log text, ROOT.ok path)."""
     w = script_copy(tmp_path, "install-root.sh", STUB_REPO,
-                    links=("lib/root_guard.sh", "root_checks.py",
+                    links=("lib/root_guard.sh", "root_checks.py", "core-packages.toml",
                            "source_state.py"))
     work = tmp_path / "work"
     work.mkdir()
@@ -114,6 +115,23 @@ def test_failed_update_leaves_no_marker_and_runs_no_check(tmp_path, mode):
 
 
 OURS = "repo.warrenlinux.org@warren:1/2.0-1-1"
+FEDORA_CHECK = "no Fedora package that Warren builds"
+
+
+@pytest.mark.parametrize("s_member, source, said", [
+    (OURS, "aaa", "check ok: "),
+    (OURS, "util-linux", "CHECK FAILED: "),
+    # a root of capsules only
+    (None, "util-linux", None)])
+def test_a_fedora_package_that_warren_builds_stops(tmp_path, s_member, source, said):
+    p, _, marker = run_script(tmp_path, "hosted", s_member=s_member,
+                              s_rpm=not s_member,
+                              env_extra={"S_INSTALLED": OURS, "AAA_SOURCE": source})
+    if said:
+        assert said + FEDORA_CHECK in p.stdout, p.stdout
+    else:
+        assert FEDORA_CHECK not in p.stdout
+        assert marker.exists()
 
 
 @pytest.mark.parametrize("mode", ["local", "hosted"])
@@ -283,7 +301,7 @@ def test_state_directory_of_another_group(tmp_path, group, boot):
     """Without BOOT: the default of lib/repo.sh, never for another group."""
     w = script_copy(tmp_path, "install-root.sh",
                     'REPO_LABEL=x\nrepo_init() { echo "BOOT=$BOOT"; exit 7; }\n',
-                    links=("lib/root_guard.sh", "root_checks.py",
+                    links=("lib/root_guard.sh", "root_checks.py", "core-packages.toml",
                            "source_state.py"))
     # the stub library wants BOOT: give it the empty default here
     stub = w / "lib" / "repo.sh"

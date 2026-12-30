@@ -63,6 +63,19 @@ def test_the_list_only_gets_shorter():
             assert name in ANY_BUILD or packages <= set(ONE_BUILD[name].split())
 
 
+def test_no_build_may_use_a_package_that_the_image_has_from_warren():
+    replaced = set()
+    with open(os.path.join(HERE, "image-sources.txt")) as f:
+        for line in f:
+            replaced.update(line.partition("#")[0].split()[2:])
+    assert {"bash", "libuuid", "tzdata", "openssl-libs"} <= replaced
+    # tcl and the test service ask for these by Fedora's names
+    by_name = {"util-linux-core", "libsmartcols", "libblkid", "libmount",
+               "libseccomp"}
+    assert replaced & set(allowed()) == by_name
+    assert all(allowed()[n] for n in by_name)
+
+
 def test_no_toolchain_package_is_allowed():
     assert not [n for n in allowed() if source_state.TOOLCHAIN_RE.match(n)]
 

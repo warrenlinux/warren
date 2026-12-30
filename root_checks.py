@@ -9,6 +9,14 @@
                                                      have no rpm entry)
   root_checks.py from-source MEMBERS              -> NAME=LABEL/VERSION of our
                                                      packages, not capsules
+  root_checks.py fedora-sources CORE < rpm-sources
+                                                  -> the Fedora source packages in
+                                                     the root with their rpms;
+                                                     exit 1 when Warren builds one
+                                                     of them (CORE:
+                                                     core-packages.toml; rpm-sources:
+                                                     rpm -qa with
+                                                     '%{NAME}\\t%{SOURCERPM}\\n')
   root_checks.py count MEMBERS EXTRA < conary-query
                                                   -> trove count; exit 1 unless
                                                      members + EXTRA
@@ -43,6 +51,7 @@ import fnmatch
 import os
 import re
 import sys
+import tomllib
 
 import manifest
 import source_state
@@ -156,6 +165,29 @@ def nevra_diff(entries, rpm_qa_text, members=None):
     have = read_nevras(rpm_qa_text)
     return (sorted(fmt(t) for t in want - have),
             sorted(fmt(t) for t in have - want))
+
+
+def replaced_sources(core):
+    """The source packages of core-packages.toml that the image has from Warren.
+    Build tools are left out: they are on :1-devel, not in the image."""
+    names = {n for n, p in core["package"].items() if p["group"] != "build-tool"}
+    if not names:
+        raise ValueError("core-packages.toml names no package of the image")
+    return names
+
+
+def fedora_sources(text):
+    """{source package: [rpm names]} of rpm -qa output."""
+    out = collections.defaultdict(list)
+    for line in text.splitlines():
+        name, _, source = line.partition("\t")
+        m = re.match(r"^(.+)-[^-]+-[^-]+\.(?:no)?src\.rpm$", source)
+        if not m:
+            raise ValueError("no source package in %r" % line)
+        out[m.group(1)].append(name)
+    if not out:
+        raise ValueError("no rpm is listed")
+    return {k: sorted(v) for k, v in out.items()}
 
 
 def count_troves(text):
@@ -367,6 +399,19 @@ def main(argv=None):
             for spec in from_source(read_members(fh.read())):
                 print(spec)
         return 0
+    if cmd == "fedora-sources" and len(argv) == 2:
+        with open(argv[1], "rb") as fh:
+            replaced = replaced_sources(tomllib.load(fh))
+        found = fedora_sources(sys.stdin.read())
+        print("from Fedora: %d rpms of %d source packages"
+              % (sum(map(len, found.values())), len(found)))
+        for source, rpms in sorted(found.items()):
+            print("    %s: %s" % (source, " ".join(rpms)))
+        bad = sorted(replaced & set(found))
+        for source in bad:
+            print("FAIL %s is built from source, but %s of Fedora is here"
+                  % (source, " ".join(found[source])))
+        return 1 if bad else 0
     if cmd == "count" and len(argv) == 3:
         want = len(members) + int(argv[2])
         have = count_troves(sys.stdin.read())

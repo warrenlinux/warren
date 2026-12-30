@@ -4511,6 +4511,46 @@ of ca-certificates should record 0555.
 The console greets with "Welcome to Warren Linux". The kernel log names the keys of Fedora
 that are built into its kernel.
 
+### What is left of Fedora (2026-12-30)
+
+`install-root.sh` has a check "no Fedora package that Warren builds". It reads the source
+package of every rpm in the root, prints the list, and fails on one of the 61 packages of
+`core-packages.toml` that the image has from Warren (its build tools are not counted). It
+runs when the group has packages of our own.
+
+| | Source packages | RPMs |
+|---|---|---|
+| Fedora 45, first image | 158 | 223 |
+| replaced or dropped | 61 | 91 |
+| `systemd-resolved`, added on 2026-12-30 | 0 (part of systemd) | 1 |
+| still Fedora's | 97 | 133 |
+
+The 97 are listed, with a proposal for each, in appendix A of
+`prds/research/prd-warren-image-without-fedora.md` in the conary repository.
+
+**Rebuilds without the replaced capsules.** The lines of the packages that ours replaced are
+gone from `fedora-build-capsules.txt`, so a build root with one of them stops the build. The
+list has 73 names, and 61 of them are in every build root: Python, RPM, three systemd
+packages, and what these need.
+
+    devenv/run-rmake --root env REPO_MODE=hosted STAGE=3 DRY_RUN_ONLY=NAME \
+        DRY_REBUILD=1 bash /distro/build-source.sh /distro/work
+
+`DRY_REBUILD=1` builds a package whose recipe is on the label already. Without it the script
+prints `skip`, exits 0 and builds nothing. It is refused without `DRY_RUN_ONLY`, and commits
+nothing.
+
+| Package | Fedora packages in the build root | Time |
+|---|---|---|
+| bash | 61 | 219 s |
+| util-linux | 61 | 127 s |
+| openssh | 61 | 366 s |
+
+The three ran at the same time, with upstream's tests.
+
+The group was installed into an empty root again and its image booted: 195 troves in QEMU
+and Lima, all root checks and the 15 login checks pass.
+
 ## Stage 3: packages built by the final toolchain (packages-stage3.txt)
 
 `STAGE=3 build-source.sh WORKDIR` builds the packages of `packages-stage3.txt`
@@ -4531,9 +4571,7 @@ After the dry run and after the build, `STAGE=3`, `test` and `release` print the
 Fedora packages of the build root (troves of a `localhost@bootstrap:` label) and
 stop, before anything is committed, on one that `fedora-build-capsules.txt` does
 not name. `NAME` allows a package in any build, `NAME PACKAGE...` in the build
-roots of these packages only: make, tar and bzip2 for the packages built before
-our own existed, `util-linux-core` for tcl's tests, the `-devel` packages of
-chrony.
+roots of these packages only, such as `util-linux-core` for tcl's tests.
 
 The list only gets shorter: when a package is on `:1` or `:1-devel` its line
 goes. `tests/test_fedora_capsules.py` holds the names of 2026-12-28 and fails on

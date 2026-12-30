@@ -120,6 +120,45 @@ def test_accepted_entries_have_reasons():
         assert glob.startswith("/") and reason.strip()
 
 
+CORE = """
+[package.util-linux]
+group = "login"
+[package.pkgconf]
+group = "build-tool"
+"""
+SOURCES = "curl\tcurl-8.21.0-10.fc45.src.rpm\nlibcurl\tcurl-8.21.0-10.fc45.src.rpm\n"
+
+
+@pytest.mark.parametrize("more, code, said", [
+    ("", 0, "from Fedora: 2 rpms of 1 source packages\n    curl: curl libcurl\n"),
+    # a build tool of ours is not in the image
+    ("libpkgconf\tpkgconf-2.5.1-1.fc45.src.rpm\n", 0, "    pkgconf: libpkgconf\n"),
+    # the name of the source package counts, not that of the rpm
+    ("libuuid\tutil-linux-2.42-1.fc45.src.rpm\n", 1,
+     "FAIL util-linux is built from source, but libuuid of Fedora is here\n")])
+def test_fedora_sources(tmp_path, monkeypatch, capsys, more, code, said):
+    core = tmp_path / "core.toml"
+    core.write_text(CORE)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(SOURCES + more))
+    assert rc.main(["fedora-sources", str(core)]) == code
+    assert said in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("text", ["", "gpg-pubkey\t(none)\n", "curl\n"])
+def test_fedora_sources_needs_the_source_of_every_rpm(text):
+    with pytest.raises(ValueError):
+        rc.fedora_sources(text)
+
+
+def test_the_core_packages_that_the_image_has_from_warren():
+    with open(os.path.join(os.path.dirname(rc.__file__), "core-packages.toml"),
+              "rb") as fh:
+        names = rc.replaced_sources(rc.tomllib.load(fh))
+    assert len(names) == 61
+    assert {"glibc", "authselect", "tzdata", "openssh"} <= names
+    assert "pkgconf" not in names
+
+
 def test_only_the_mode_of_the_certificate_directory_is_accepted():
     path = "/etc/pki/ca-trust/extracted/pem/directory-hash"
     ok, bad = rc.classify_verify([("Mod", path), ("Del", path),

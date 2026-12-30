@@ -209,6 +209,10 @@ c5() {
         chroot "$ROOT" conary query > "$BOOT/logs/ir-chroot-query.txt" 2>&1 &&
         python3 "$CHECKS" count "$MEMBERS" "$troves" < "$BOOT/logs/ir-chroot-query.txt"
 }
+c_fedora() {
+    rpm --root "$ROOT" -qa --qf '%{NAME}\t%{SOURCERPM}\n' > "$BOOT/logs/ir-sources.txt" &&
+        python3 "$CHECKS" fedora-sources "$HERE/core-packages.toml" < "$BOOT/logs/ir-sources.txt"
+}
 c6() { installed_at "${extras[@]}"; }
 c7() { python3 "$CHECKS" service-root "$ROOT"; }
 check "1 conary query --root lists the members + $troves troves" c1
@@ -216,6 +220,8 @@ check "2 rpm -qa NEVRAs equal the manifest" c2
 check "3 conary verify $verify_what: only accepted differences" c3
 check "4 /etc/passwd and /etc/group" c4
 check "5 chroot conary --version and query" c5
+# in local mode every package is Fedora's
+[ -z "$from_source" ] || check "no Fedora package that Warren builds" c_fedora
 if [ ${#extras[@]} -gt 0 ]; then
     check "6 the extra troves at their versions" c6
     check "7 the service packages in the root" c7

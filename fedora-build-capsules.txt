@@ -10,37 +10,6 @@
 # one; adding a name there is a decision of the user (cmake, Python and
 # systemd-devel are the build tools approved to stay Fedora's for now).
 
-# Replaced by our own on :1-devel: used by the packages built before them.
-make perl make
-tar perl make patch pkgconf gperf flex autoconf automake libtool tar
-
-# Replaced by our own on :1: used by the tools built before them.
-bash bash
-grep bash grep
-gawk bash grep gawk
-diffutils bash grep gawk diffutils
-gzip bash grep gawk diffutils gzip
-sed bash grep gawk diffutils gzip cpio hostname psmisc sed
-findutils bash grep gawk diffutils gzip cpio hostname psmisc sed findutils
-coreutils bash grep gawk diffutils gzip cpio hostname psmisc sed findutils coreutils
-coreutils-common bash grep gawk diffutils gzip cpio hostname psmisc sed findutils coreutils
-
-# Replaced by our base files on :1: used by those, and by bash and pam, which
-# changed with them.  The published bash requires Fedora's filesystem.
-alternatives warren-release setup filesystem bash pam crypto-policies tzdata ca-certificates alternatives
-ca-certificates warren-release setup filesystem bash pam crypto-policies tzdata ca-certificates
-crypto-policies warren-release setup filesystem bash pam crypto-policies
-fedora-gpg-keys warren-release setup filesystem bash
-fedora-release warren-release setup filesystem bash
-fedora-release-common warren-release setup filesystem bash
-fedora-release-identity-basic warren-release setup filesystem bash
-fedora-repos warren-release setup filesystem bash
-filesystem warren-release setup filesystem bash
-redhat-systemd-presets warren-release setup filesystem bash
-redhat-systemd-presets-common warren-release setup filesystem bash
-setup warren-release setup filesystem bash
-tzdata warren-release setup filesystem bash pam crypto-policies tzdata
-
 # For one package.
 bzip2 tar
 libseccomp warren-test-service
