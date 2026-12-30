@@ -374,7 +374,30 @@ def test_a_package_can_replace_no_capsule():
     assert after == {**before, "handlers": ONE + "/1.0-1-1"}
 
 
+def test_a_capsule_can_leave_without_a_replacement(tmp_path, capsys):
+    path = tmp_path / "list"
+    path.write_text("- - bash weird\nglibc lib glibc\n")
+    (tmp_path / "rq-source-glibc.txt").write_text("glibc=/%s/2.44-1-1\n" % ONE)
+    sources = group_state.read_sources(str(path), str(tmp_path))
+    assert sources[0] == ("-", [], ["bash", "weird"], None)
+    before = {n for n, _, _ in group_state.members(ENTRIES, CONARY, LABEL)}
+    after = {n for n, _, _ in
+             group_state.members(ENTRIES, CONARY, LABEL, sources)}
+    assert before - after == {"bash", "weird"} and after < before
+    count, problems = group_state.verify(
+        ENTRIES, CONARY, troves(sources=sources), LABEL, sources)
+    assert (count, problems) == (len(after), [])
+    assert group_state.main(["sources", str(path)]) == 0
+    assert capsys.readouterr().out == "glibc=%s\n" % ONE
+    # one that is not there any more has to leave the list
+    gone = [group_state.Source("-", [], ["nope"], None)]
+    with pytest.raises(ValueError, match="nope"):
+        group_state.members(ENTRIES, CONARY, LABEL, gone)
+
+
 @pytest.mark.parametrize("line", [
+    "- - weird", "- lib weird\ngmp lib gmp", "gmp - gmp", "- -\ngmp lib gmp",
+    "- - -\ngmp lib gmp", "- - gmp\ngmp lib gmp", "- - a\n- - b\ngmp lib gmp",
     "", "# only a comment", "glibc", "glibc lib", "glibc lib, glibc", "glibc li'b glibc",
     "glibc lib glib'c", "gl:ibc lib glibc", "glibc lib glibc glibc",
     "glibc lib - glibc", "glibc lib glibc -", "glibc lib - -",
@@ -393,6 +416,9 @@ TOOLS = ["bash", "grep", "gawk", "diffutils", "gzip", "cpio", "hostname",
 def test_the_tracked_list_leaves_development_files_out():
     with open(os.path.join(HERE, "image-sources.txt")) as f:
         listed = {n: (c, r) for n, c, r in group_state.read_image_sources(f.read())}
+    assert listed.pop("-") == ([], [
+        "fips-provider", "fuse3-libs", "gnulib-l10n", "libnsl2", "libtirpc",
+        "libpkgconf", "pkgconf", "pkgconf-m4", "pkgconf-pkg-config"])
     assert {n: r for n, (_, r) in listed.items()} == {
         "glibc": ["glibc", "glibc-common", "glibc-minimal-langpack"],
         "gcc": ["libgcc", "libstdc++", "libgomp"], "gmp": ["gmp"],

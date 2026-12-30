@@ -81,9 +81,6 @@ ACCEPTED = [
      "group dhcpcd (gid created in the root's /etc/group by the package's "
      "sysusers) is looked up in the host's group database when verify stats "
      "the file, so it reads as +<gid>; the directory is correct"),
-    ("/etc/pki/ca-trust/extracted/pem/directory-hash", ("Mod",),
-     "ca-certificates installs it empty with mode 0755; `trust extract`, run "
-     "by the tag handler, fills it and makes it 0555"),
 ]
 
 
@@ -284,7 +281,8 @@ def pinned_problem(spec, query_text):
 # The service packages of the test group (services.txt), as their recipes and
 # presets ship them: what an install into a root without /proc must have done.
 SERVICE_USERS = ("chrony", "warrentest")
-# the units that got their preset (30-units' known list)
+# units that must be in 30-units' known list, the units that got their preset;
+# other packages of the image have units there too
 SERVICE_UNITS = ("chrony-wait.service", "chronyd-restricted.service",
                  "chronyd.service", "warrentestd.service")
 ENABLED_UNITS = ("chronyd.service", "warrentestd.service")
@@ -324,8 +322,13 @@ def service_root(root):
     except FileNotFoundError:
         known = []
     report.append("/var/lib/warren/units: %s" % (" ".join(known) or "empty"))
-    if known != sorted(SERVICE_UNITS):
-        problems.append("the known list is not %s" % " ".join(SERVICE_UNITS))
+    for unit in SERVICE_UNITS:
+        if unit not in known:
+            problems.append("%s is not in the known list" % unit)
+    for unit in known:
+        if not os.path.lexists(os.path.join(root, "usr/lib/systemd/system",
+                                            unit)):
+            problems.append("%s is in the known list and not installed" % unit)
     links = enablement_links(root)
     for unit in ENABLED_UNITS:
         if unit not in links:

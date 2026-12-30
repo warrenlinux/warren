@@ -7,7 +7,8 @@
 #   NAME | GROUP | REASON
 #
 # GROUP says when it goes:
-#   unused      nothing in the image needs it today
+#   unused      nothing needed it: gone since 2026-12-30 (the line "- -" of
+#               image-sources.txt)
 #   rpm         only RPM needs it: with the last capsule
 #   selinux     in the SELinux milestone it comes from source
 #   option      an option of systemd or dracut that our build leaves off

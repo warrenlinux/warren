@@ -18,6 +18,7 @@ from script_stub import HERE, run_copy, script_copy
 
 SERVICES = ("# comment\nwarren-tag-handlers\nwarren-test-service test\n"
             "chrony\n")
+IMAGE = "glibc lib glibc\n"
 TEST = "repo.warrenlinux.org@warren:1-test"
 BASE = "group-bootstrap"
 # `conary rq NAME=LABEL --full-versions` of the hosted repository
@@ -44,13 +45,19 @@ def test_members_are_group_bootstrap_and_every_package_of_services_txt():
     with open(os.path.join(HERE, "services.txt")) as f:
         text = f.read()
     names = [n for n, _ in source_state.read_stage_list(text, "test")]
-    assert sg.members(text) == ([(BASE, "localhost@bootstrap:fc45")]
-                                + [(n, TEST) for n in names])
+    assert sg.members(text, IMAGE) == ([(BASE, "localhost@bootstrap:fc45")]
+                                       + [(n, TEST) for n in names])
+
+
+def test_a_package_that_group_bootstrap_has_is_no_member():
+    image = IMAGE + "chrony lib -\nwarren-tag-handlers lib -\n"
+    assert sg.members(SERVICES, image) == [
+        (BASE, "localhost@bootstrap:fc45"), ("warren-test-service", TEST)]
 
 
 def test_pins_recipe_and_version(tmp_path):
     write_rq(tmp_path)
-    assert sg.pins(SERVICES, str(tmp_path)) == PINS
+    assert sg.pins(sg.members(SERVICES, IMAGE), str(tmp_path)) == PINS
     recipe = sg.render_recipe(PINS)
     for name, label, full in PINS:
         assert "r.add(%r, %r)" % (name, "%s/%s" % (label, full)) in recipe
@@ -138,6 +145,7 @@ def run_script(tmp_path, labels="", rq=RQ, members=None, **env):
                     links=("service_group.py", "group_state.py",
                            "source_state.py", "capsules.py", "manifest.py"))
     (w / "services.txt").write_text(SERVICES)
+    (w / "image-sources.txt").write_text(IMAGE)
     work = tmp_path / "work"
     work.mkdir()
     boot = tmp_path / "boot"

@@ -294,6 +294,14 @@ def test_what_the_converter_does_not_know_stops_the_build(text, message):
         conv.convert(text)
 
 
+def test_the_certificate_directory_has_the_mode_that_trust_extract_gives_it():
+    modes = {d.rsplit("/", 1)[-1]: k["mode"]
+             for n, a, k in calls_of("ca-certificates") if n == "MakeDirs"
+             for d in a}
+    assert modes.pop("directory-hash") == 0o555
+    assert set(modes.values()) == {0o755}
+
+
 @pytest.mark.parametrize("script", [
     ("ca-certificates", "update-ca-trust"), ("ca-certificates", "40-ca-trust"),
     ("setup", "profile"), ("setup", "bashrc"), ("setup", "lang.sh"),

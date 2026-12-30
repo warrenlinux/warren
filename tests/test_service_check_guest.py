@@ -94,6 +94,12 @@ def test_healthy_guest_passes_every_check(tmp_path):
     assert failed == [], out
 
 
+def test_units_of_other_packages_may_be_in_the_known_list(tmp_path):
+    known = ("chrony-wait.service chronyd-restricted.service chronyd.service "
+             "sshd.service warrentestd.service")
+    assert run_guest(tmp_path, KNOWN=known)[0] == []
+
+
 @pytest.mark.parametrize("env,check", [
     ({"SYSTEM": "degraded"}, "system-running"),
     ({"FAILED": "x.service loaded failed"}, "failed-units"),
@@ -116,6 +122,8 @@ def test_healthy_guest_passes_every_check(tmp_path):
     ({"ERRORS": "tmpfiles: failed"}, "journal"),
     ({"JOURNAL_RC": "1"}, "journal"),
     ({"KNOWN": "chronyd.service"}, "first-boot"),
+    ({"KNOWN": "chrony-wait.service chronyd-restricted.service "
+               "xchronyd.service warrentestd.service"}, "first-boot"),
     ({"EXTRA_MESSAGE": "Populated /etc with preset unit settings."},
      "first-boot"),
     ({"EXTRA_MESSAGE": "Stopped chronyd.service - NTP."}, "first-boot"),

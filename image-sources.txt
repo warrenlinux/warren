@@ -5,7 +5,8 @@
 #
 # group-bootstrap (commit-group.sh) installs only the named components of
 # PACKAGE, at its latest version on the label, and leaves the capsules out.  "-"
-# in place of the capsules is a package that Fedora has not: it is added.
+# in place of the capsules is a package that Fedora has not: it is added.  The
+# line "- - CAPSULE..." names capsules that leave the image for nothing.
 # Development files, compilers and debug information stay out of the image.
 glibc           runtime,lib,config,data,locale  glibc glibc-common glibc-minimal-langpack
 gcc             lib,data                        libgcc libstdc++ libgomp
@@ -69,3 +70,5 @@ alternatives    runtime                         alternatives
 chrony          runtime,lib,config,data         -
 # creates the users of our packages and applies the presets of their units
 warren-tag-handlers  runtime,lib                -
+# needed by nothing in the image (dropped-packages.txt, group "unused")
+-               -                               fips-provider fuse3-libs gnulib-l10n libnsl2 libtirpc libpkgconf pkgconf pkgconf-m4 pkgconf-pkg-config

@@ -16,6 +16,7 @@ UNITS="chrony-wait.service chronyd-restricted.service chronyd.service warrentest
 
 # answer CMD...: what CMD printed, without its exit status
 answer() { "$@" 2> /dev/null; true; }
+listed() { [[ " $2 " == *" $1 "* ]]; }
 perms() { stat -c '%a %U:%G' "$1" 2> /dev/null; }
 want_perms() { want "$1 is '$(perms "$1")', not $2" is "$(perms "$1")" "$2"; }
 
@@ -119,13 +120,16 @@ journal() {
 }
 
 # an empty machine-id and an empty /run must change nothing: each service
-# started once, no preset run over the units, the known list as installed
+# started once, no preset run over the units, the services' units in the known
+# list (other packages of the image have units there too)
 first_boot() {
     local unit starts stops known messages got=
     record first-boot cat /var/lib/warren/units
     record first-boot sh -c 'find /etc/systemd/system -type l -path "*.wants/*" | sort'
     known=$(sort /var/lib/warren/units 2> /dev/null | tr '\n' ' ')
-    want "the known list is '$known'" is "${known% }" "$UNITS"
+    for unit in $UNITS; do
+        want "$unit is not in the known list '$known'" listed "$unit" "$known"
+    done
     messages=$(journalctl -b -q --no-pager -o cat _PID=1) || want "journalctl failed" false
     want "PID 1 logged nothing" test -n "$messages"
     record first-boot grep -Ei 'first boot|preset|machine id' <<< "$messages"

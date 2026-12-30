@@ -78,8 +78,10 @@ class CaCertificates(PackageRecipe):
         r.Install('mozilla.trust.p11-kit', '%(source)s/', mode=0o644)
         for d in ('%(source)s', '%(sysconfdir)s/pki/ca-trust/source'):
             r.MakeDirs(d + '/anchors', d + '/blocklist', mode=0o755)
-        for d in ('pem/directory-hash', 'openssl'):
-            r.MakeDirs('%(sysconfdir)s/pki/ca-trust/extracted/' + d, mode=0o755)
+        r.macros.extracted = '%(sysconfdir)s/pki/ca-trust/extracted'
+        r.MakeDirs('%(extracted)s/pem', '%(extracted)s/openssl', mode=0o755)
+        # `trust extract` gives the directory this mode each time it fills it
+        r.MakeDirs('%(extracted)s/pem/directory-hash', mode=0o555)
         r.MakeDirs('%(sysconfdir)s/pki/tls/certs', mode=0o755)
         r.ExcludeDirectories(exceptions='.*/pki/.*')
         # the other names under which programs look

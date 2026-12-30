@@ -159,12 +159,11 @@ def test_the_core_packages_that_the_image_has_from_warren():
     assert "pkgconf" not in names
 
 
-def test_only_the_mode_of_the_certificate_directory_is_accepted():
+def test_no_difference_of_the_certificate_directory_is_accepted():
     path = "/etc/pki/ca-trust/extracted/pem/directory-hash"
-    ok, bad = rc.classify_verify([("Mod", path), ("Del", path),
-                                  ("Mod", path + "/a.pem")])
-    assert [(kind, p) for kind, p, _ in ok] == [("Mod", path)]
-    assert len(bad) == 2
+    differences = [("Mod", path), ("Del", path), ("Mod", path + "/a.pem")]
+    ok, bad = rc.classify_verify(differences)
+    assert ok == [] and len(bad) == 3
 
 
 def _root(tmp_path, passwd, group):

@@ -177,9 +177,13 @@ EXTRAS = ["group-warren-test",
 
 
 def service_tree(root, enabled=("chronyd.service", "warrentestd.service"),
-                 known=UNITS, missing=None):
+                 known=UNITS, missing=None, installed=UNITS):
     """What the offline install of the service packages leaves.  missing: the
     file, passwd or group, that has no chrony."""
+    units = root / "usr" / "lib" / "systemd" / "system"
+    units.mkdir(parents=True)
+    for unit in installed:
+        (units / unit).write_text("")
     (root / "etc").mkdir()
     names = ("root", "sshd", "systemd-x", "chrony", "warrentest")
     for name, line in (("passwd", "%s:x:1:1::/:/bin/sh\n"),
@@ -229,6 +233,13 @@ def test_group_root_passes_all_checks(tmp_path, changeset):
         assert "repo_conary verify --all --root" in calls
 
 
+def test_units_of_other_packages_may_be_in_the_known_list(tmp_path):
+    more = tuple(UNITS) + ("sshd.service",)
+    p, _, _ = run_group(tmp_path, tree=lambda r: service_tree(
+        r, known=more, installed=more))
+    assert p.returncode == 0, p.stdout + p.stderr
+
+
 @pytest.mark.parametrize("kwargs,failed", [
     ({"extra_query": ("chrony",)}, "1 conary query --root lists"),
     ({"CHRONY_VERSION": "4.9-2-1"}, "6 the extra troves"),
@@ -242,12 +253,15 @@ def test_group_root_passes_all_checks(tmp_path, changeset):
      "7 the service packages"),
     ({"tree": lambda r: service_tree(r, known=UNITS[1:])},
      "7 the service packages"),
+    ({"tree": lambda r: service_tree(r, installed=UNITS[1:])},
+     "7 the service packages"),
     ({"tree": lambda r: service_tree(r, missing="passwd")},
      "7 the service packages"),
     ({"tree": lambda r: service_tree(r, missing="group")},
      "7 the service packages"),
 ], ids=["count", "version", "nothing-verified", "difference", "restricted-on",
-        "chronyd-off", "known-list", "no-user", "no-group"])
+        "chronyd-off", "known-list", "not-installed",
+        "no-user", "no-group"])
 def test_group_root_check_fails(tmp_path, kwargs, failed):
     p, _, marker = run_group(tmp_path, **kwargs)
     assert p.returncode == 1, p.stdout + p.stderr

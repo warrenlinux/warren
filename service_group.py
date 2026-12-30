@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Generator, version digest and checks for commit-test-group.sh
-(group-warren-test): group-bootstrap plus every package of services.txt, on
-the 1-test label.
+(group-warren-test): group-bootstrap plus every package of services.txt that
+group-bootstrap does not have, on the 1-test label.  image-sources.txt beside
+SERVICES says which ones it has.
 
   service_group.py members SERVICES            -> NAME TAB label, one per member
   service_group.py render SERVICES RQDIR       -> the recipe, stdout
@@ -38,15 +39,20 @@ CLASS_NAME = "GroupWarrenTest"
 BASE = (group_state.GROUP_NAME, group_state.DEFAULT_LABEL)
 
 
-def members(services_text):
-    """[(name, label)]: group-bootstrap, then the packages of services.txt."""
-    return [BASE] + source_state.read_stage_list(services_text, "test")
+def members(services_text, image_text):
+    """[(name, label)]: group-bootstrap, then the packages of services.txt that
+    it does not hold already."""
+    held = {name for name, _, _ in group_state.read_image_sources(image_text)}
+    return [BASE] + [
+        (name, label)
+        for name, label in source_state.read_stage_list(services_text, "test")
+        if name not in held]
 
 
-def pins(services_text, rqdir):
-    """[(name, label, full version)] from the rq files of RQDIR."""
+def pins(listed, rqdir):
+    """[(name, label, full version)] of members() from the rq files of RQDIR."""
     out = []
-    for name, label in members(services_text):
+    for name, label in listed:
         with open(os.path.join(rqdir, "rq-%s.txt" % name)) as fh:
             out.append((name, label, group_state.pin(fh.read(), name, label)))
     return out
@@ -112,13 +118,14 @@ def main(argv):
         if (cmd == "members" and len(a) == 1) or (
                 cmd in ("render", "version", "extras", "verify")
                 and len(a) == 2):
-            with open(a[0]) as fh:
-                text = fh.read()
+            image = os.path.join(os.path.dirname(a[0]), "image-sources.txt")
+            with open(a[0]) as fh, open(image) as image_fh:
+                listed = members(fh.read(), image_fh.read())
             if cmd == "members":
-                for name, label in members(text):
+                for name, label in listed:
                     print("%s\t%s" % (name, label))
                 return 0
-            pinned = pins(text, a[1])
+            pinned = pins(listed, a[1])
             if cmd == "render":
                 sys.stdout.write(render_recipe(pinned))
             elif cmd == "version":

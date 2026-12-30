@@ -4,6 +4,7 @@ import os
 
 import pytest
 
+import group_state
 import source_state
 from recipe_ast import stage_list
 from test_build_source_sh import stage_run
@@ -66,8 +67,10 @@ def test_the_list_only_gets_shorter():
 def test_no_build_may_use_a_package_that_the_image_has_from_warren():
     replaced = set()
     with open(os.path.join(HERE, "image-sources.txt")) as f:
-        for line in f:
-            replaced.update(line.partition("#")[0].split()[2:])
+        for name, _, capsules in group_state.read_image_sources(f.read()):
+            # what leaves the image for nothing can still be in a build root
+            if name != group_state.LEFT_OUT:
+                replaced.update(capsules)
     assert {"bash", "libuuid", "tzdata", "openssl-libs"} <= replaced
     # tcl and the test service ask for these by Fedora's names
     by_name = {"util-linux-core", "libsmartcols", "libblkid", "libmount",

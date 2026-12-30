@@ -4449,8 +4449,7 @@ and `/etc/subgid` first.
 | Lima | 199 troves, no failed unit, the 13 login checks pass |
 | update of openssh | to a second build that was not committed, with another default in `sshd_config` and another `sshd.service`: the host keys and the local edits stay, the new default is merged, sshd restarts |
 
-`group-warren-test` adds `warren-tag-handlers` as well. It must leave it out before the
-group is built again.
+`group-warren-test` added `warren-tag-handlers` as well until 2026-12-30.
 
 ### Base files and the clock (2026-12-30)
 
@@ -4660,6 +4659,33 @@ A second kernel package, `kernel-full`, with Fedora's drivers follows the small 
 disks, `gpg`, the XFS tools, `nc`, and HTTP/3, sftp and Kerberos in curl come after the image
 without Fedora packages. The schema check of cloud-init and the BPF options of systemd wait for
 Rust and LLVM. `rpm` is left out.
+
+### Six packages leave the image, and two corrections (2026-12-30)
+
+- **The six packages that nothing needs are out of the image**: fips-provider, fuse3,
+  gnulib-l10n, libnsl2, libtirpc and pkgconf, nine RPMs. `image-sources.txt` has a line
+  `- - CAPSULE...` for capsules that leave without a package of ours in their place. A name
+  that is no longer in the manifest stops `commit-group.sh`, so the line cannot go stale.
+  The capsules stay on `localhost@bootstrap:fc45`, and build roots can still use them.
+- **`ca-certificates` 2026.2.94-2 records mode 0555 for `directory-hash`**, the mode that
+  `trust extract` gives it. The exception in `root_checks.py` is gone. `update-ca-trust` was run
+  again by root and by an ordinary user, and by an ordinary user on the empty 0555 directory:
+  the same files each time.
+- **`group-warren-test` leaves out what `group-bootstrap` has.** `service_group.py` reads
+  `image-sources.txt` for that. The group holds `group-bootstrap` and `warren-test-service`.
+- The two checks of the service packages expected no other units in `/var/lib/warren/units`.
+  openssh, util-linux and pam have units there since they are built from source. The checks now
+  want the services' units in the list, and every unit of the list installed (root check only).
+
+| Step | Result |
+|---|---|
+| `group-bootstrap=fc45_ef7e696ee1e1` | 185 members: 124 capsules, 60 from source, conary; a rerun prints skip |
+| install | all root checks pass, 186 troves; 91 Fedora source packages left |
+| QEMU and Lima | `OK troves=186`, no failed unit, the 15 login checks pass |
+| `group-warren-test=test_c601016acdce` | 188 troves, no failed unit, the 10 service checks pass, `live-updates.sh` passes |
+
+A trial root that is installed component by component counts more troves (248). Set `EXPECTED`
+for `boot-vm.sh` then.
 
 ### What the switched-off options remove (for the user, before US-002)
 

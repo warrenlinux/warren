@@ -1,7 +1,7 @@
 #!/bin/bash
 # Generate, commit and cook group-warren-test on repo.warrenlinux.org@warren:1-test:
-# group-bootstrap plus the packages of services.txt, each pinned to its full
-# latest version.
+# group-bootstrap plus the packages of services.txt that it does not hold
+# (image-sources.txt), each pinned to its full latest version.
 #
 # Usage (in the container):  commit-test-group.sh WORKDIR
 #   devenv/run env DRY_RUN=1 bash /distro/commit-test-group.sh /distro/work

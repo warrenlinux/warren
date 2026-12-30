@@ -20,7 +20,8 @@
 SOURCES is ``--sources LIST RQDIR``: image-sources.txt, and the directory with
 ``rq-source-NAME.txt``, the output of ``conary rq NAME=LABEL --full-versions``,
 for each package.  It replaces the capsules LIST names by our packages, each
-pinned to its full version on SOURCE_LABEL.  Without it every
+pinned to its full version on SOURCE_LABEL, and leaves out the capsules of the
+line "- - CAPSULE...".  Without it every
 member is a capsule.  rq-troves is
 ``conary rq group-bootstrap=LABEL --troves --full-versions``.
 
@@ -76,6 +77,9 @@ LINE_RE = re.compile(r"^(?P<indent>\s*)(?P<name>[^=\s:]+)="
                      r"/(?P<label>[^/\s]+)/(?P<ver>[^/\s\[]+)\Z")
 # where the packages of image-sources.txt come from
 SOURCE_LABEL = ONE
+# in place of a package: the capsules of the line leave the image, and nothing
+# of ours takes their place
+LEFT_OUT = "-"
 
 # a package of ours: its components in the image, the capsules it replaces and
 # its full version on SOURCE_LABEL
@@ -90,27 +94,29 @@ def check_label(label):
 
 def read_image_sources(text):
     """[(name, components, capsules)] of image-sources.txt; a lone "-" is no
-    capsule."""
+    capsule.  The line "- - CAPSULE..." comes back as (LEFT_OUT, [], capsules).
+    """
     out, taken = [], set()
     for line in source_state.list_lines(text):
         words = line.split()
-        replaces = len(words) != 3 or words[2] != "-"
+        left_out = words[:2] == [LEFT_OUT, LEFT_OUT]
+        replaces = left_out or len(words) != 3 or words[2] != "-"
         capsule_names = words[2:] if replaces else []
-        names = words[:1] + capsule_names
+        names = words[left_out:1] + capsule_names
         if len(words) < 3 or not all(map(source_state.NAME_RE.match, names)):
             raise ValueError("bad line in the image source list: %r" % line)
-        components = words[1].split(",")
+        components = [] if left_out else words[1].split(",")
         if not all(re.match(r"[a-z]+\Z", c) for c in components):
             raise ValueError("bad components in the image source list: %r"
                              % line)
         # names of packages, and names of capsules, are used once each
         new = {("package", words[0])}
         new |= {("capsule", c) for c in capsule_names}
-        if len(new) != len(names) or new & taken:
+        if len(new) != len(words[:1] + capsule_names) or new & taken:
             raise ValueError("listed twice in the image source list: %r" % line)
         taken |= new
         out.append((words[0], components, capsule_names))
-    if not out:
+    if not [name for name, _, _ in out if name != LEFT_OUT]:
         raise ValueError("the image source list names no package")
     return out
 
@@ -143,10 +149,18 @@ def read_sources(list_path, rqdir):
         listed = read_image_sources(fh.read())
     out = []
     for name, components, capsule_names in listed:
+        if name == LEFT_OUT:
+            out.append(Source(name, components, capsule_names, None))
+            continue
         with open(os.path.join(rqdir, "rq-source-%s.txt" % name)) as fh:
             out.append(Source(name, components, capsule_names,
                               pin(fh.read(), name, SOURCE_LABEL)))
     return out
+
+
+def packages(sources):
+    """The Sources that are packages: not the line of the left out capsules."""
+    return [s for s in sources if s.name != LEFT_OUT]
 
 
 def members(entries, conary_version, label=DEFAULT_LABEL, sources=()):
@@ -165,7 +179,7 @@ def members(entries, conary_version, label=DEFAULT_LABEL, sources=()):
                 raise ValueError("%s, which %s replaces, is not in the manifest"
                                  % (name, s.name))
             del out[name]
-    for s in sources:
+    for s in packages(sources):
         if s.name in out:
             raise ValueError("the capsule %s stays beside our package of that "
                              "name" % s.name)
@@ -276,7 +290,7 @@ def verify(entries, conary_version, troves_text, label=DEFAULT_LABEL,
         found[name].append((where, full))
     want = {n: spec for n, spec, _ in
             members(entries, conary_version, label, sources)}
-    full_names = {s.name for s in sources}
+    full_names = {s.name for s in packages(sources)}
     problems = ["missing: %s" % n for n in sorted(want) if n not in found]
     for name in sorted(found):
         have = ["%s/%s" % (where, full if name in full_names
@@ -320,10 +334,11 @@ def _main(argv):
                 print("%s=%s" % (name, spec))
         else:
             want = len(members(entries, argv[2], label, sources))
+            ours = len(packages(sources))
             count, problems = verify(entries, argv[2], sys.stdin.read(), label,
                                      sources)
             print("%s members: %d (%d capsules + %d from source + conary)"
-                  % (GROUP_NAME, count, want - len(sources) - 1, len(sources)))
+                  % (GROUP_NAME, count, want - ours - 1, ours))
             for p in problems:
                 sys.stderr.write("%s\n" % p)
             return 1 if problems or count != want else 0
@@ -331,7 +346,8 @@ def _main(argv):
     if cmd == "sources" and len(argv) == 2:
         with open(argv[1]) as fh:
             for name, _, _ in read_image_sources(fh.read()):
-                print("%s=%s" % (name, SOURCE_LABEL))
+                if name != LEFT_OUT:
+                    print("%s=%s" % (name, SOURCE_LABEL))
         return 0
     if cmd == "conary" and len(argv) in (2, 3):
         versions = label_conary_versions(sys.stdin.read(), argv[1])

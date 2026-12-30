@@ -63,7 +63,7 @@ What works, on aarch64:
   built by an earlier Warren compiler. Upstream's test suites run during the
   build. The results and the tests that do not run are in
   [docs/build-notes.md](docs/build-notes.md).
-- `group-bootstrap` installs a complete system into an empty root: 133 Fedora 45
+- `group-bootstrap` installs a complete system into an empty root: 124 Fedora 45
   RPMs, wrapped as Conary packages ("capsules"), 60 of our own packages (glibc,
   the gcc libraries, base libraries, the shell, the core tools, the disk and
   login programs, the base files, chrony and the service handlers), and Conary.
