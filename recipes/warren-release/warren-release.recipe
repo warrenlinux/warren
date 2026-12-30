@@ -1,0 +1,84 @@
+# What makes the system Warren: os-release and the login banner, the units that
+# are started by default, and the defaults of cloud-init.  In place of Fedora's
+# fedora-release packages, fedora-repos, fedora-gpg-keys and
+# redhat-systemd-presets.
+#
+# There is no VERSION_ID: Warren has no releases yet, and os-release(5) allows
+# to leave it out.  Not replaced: /etc/redhat-release, /etc/fedora-release and
+# /etc/system-release, the RPM macros of Fedora's build system, and the
+# repository files and signing keys of Fedora.
+
+
+class WarrenRelease(PackageRecipe):
+    name = 'warren-release'
+    version = '1'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        '10-warren.cfg':
+            'ad4d3d0a335f80b62cb347f27029683d7a3db519453a27fb4fe519aaee55b801',
+        '80-warren-user.preset':
+            '425cc51b1be462c1a6fe9432781162587a6d21ffe40d75f2a9ccb85198d6be29',
+        '80-warren.preset':
+            '36405fd374d9856084de1e47dea67048fa99a128817b5a07bd91dbf8603da71a',
+        '99-default-disable.preset':
+            '6d4561dd3ad073e95e4961d55062e60011a100bf6229980cf38ac9cc446a8211',
+        'issue':
+            'cdf2c7a0ef9bdb27287bb35e415558e9af4ea3dd6a9debe898c1a3eb4c84a1f2',
+        'issue.net':
+            '22d0c237c3a8222decea31450f0dd78c893186b795ffd082beb418216c79b2d2',
+        'os-release':
+            'edee372306fcff2c56dede9584834c88e0e27e793551c4ad4bc00b5d4d678db8',
+    }
+
+    file_origins = {
+        '10-warren.cfg': 'Warren',
+        '80-warren-user.preset': 'Warren',
+        '80-warren.preset': 'Warren',
+        '99-default-disable.preset': 'Warren',
+        'issue': 'Warren',
+        'issue.net': 'Warren',
+        'os-release': 'Warren',
+    }
+
+    clearBuildReqs()
+    buildRequires = [
+        'glibc:runtime',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+    ]
+
+    def setup(r):
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sums)s' | sha256sum -c -")
+        r.Install('os-release', '%(prefix)s/lib/os-release', mode=0o644)
+        r.Symlink('../usr/lib/os-release', '%(sysconfdir)s/os-release')
+        for f in ('issue', 'issue.net'):
+            r.Install(f, '%(prefix)s/lib/' + f, mode=0o644)
+            r.Symlink('../usr/lib/' + f, '%(sysconfdir)s/' + f)
+        r.MakeDirs('%(sysconfdir)s/issue.d', mode=0o755)
+        r.ExcludeDirectories(exceptions='%(sysconfdir)s/issue.d')
+        for f in ('80-warren.preset', '99-default-disable.preset'):
+            r.Install(f, '%(prefix)s/lib/systemd/system-preset/', mode=0o644)
+        r.Install('80-warren-user.preset',
+                  '%(prefix)s/lib/systemd/user-preset/80-warren.preset',
+                  mode=0o644)
+        r.Install('99-default-disable.preset',
+                  '%(prefix)s/lib/systemd/user-preset/', mode=0o644)
+        r.Install('10-warren.cfg', '%(sysconfdir)s/cloud/cloud.cfg.d/',
+                  mode=0o644)
+        # one component, so that whoever needs a part gets the presets, which
+        # must be there before the first unit is installed
+        r.ComponentSpec('runtime', '.*')

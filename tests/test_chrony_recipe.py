@@ -23,8 +23,7 @@ import pytest
 
 import scratch_conary
 import source_state
-from recipe_ast import (attr, check_stage2_requirements,
-                        checksum_before_extraction, class_of, code_of,
+from recipe_ast import (attr, checksum_before_extraction, class_of, code_of,
                         logs_the_toolchain, recorded_setup)
 from scratch_conary import create
 from test_tag_handlers import (BINARIES as HANDLER_BINARIES, HANDLERS,
@@ -60,9 +59,8 @@ CONFIGURE = [
 FEATURES = ("chronyd (chrony) version 4.9 (+CMDMON +REFCLOCK +RTC +PRIVDROP "
             "+SCFILTER +SIGND -NTS -SECHASH +IPV6 +DEBUG)")
 NEEDS = {
-    "make", "conary", "conary-policy", "python3", "bash", "coreutils",
-    "filesystem", "findutils", "gawk", "grep", "sed", "tar", "xz", "gzip",
-    "diffutils", "libcap-devel", "libseccomp-devel", "warren-tag-handlers",
+    "conary", "conary-policy", "python3", "bash", "coreutils", "filesystem",
+    "findutils", "gawk", "grep", "sed", "gzip", "diffutils",
 }
 
 UNIT_DIR = "/usr/lib/systemd/system/"
@@ -144,10 +142,9 @@ def test_the_upstream_fixtures_are_the_files_the_cook_checks(cls, calls):
     assert "sha256sum --check" in one_run(calls, "%(examples)s")
 
 
-def test_the_build_requirements_are_the_toolchain_and_the_two_headers(
+def test_the_plain_build_requirements_and_the_logged_toolchain(
         cls, text):
     reqs = attr(cls, "buildRequires")
-    check_stage2_requirements(reqs, set())
     assert {r for r in reqs if ":" not in r} == NEEDS
     logs_the_toolchain(text)
     code = code_of(text)
@@ -239,7 +236,7 @@ def test_the_installed_files_have_their_origins(cls):
 
 def test_the_program_is_tagged_and_tzdata_is_required(calls):
     assert ("TagSpec", ("unit-program", "%(bindir)s/chronyd"), {}) in calls
-    assert ("Requires", ("tzdata:rpm", r"%(sysconfdir)s/chrony\.conf"), {}) \
+    assert ("Requires", ("tzdata:runtime", r"%(sysconfdir)s/chrony\.conf"), {}) \
         in calls
 
 
@@ -345,13 +342,13 @@ def requirements():
 
 def test_the_package_requires_tzdata_and_its_libraries():
     found = requirements()
-    assert "trove: tzdata:rpm" in found
+    assert "trove: tzdata:runtime" in found
     assert {r.split("(")[0] for r in found if r.startswith("soname:")} == {
         "soname: ELF64/" + n for n in (
             "ld-linux-aarch64.so.1", "libc.so.6", "libcap.so.2",
             "libm.so.6", "libseccomp.so.2")}
     assert {r for r in found if not r.startswith(("soname:", "abi:"))} == {
-        "trove: tzdata:rpm", "trove: chrony:config", "trove: chrony:data",
+        "trove: tzdata:runtime", "trove: chrony:config", "trove: chrony:data",
         "trove: chrony:lib"}
 
 

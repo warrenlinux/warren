@@ -1,0 +1,83 @@
+# The directories and links that every other package expects.  Written for
+# Warren.  Fedora's package also owns directories for programs that the image has
+# not, and one for each language in /usr/share/locale, help and man; here a
+# package makes the directories it uses.
+#
+# It must own no directory that a capsule of the image owns too (/usr/share/doc,
+# /usr/lib/systemd and others).  Conary installs packages with a common path in
+# one step, and in a step the capsules come first: their install scripts would
+# run before /bin exists.
+#
+# /usr/bin, /usr/lib and /usr/lib64 can be written by root (0755, Fedora: 0555).
+
+
+class Filesystem(PackageRecipe):
+    name = 'filesystem'
+    version = '1.0'
+
+    # mode and paths, relative to the root of the system
+    directories = """
+        0755 boot dev etc home media mnt opt run run/lock srv var
+        0755 etc/bash_completion.d etc/default etc/opt etc/pki etc/skel
+        0755 etc/sysconfig etc/xdg etc/xdg/autostart
+        0755 usr usr/bin usr/include usr/lib usr/lib64 usr/libexec usr/share
+        0755 usr/src usr/lib/locale usr/lib/modules usr/lib/sysimage
+        0755 usr/share/aclocal usr/share/empty usr/share/info
+        0755 usr/share/licenses usr/share/locale usr/share/man usr/share/misc
+        0755 usr/local usr/local/bin usr/local/etc usr/local/include
+        0755 usr/local/lib usr/local/lib64 usr/local/libexec usr/local/share
+        0755 usr/local/share/man usr/local/src
+        0755 var/adm var/cache var/db var/empty var/lib var/lib/misc
+        0755 var/lib/rpm-state var/local var/log var/opt var/spool
+        0755 var/spool/mail
+        0550 root
+        0555 proc sys
+        1777 tmp var/tmp
+    """
+
+    # /usr is merged: /bin, /sbin and /lib are links into it, and so is
+    # /usr/sbin into /usr/bin
+    links = {
+        'bin': 'usr/bin',
+        'sbin': 'usr/sbin',
+        'lib': 'usr/lib',
+        'lib64': 'usr/lib64',
+        'usr/sbin': 'bin',
+        'usr/local/sbin': 'bin',
+        'var/run': '../run',
+        'var/lock': '../run/lock',
+        'var/mail': 'spool/mail',
+    }
+
+    clearBuildReqs()
+    buildRequires = [
+        'glibc:runtime',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+    ]
+
+    def setup(r):
+        for line in r.directories.split('\n'):
+            words = line.split()
+            for d in words[1:]:
+                r.MakeDirs('/' + d, mode=int(words[0], 8))
+        for link, target in sorted(r.links.items()):
+            r.Symlink(target, '/' + link)
+        r.ExcludeDirectories(exceptions='.*')
+        # /var/run and /var/lock point into /run, which is empty in a package
+        r.DanglingSymlinks(exceptions='.*')
+        # required by capsules of the image; the second means that
+        # /usr/sbin is a link to /usr/bin
+        r.Provides('rpm: filesystem', '%(bindir)s')
+        r.Provides('rpm: filesystem[unmerged-sbin-symlinks]', '%(bindir)s')
+        # and with it the presets, before the first unit is installed
+        r.Requires('setup:runtime', '%(bindir)s')
+        r.ComponentSpec('runtime', '.*')

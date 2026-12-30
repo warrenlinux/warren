@@ -10,18 +10,11 @@ chrony=4.9-0.1-1
       trove: chrony:config
 
     Requires:
-      trove: tzdata:rpm
+      trove: tzdata:runtime
 
   chrony:data=4.9-0.1-1
     Provides:
       trove: chrony:data
-
-    Requires:
-       None
-
-  chrony:debuginfo=4.9-0.1-1
-    Provides:
-      trove: chrony:debuginfo
 
     Requires:
        None

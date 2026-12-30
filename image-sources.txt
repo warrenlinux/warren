@@ -58,5 +58,14 @@ e2fsprogs       runtime,lib,config,data,locale  e2fsprogs e2fsprogs-libs libss l
 shadow-utils    runtime,lib,config,locale       shadow-utils
 sudo            runtime,lib,config,locale       sudo
 openssh         runtime,lib,config,data         openssh openssh-server
+warren-release  runtime                         fedora-release fedora-release-common fedora-release-identity-basic fedora-repos fedora-gpg-keys redhat-systemd-presets redhat-systemd-presets-common
+setup           runtime                         setup
+filesystem      runtime                         filesystem
+crypto-policies runtime                         crypto-policies
+tzdata          runtime                         tzdata
+ca-certificates runtime                         ca-certificates
+alternatives    runtime                         alternatives
+# sets the clock from the network; no Fedora package did that before
+chrony          runtime,lib,config,data         -
 # creates the users of our packages and applies the presets of their units
 warren-tag-handlers  runtime,lib                -

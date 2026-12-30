@@ -1,0 +1,7 @@
+# Tag description: root certificates, handled by 40-ca-trust.
+#
+# Without "implements handler update", for the reason given in the description
+# "sysusers" of warren-tag-handlers.
+file        /usr/libexec/conary/tags/40-ca-trust
+implements  files update
+include     %(prefix)s/share/pki/ca-trust-source/.*

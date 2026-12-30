@@ -62,6 +62,13 @@ openssl
 cmake devel
 json-c
 #
+# The names of the system, its users, directories and presets.  Before bash,
+# which requires filesystem: a build root needs both on the label.  They are
+# built with Fedora's filesystem and setup.
+warren-release
+setup
+filesystem
+#
 # The shell and the core tools.
 bash
 grep
@@ -86,3 +93,12 @@ e2fsprogs
 shadow-utils
 sudo
 openssh
+#
+# Encryption settings, time zones, certificates and the links of alternatives.
+crypto-policies
+tzdata
+ca-certificates
+alternatives
+#
+# The clock.  It reads the leap seconds of tzdata.
+chrony

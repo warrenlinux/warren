@@ -1,0 +1,42 @@
+#!/usr/bin/bash
+# Write the certificate files that programs read, from the roots in
+# /usr/share/pki/ca-trust-source (Mozilla's) and /etc/pki/ca-trust/source (the
+# administrator's: a certificate in anchors/ is trusted, one in blocklist/ is
+# not).  The word "extract" is accepted, as in Fedora, and changes nothing.
+set -euo pipefail
+
+case ${1-} in
+"" | extract) ;;
+*)  echo "usage: update-ca-trust [extract]" >&2; exit 2 ;;
+esac
+
+out=/etc/pki/ca-trust/extracted
+certs=/etc/pki/tls/certs
+export P11_KIT_NO_USER_CONFIG=1
+umask 022
+mkdir -p "$out/pem/directory-hash" "$out/openssl" "$certs"
+
+bundle() { trust extract --overwrite --comment "$@"; }
+bundle --format=pem-bundle --filter=ca-anchors --purpose=server-auth \
+    "$out/pem/tls-ca-bundle.pem"
+bundle --format=pem-bundle --filter=ca-anchors --purpose=email \
+    "$out/pem/email-ca-bundle.pem"
+bundle --format=openssl-bundle --filter=certificates \
+    "$out/openssl/ca-bundle.trust.crt"
+trust extract --overwrite --format=pem-directory-hash --filter=ca-anchors \
+    --purpose=server-auth "$out/pem/directory-hash"
+
+# a file without a certificate would break every TLS connection without a word
+grep -q "BEGIN CERTIFICATE" "$out/pem/tls-ca-bundle.pem" ||
+    { echo "update-ca-trust: no trusted root certificate found" >&2; exit 1; }
+
+# openssl looks a certificate up by the hash of its name in $certs
+for link in "$certs"/*; do
+    if [ -L "$link" ] && [[ $(readlink "$link") == "$out"/pem/directory-hash/* ]]; then
+        rm -f "$link"
+    fi
+done
+for link in "$out"/pem/directory-hash/*.[0-9]; do
+    [ -e "$link" ] || continue
+    ln -sf "$out/pem/directory-hash/$(readlink "$link")" "$certs/${link##*/}"
+done

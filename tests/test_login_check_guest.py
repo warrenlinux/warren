@@ -80,3 +80,31 @@ def test_a_setuid_file_is_found(root):
 def test_only_an_answer_of_sshd_is_a_refusal(root, answer, ok):
     assert run(root, 'refused "$ANSWER" && echo yes || echo no',
                ANSWER=answer).strip() == ("yes" if ok else "no")
+
+
+# systemctl and chronyc of the guest: $ON names the units that run
+CLOCK_STUBS = """
+systemctl() {
+    case "$1 $2" in
+    status*) ;;
+    *) case " $ON " in *" $2 "*) echo active ;; *) echo inactive; return 3 ;; esac ;;
+    esac
+}
+chronyc() { [ -n "$TRACKING" ] && echo "$TRACKING"; }
+clock
+"""
+
+
+@pytest.mark.parametrize("on, tracking, ok", [
+    ("chronyd.service", "Leap status     : Normal", True),
+    # no time server was reached
+    ("chronyd.service", "Leap status     : Not synchronised", True),
+    ("chronyd.service", "", False),
+    ("", "Leap status     : Normal", False),
+    ("chronyd.service systemd-timesyncd.service",
+     "Leap status     : Normal", False)])
+def test_clock(tmp_path, on, tracking, ok):
+    out = run(tmp_path, CLOCK_STUBS, ON=on, TRACKING=tracking,
+              LOGS=str(tmp_path)).splitlines()[-1]
+    assert out.startswith("CHECK %s clock: " % ("OK" if ok else "FAIL")), out
+    assert not ok or tracking.split(": ")[1] in out

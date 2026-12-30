@@ -89,6 +89,7 @@ class Bash(CPackageRecipe):
     # glibc-devel are Fedora capsules, which build-source.sh refuses in the
     # chroot.
     clearBuildReqs()
+    # filesystem comes with bash itself, of which it is a requirement
     buildRequires = [
         'make:runtime',
         'ncurses:lib',
@@ -111,7 +112,6 @@ class Bash(CPackageRecipe):
         'python3',
         'bash',
         'coreutils',
-        'filesystem',
         'findutils',
         'gawk',
         'grep',
@@ -208,7 +208,7 @@ class Bash(CPackageRecipe):
         r.ComponentSpec('binsh', '%(datadir)s/bash/bin-sh')
         r.Provides('file: /bin/sh', '%(datadir)s/bash/bin-sh')
         r.Requires('bash:runtime', '%(datadir)s/bash/bin-sh')
-        r.Requires('filesystem:rpm', '%(datadir)s/bash/bin-sh')
+        r.Requires('filesystem:runtime', '%(datadir)s/bash/bin-sh')
         # required by capsules of the image
         r.Provides('rpm: bash', '%(bindir)s/bash')
         # every program and shared library installed here is marked BTI, PAC

@@ -83,6 +83,22 @@ sshd_service() {
     verdict sshd-service "enabled, active, user and host key"
 }
 
+# a time server need not be reachable: the detail says whether one was
+clock() {
+    record clock systemctl status --no-pager chronyd.service
+    # up to 40 seconds for the first answers
+    record clock timeout 50 chronyc waitsync 40 0 0 1
+    record clock chronyc -n sources
+    record clock journalctl --no-pager -b -u chronyd.service
+    want "chronyd is not enabled" systemctl is-enabled chronyd.service
+    want "chronyd is not active" systemctl is-active chronyd.service
+    want "systemd-timesyncd is active too" \
+        is "$(systemctl is-active systemd-timesyncd.service 2> /dev/null)" inactive
+    want "chronyc tracking does not answer" chronyc tracking
+    verdict clock "chronyd,$(chronyc tracking 2> /dev/null |
+        sed -n 's/^Leap status *: */ /p')"
+}
+
 # the cloud-init user, who ran this script with sudo
 cloud_user() {
     local user=${SUDO_USER:-}
@@ -243,6 +259,7 @@ login_main() {
     setuid_programs
     pam_files
     sshd_service
+    clock
     cloud_user
     accounts
     ssh_key

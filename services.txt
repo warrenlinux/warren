@@ -8,4 +8,3 @@
 #
 warren-tag-handlers
 warren-test-service test
-chrony

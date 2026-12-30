@@ -51,7 +51,7 @@ LIMACTL=${LIMACTL:-limactl}
 # the checks of lib/service-check-guest.sh, in order
 SERVICE_CHECKS="system-running failed-units active enabled chronyd-user tracking chrony-files test-service journal first-boot"
 # the checks of lib/login-check-guest.sh, in order
-LOGIN_CHECKS="setuid-programs pam-files sshd-service cloud-user accounts ssh-key ssh-password ssh-root sudo-password su-password console-login user-namespace change-password"
+LOGIN_CHECKS="setuid-programs pam-files sshd-service clock cloud-user accounts ssh-key ssh-password ssh-root sudo-password su-password console-login user-namespace change-password"
 
 usage() { echo "usage: $0 qemu|lima IMAGE" >&2; exit 2; }
 die() { echo "boot-vm: $*" >&2; exit 1; }

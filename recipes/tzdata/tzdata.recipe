@@ -1,0 +1,77 @@
+# The time zones of the world, compiled with the zic of glibc.
+#
+# Source: tzdata2026f.tar.gz and tzcode2026f.tar.gz from data.iana.org, the
+# version of Fedora 45.  Their SHA-512 are those in Fedora dist-git's file
+# "sources".  tzcode has only the Makefile's checks; no program of it is built.
+# Conary's source actions have no SHA-256 keyword, so the recipe checks the
+# pinned hashes itself, before anything is extracted; a mismatch fails the cook.
+#
+# As in Fedora the files are "fat" (-b fat), for programs that read only the old
+# part of the format, and there are the trees posix and right.  Left out is the
+# file for Java.
+
+
+class Tzdata(PackageRecipe):
+    name = 'tzdata'
+    version = '2026f'
+    sha256 = '01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d'
+    tzcode_sha256 = \
+        '5a18da01393679ef2559214dc687563f7f3d05691f6f58b7fbc0166f3e796cd6'
+
+    clearBuildReqs()
+    buildRequires = [
+        'glibc:runtime',
+        'make:runtime',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.tzcode_sha256 = r.tzcode_sha256
+        # the tarballs are not extracted by addSource
+        for t in ('tzdata', 'tzcode'):
+            r.addSource('https://data.iana.org/time-zones/releases/' + t +
+                        '%(version)s.tar.gz')
+        r.Run("printf '%(sha256)s  tzdata%(version)s.tar.gz\\n"
+              "%(tzcode_sha256)s  tzcode%(version)s.tar.gz\\n' | sha256sum -c -")
+        r.Run('tar -xzf tzcode%(version)s.tar.gz && '
+              'tar -xzf tzdata%(version)s.tar.gz')
+        # upstream's checks of the tables, which need no compiler
+        r.Run('make VERSION=%(version)s sorted.ck back.ck links.ck tables.ck '
+              'ziguard.ck slashed-abbrs.ck name-lengths.ck')
+        r.macros.regions = ('africa antarctica asia australasia europe '
+                            'northamerica southamerica etcetera backward '
+                            'factory')
+        r.macros.zone = '%(destdir)s%(datadir)s/zoneinfo'
+        r.Run('make VERSION=%(version)s tzdata.zi')
+        r.Run('mkdir -p %(zone)s && '
+              'zic -b fat -d %(zone)s -L /dev/null -p America/New_York %(regions)s && '
+              'zic -b fat -d %(zone)s/posix -L /dev/null %(regions)s && '
+              'zic -b fat -d %(zone)s/right -L leapseconds %(regions)s')
+        for f in ('zone.tab', 'zone1970.tab', 'iso3166.tab', 'leapseconds',
+                  'leap-seconds.list', 'tzdata.zi'):
+            r.Install(f, '%(datadir)s/zoneinfo/', mode=0o644)
+        # summer and winter time of one zone on each side of the equator
+        r.Run('t() { test "$(TZ=:%(zone)s/$1 date -d @$2 +%%z)" = $3; }; '
+              't Europe/Berlin 1783000000 +0200 && '
+              't Europe/Berlin 1768000000 +0100 && '
+              't Australia/Sydney 1783000000 +1000 && '
+              't Australia/Sydney 1768000000 +1100 && '
+              't Asia/Kolkata 1768000000 +0530')
+        # zic makes the other names of a zone hard links; all are in this tree
+        r.LinkCount(exceptions='%(datadir)s/zoneinfo/.*')
+        # required by capsules of the image
+        r.Provides('rpm: tzdata', '%(datadir)s/zoneinfo/tzdata.zi')
+        r.ComponentSpec('runtime', '.*')

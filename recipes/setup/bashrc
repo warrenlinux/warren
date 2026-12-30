@@ -1,0 +1,26 @@
+# /etc/bashrc: settings of every interactive bash, read by ~/.bashrc.
+# Local changes belong in a file /etc/profile.d/NAME.sh.
+
+if [ -z "$BASHRCSOURCED" ]; then
+    BASHRCSOURCED=Y
+
+    if [ -n "$PS1" ]; then
+        shopt -s histappend checkwinsize
+        # only in place of the default of bash
+        [ "$PS1" = '\s-\v\$ ' ] && PS1='[\u@\h \W]\$ '
+    fi
+
+    # a login shell has read these in /etc/profile
+    if ! shopt -q login_shell; then
+        for i in /etc/profile.d/*.sh; do
+            if [ -r "$i" ]; then
+                if [ -n "$PS1" ]; then
+                    . "$i"
+                else
+                    . "$i" > /dev/null
+                fi
+            fi
+        done
+        unset i
+    fi
+fi

@@ -37,18 +37,12 @@ systemd-libs systemd-shared systemd-sysusers tpm2-tss tzdata xz xz-libs
 """.split()
 ONE_BUILD = {
     "bzip2": "tar",
-    "libblkid": "chrony tcl warren-test-service",
-    "libcap-devel": "chrony",
-    "libmount": "chrony tcl warren-test-service",
-    "libpkgconf": "chrony",
-    "libseccomp": "chrony warren-test-service",
-    "libseccomp-devel": "chrony",
+    "libblkid": "tcl warren-test-service",
+    "libmount": "tcl warren-test-service",
+    "libseccomp": "warren-test-service",
     "libsmartcols": "tcl",
     "make": "make perl",
-    "pkgconf": "chrony",
-    "pkgconf-m4": "chrony",
-    "pkgconf-pkg-config": "chrony",
-    "systemd": "chrony warren-test-service",
+    "systemd": "warren-test-service",
     "systemd-devel": "procps-ng",
     "tar": "autoconf automake flex gperf libtool make "
            "patch perl pkgconf tar",
@@ -76,8 +70,11 @@ def test_no_toolchain_package_is_allowed():
 def test_what_warren_has_is_allowed_only_for_what_was_built_before_it():
     order = [n for n, _ in stage_list("3")]
     for name, packages in allowed().items():
-        if name in order and packages and "chrony" not in packages:
-            assert packages <= set(order[:order.index(name) + 1]), name
+        if name in order and packages and "warren-test-service" not in packages:
+            # the bash on the label required Fedora's filesystem, and with it
+            # setup, until our bash was built after ours
+            late = {"filesystem", "bash"} if name in ("setup", "filesystem") else set()
+            assert packages <= set(order[:order.index(name) + 1]) | late, name
         assert packages is not None or name not in order
 
 
@@ -132,7 +129,7 @@ def test_the_build_stops_before_the_commit(tmp_path):
                            "rmake-installing-final.log")) as f:
         text = f.read()
     line, = [l for l in text.splitlines(True)
-             if l.startswith("    filesystem=%s/" % FC45)]
+             if l.startswith("    python3=%s/" % FC45)]
     info = tmp_path / "root.log"
     info.write_text(text.replace(line, line + "    cmake=%s/4.1-1-1\n" % FC45))
     p, log = stage_run(tmp_path, "3", "gmp devel\n", state="commit",
@@ -149,4 +146,4 @@ def test_the_capsules_of_every_build_are_printed(tmp_path):
         lines = [l for l in p.stdout.splitlines()
                  if l.startswith("source: gmp: %s: " % which)
                  and "Fedora capsules, all allowed: " in l]
-        assert len(lines) == 1 and " filesystem " in lines[0]
+        assert len(lines) == 1 and " python3 " in lines[0]

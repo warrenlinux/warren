@@ -1,0 +1,8 @@
+NAME="Warren Linux"
+ID=warren
+PRETTY_NAME="Warren Linux"
+BUILD_ID=rolling
+ANSI_COLOR="0;32"
+DEFAULT_HOSTNAME="warren"
+HOME_URL="https://warrenlinux.org/"
+BUG_REPORT_URL="https://github.com/warrenlinux/warren/issues"

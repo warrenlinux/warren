@@ -1,0 +1,125 @@
+# The files in /etc that a system needs before anything else: users and groups,
+# the settings of the shells, host names, and the names of ports and protocols.
+#
+# User and group numbers are those of Fedora, because the capsules of the image
+# expect them.  Left out are the users of Fedora's setup that nothing in the
+# image uses (lp, sync, shutdown, halt, operator, games, ftp), the files for csh
+# and for mail aliases, and /etc/ethertypes, printcap, exports and filesystems.
+#
+# /etc/services and /etc/protocols: iana-etc-20261224.tar.gz from
+# github.com/Mic92/iana-etc, IANA's registries in the format of these files.
+# Its SHA-256 is the one GitHub shows for the release.
+
+
+class Setup(PackageRecipe):
+    name = 'setup'
+    version = '1.0'
+    iana = '20261224'
+    iana_sha256 = \
+        '13d982c67a4f8c2bbea2d33fbddfcdabf006a54c98b0f2cc24256f71cb379d40'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'bashrc':
+            '6466a7166b9c43522b7e28064248c0cf20f9e2e340d39c38e1d6cd4a38f56100',
+        'group':
+            '277355971b8f9c505f093efa28cb9a358d69fa84c41c8e684225c00591255f72',
+        'gshadow':
+            '6490ffbb4c81c82f28bb60cf63d65e3edc5ab782ea54c07336c8b5b611600d8d',
+        'host.conf':
+            '380f5fe21d755923b44203b58ca3c8b9681c485d152bd5d7e3914f67d821d32a',
+        'hosts':
+            'c152ca394282bd1267dffa2c0348f056275c8e1c6cce5e61ca1b8197e8897c5c',
+        'inputrc':
+            '4fb0ca074b6060be7ea43e14ed3b2c2737df150e14958f361ca9cf7ae2a41733',
+        'lang.sh':
+            '31b68858fbc667cc434aa7ec05287fbe6a7f13e41423eab366a558186800c8dc',
+        'mail.tmpfiles':
+            '40f8922924751f850d45b525543fa161da2690ffbe95fa07e0d803609db8dcfe',
+        'networks':
+            'ae89ab2e35076a070ae7cf5b0edf600c3ea6999e15db9b543ef35dfc76d37cb1',
+        'nsswitch.conf':
+            'e3e16d53b6e4e13b8432319cbfb762b6b531502df44ec5bd30eed98bdb64ec14',
+        'passwd':
+            '47ea9e7efa1a64272cdfc03405899e5d7a906100605de06665d558d0448dce33',
+        'profile':
+            'b89347117dab6c607eeba3485a4970e5da5d90471f60708b26c534d384b8565d',
+        'setup.sysusers':
+            '2d314ede413f8f91669a6087c40c66f302f7a5bc02c83abdd26dc7f631c4cf67',
+        'shadow':
+            '7de967cc0c5b6f8cf1bbc446fb11bf01b1cba13c04e94dafe38e9b1db6231960',
+        'shells':
+            '4ec4e8c524a4f10ca5898ccfaa6d29e7e08aff3a681f6bafbb62e7bec91aa154',
+    }
+
+    file_origins = {
+        'bashrc': 'Warren',
+        'group': 'Warren',
+        'gshadow': 'Warren',
+        'host.conf': 'Warren',
+        'hosts': 'Warren',
+        'inputrc': 'Warren',
+        'lang.sh': 'Warren',
+        'mail.tmpfiles': 'Warren',
+        'networks': 'Warren',
+        'nsswitch.conf': 'Warren',
+        'passwd': 'Warren',
+        'profile': 'Warren',
+        'setup.sysusers': 'Warren',
+        'shadow': 'Warren',
+        'shells': 'Warren',
+    }
+
+    clearBuildReqs()
+    buildRequires = [
+        'glibc:runtime',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+    ]
+
+    def setup(r):
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.macros.iana = r.iana
+        r.macros.iana_sha256 = r.iana_sha256
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/Mic92/iana-etc/releases/download/'
+                    '%(iana)s/iana-etc-%(iana)s.tar.gz')
+        r.Run("printf '%(iana_sha256)s  iana-etc-%(iana)s.tar.gz\\n%(sums)s' | "
+              'sha256sum -c -')
+        r.Run('tar -xzf iana-etc-%(iana)s.tar.gz --strip-components=1')
+        for f in ('bashrc', 'group', 'host.conf', 'hosts', 'inputrc',
+                  'networks', 'nsswitch.conf', 'passwd', 'profile',
+                  'protocols', 'services', 'shells'):
+            r.Install(f, '%(sysconfdir)s/' + f, mode=0o644)
+        for f in ('shadow', 'gshadow'):
+            r.Install(f, '%(sysconfdir)s/' + f, mode=0o600)
+        r.Install('lang.sh', '%(sysconfdir)s/profile.d/lang.sh', mode=0o755)
+        for f in ('environment', 'motd', 'subuid', 'subgid'):
+            r.Create('%(sysconfdir)s/' + f, mode=0o644)
+        r.Install('setup.sysusers', '%(prefix)s/lib/sysusers.d/setup.conf',
+                  mode=0o644)
+        # named, so that warren-tag-handlers is not needed here
+        r.TagSpec('sysusers', r'%(prefix)s/lib/sysusers\.d/.*\.conf')
+        r.Install('mail.tmpfiles', '%(prefix)s/lib/tmpfiles.d/mail.conf',
+                  mode=0o644)
+        r.TagSpec('tmpfiles', r'%(prefix)s/lib/tmpfiles\.d/.*\.conf')
+        # written by the tools that add users: an update leaves them alone
+        r.InitialContents('%(sysconfdir)s/(passwd|group|shadow|gshadow|'
+                          'subuid|subgid)')
+        # before the first unit is installed: the presets
+        r.Requires('warren-release:runtime', '%(sysconfdir)s/passwd')
+        r.ComponentSpec('runtime', '.*')

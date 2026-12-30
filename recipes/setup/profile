@@ -1,0 +1,28 @@
+# /etc/profile: the environment of login shells.
+# Local changes belong in a file /etc/profile.d/NAME.sh.
+
+if [ -z "$PATH" ]; then
+    PATH=/usr/local/bin:/usr/bin
+fi
+USER=$(/usr/bin/id -un)
+LOGNAME=$USER
+HOSTNAME=$(/usr/bin/uname -n)
+HISTSIZE=${HISTSIZE:-1000}
+HISTCONTROL=${HISTCONTROL:-ignoredups}
+export PATH USER LOGNAME HOSTNAME HISTSIZE HISTCONTROL
+
+for i in /etc/profile.d/*.sh; do
+    if [ -r "$i" ]; then
+        case $- in
+        *i*) . "$i" ;;
+        *)   . "$i" > /dev/null ;;
+        esac
+    fi
+done
+unset i
+
+# bash reads /etc/bashrc itself only in shells that are not login shells
+if [ -n "$BASH" ] && [ -z "$POSIXLY_CORRECT" ] && [ "${0#-}" != sh ] &&
+   [ -r /etc/bashrc ]; then
+    . /etc/bashrc
+fi

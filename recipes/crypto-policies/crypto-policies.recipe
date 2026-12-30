@@ -1,0 +1,64 @@
+# The algorithms that four libraries of the image may use.  They are Fedora's
+# programs and read their settings from /etc/crypto-policies: gnutls, krb5,
+# libssh and rpm-sequoia.  Our openssl and openssh do not read it.
+#
+# The four files are Fedora's policy DEFAULT, unchanged, as its package
+# crypto-policies 20260713 has them.  There is no tool to choose another policy:
+# a changed file is a local change and an update keeps it.  This package goes
+# when the four libraries are built from source.
+
+
+class CryptoPolicies(PackageRecipe):
+    name = 'crypto-policies'
+    version = '20260713'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'gnutls.config':
+            'f3fdf680a08deae452dae687a88c772e14ba75f054d9e978fca6433c767e4827',
+        'krb5.config':
+            'eac3d00644f5b9ac59296ff888399c00a568d885fb3188d481a0f3fd7543c7c7',
+        'libssh.config':
+            'defc1570fd8d2965bfffcbac3db68c64884b2abd0f774180998b32ed644e21f3',
+        'rpm-sequoia.config':
+            '41db06cca2b40bb82c06e0c9e8e618f88027c8bd3ba9abbbd15f593cab9aa23a',
+    }
+
+    file_origins = {
+        'gnutls.config': 'Upstream crypto-policies 20260713, LGPL-2.1-or-later',
+        'krb5.config': 'Upstream crypto-policies 20260713, LGPL-2.1-or-later',
+        'libssh.config': 'Upstream crypto-policies 20260713, LGPL-2.1-or-later',
+        'rpm-sequoia.config': 'Upstream crypto-policies 20260713, LGPL-2.1-or-later',
+    }
+
+    clearBuildReqs()
+    buildRequires = [
+        'glibc:runtime',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+    ]
+
+    def setup(r):
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sums)s' | sha256sum -c -")
+        for f in ('gnutls', 'krb5', 'libssh', 'rpm-sequoia'):
+            r.Install(f + '.config', '%(sysconfdir)s/crypto-policies/back-ends/',
+                      mode=0o644)
+        # required by capsules of the image
+        r.Provides('rpm: crypto-policies',
+                   '%(sysconfdir)s/crypto-policies/back-ends/gnutls.config')
+        r.Provides('file',
+                   '%(sysconfdir)s/crypto-policies/back-ends/krb5.config')
+        r.ComponentSpec('runtime', '.*')

@@ -3362,9 +3362,10 @@ Limits:
 
 ## chrony (recipes/chrony)
 
-chrony 4.9 from the upstream tarball, built with the stage-2 toolchain of
-`localhost@warren:1` and `:1-devel`. It is the first real service package and is
-listed in `services.txt` as `release`, after the handlers and the test service.
+chrony 4.9 from the upstream tarball. 4.9-1 was the first real service package,
+built with the stage-2 toolchain and Fedora's libcap and libseccomp. Since 4.9-2
+(2026-12-30) it is listed in `packages-stage3.txt`, uses our own libraries and is in the
+image. The results below are those of 4.9-1 unless they say otherwise.
 
 ### Sources
 
@@ -3514,16 +3515,13 @@ READMEs of `contrib` and clknetsim.
 (https://www.ntppool.org/vendors.html) before it ships `pool.ntp.org` as the
 default.
 
-The package requires `tzdata:rpm` for the `leapseclist` line, a trove
-requirement because the capsule provides no `file:` for
-`/usr/share/zoneinfo/leap-seconds.list`. It must change when tzdata is built
-from source. It does not require `warren-tag-handlers`: install that first or
-with it, and `redhat-systemd-presets-common` (see "Units: presets and the known
-list").
+The package requires `tzdata:runtime` for the `leapseclist` line. It does not require
+`warren-tag-handlers`: install that first or with it, and a preset file (see "Units:
+presets and the known list").
 
 ### Handlers and the key file
 
-`90-default.preset` enables `chronyd.service` and disables
+`80-warren.preset` of warren-release enables `chronyd.service` and disables
 `systemd-timesyncd.service`; `chronyd-restricted` (which conflicts with
 `chronyd`) and `chrony-wait` stay disabled by `99-default-disable`.
 `chronyd.service` is `Type=notify`: a `chronyd` that fails at start makes the
@@ -4399,7 +4397,7 @@ capsule with `-`.
 
 | Package | Differences from Fedora's build, and tests that do not run |
 |---|---|
-| pam 1.7.4 | newer than Fedora's 1.7.2. Plain files in `/etc/pam.d`; a password has at least 8 characters (`pam_unix`), there is no dictionary check. It has `nsswitch.conf` until Warren has base files of its own |
+| pam 1.7.4 | newer than Fedora's 1.7.2. Plain files in `/etc/pam.d`; a password has at least 8 characters (`pam_unix`), there is no dictionary check |
 | util-linux 2.42.4 | built without systemd: no `logger --journald`, and `lsblk` shows less to users other than root. Five tests cannot run in the build root. Four pass in the devenv container, `setarch` passes in the VM |
 | e2fsprogs 1.47.4 | `fuse2fs` and `e2scrub` are not packaged. 396 tests pass |
 | shadow-utils 4.21.1 | newer than Fedora's 4.20.5. `newuidmap` and `newgidmap` are setuid root, because Conary has no file capabilities. The signature of the tarball is not verified: the public key was not found. Its SHA-256 is the one GitHub shows |
@@ -4452,6 +4450,38 @@ and `/etc/subgid` first.
 
 `group-warren-test` adds `warren-tag-handlers` as well. It must leave it out before the
 group is built again.
+
+### Base files and the clock (2026-12-30)
+
+Seven packages on `repo.warrenlinux.org@warren:1` replace 13 capsules.
+
+| Package | Contents, and differences from Fedora |
+|---|---|
+| warren-release 1 | `os-release` with `ID=warren` and no `VERSION_ID`, `issue`, the unit presets, the default cloud-init user `warren`. It replaces fedora-release, fedora-repos, fedora-gpg-keys and the presets. No repository file and no signing key of Fedora is installed |
+| setup 1.0 | `passwd`, `group`, `profile`, `nsswitch.conf` and the like. The users ftp, games, halt, lp, operator, shutdown and sync and the groups floppy, ftp and games are left out: nothing in the image uses them. A package that needs a user creates it with `sysusers.d` |
+| filesystem 1.0 | the directories and the links of the merged `/usr`. `/`, `/boot`, `/usr/bin`, `/usr/lib` and `/usr/lib64` have mode 0755, Fedora's 0555 |
+| crypto-policies 20260713 | Fedora's `DEFAULT` policy as fixed files. The program that changes the policy is not packaged |
+| tzdata 2026f | compiled with the `zic` of our glibc. The signature of the tarball is not verified |
+| ca-certificates 2026.2.94 | 113 roots for TLS, the same as Fedora's bundle. There are no roots for code signing; Fedora has 297 from another list |
+| alternatives 1.33 | |
+
+Files of the remaining capsules still name Fedora: `timesyncd.conf`, the templates of
+cloud-init, and the names of the kernel's keys.
+
+**Order.** The three packages warren-release, setup and filesystem are built before bash,
+because `bash:binsh` requires `filesystem:runtime`. filesystem owns no directory that a
+capsule owns too: packages that share a path are installed in one step, and filesystem has
+to come before them.
+
+**The build of bash 5.3-6.** The build before it requires Fedora's filesystem, whose
+package makes `/` read-only. rMake installs a build root as an ordinary user, and the
+filesystem package of Warren could then not create `/mnt`. bash does not list `filesystem`
+as a build requirement for that reason. It comes with bash.
+
+**The clock.** Nothing set the clock of the image before. chrony 4.9-2 does. The login
+check has a 14th check, `clock`: `chronyd` is enabled and active, `systemd-timesyncd` is
+not, and `chronyc tracking` answers. It waits up to 40 seconds for a time server and
+prints the state, but does not require one.
 
 ## Stage 3: packages built by the final toolchain (packages-stage3.txt)
 

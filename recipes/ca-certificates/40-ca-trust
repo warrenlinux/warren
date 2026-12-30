@@ -1,0 +1,7 @@
+#!/usr/bin/bash
+# Tag handler for the root certificates in /usr/share/pki/ca-trust-source:
+# writes the files that programs read.  See the tag description "ca-trust".
+set -euo pipefail
+
+[ "${1-} ${2-}" = "files update" ] || exit 0
+exec update-ca-trust

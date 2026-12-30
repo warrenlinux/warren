@@ -11,6 +11,7 @@ import pytest
 import capsules
 import group_state
 import manifest
+from test_base_files_recipes import BASE
 
 LABEL = "localhost@bootstrap:fc45"
 SHA = "0" * 64
@@ -417,13 +418,19 @@ def test_the_tracked_list_leaves_development_files_out():
                        "libuuid", "libfdisk", "libsmartcols", "liblastlog2"],
         "e2fsprogs": ["e2fsprogs", "e2fsprogs-libs", "libss", "libcom_err"],
         "shadow-utils": ["shadow-utils"], "sudo": ["sudo"],
-        "openssh": ["openssh", "openssh-server"], "warren-tag-handlers": []}
+        "openssh": ["openssh", "openssh-server"], "warren-tag-handlers": [],
+        "chrony": [],
+        **{n: [n] for n in BASE},
+        "warren-release": [
+            "fedora-release", "fedora-release-common",
+            "fedora-release-identity-basic", "fedora-repos", "fedora-gpg-keys",
+            "redhat-systemd-presets", "redhat-systemd-presets-common"]}
     # gcc:runtime is the compiler
     assert "runtime" not in listed["gcc"][0]
     # /bin/sh is promised by a component of its own
     assert "binsh" in listed["bash"][0]
     for name, (comps, _) in listed.items():
-        assert ("runtime" if name in TOOLS + ["coreutils", "kmod"]
+        assert ("runtime" if name in TOOLS + BASE + ["coreutils", "kmod"]
                 else "lib") in comps
         assert not {"devel", "devellib", "debuginfo"} & set(comps)
     # the settings, PAM's files among them, are in :config

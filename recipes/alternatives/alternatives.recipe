@@ -1,0 +1,97 @@
+# alternatives, which keeps links such as /usr/bin/nc to one of several
+# programs.  Two capsules of the image call it when they are installed.
+#
+# Source: chkconfig-1.33.tar.gz from github.com/fedora-sysv/chkconfig, the
+# version of Fedora 45; its SHA-512 is the one in Fedora dist-git's file
+# "sources".  Conary's source actions have no SHA-256 keyword, so the recipe
+# checks the pinned hash itself, before the tarball is extracted; a mismatch
+# fails the cook.
+#
+# Only alternatives is built.  chkconfig and ntsysv, for SysV init scripts, are
+# not, nor are the translations.  The tests are written for BeakerLib;
+# beakerlib.sh has the few functions of it that they use.
+
+
+class Alternatives(CPackageRecipe):
+    name = 'alternatives'
+    version = '1.33'
+    sha256 = 'c973a38d46d75ab2b411ab141e4c320a66dc4cc98832c3f2f6c5999531057861'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'beakerlib.sh':
+            'e57d790914a2c5305565ec71a20297d34b3fe7733897b0ffead38b09f3421c95',
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/fedora-sysv/chkconfig/archive/refs/'
+                    'tags/%(version)s/chkconfig-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  chkconfig-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf chkconfig-%(version)s.tar.gz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Run('make alternatives MERGED_SBIN=1 '
+              'RPM_OPT_FLAGS="%(cflags)s" LDFLAGS="%(ldflags)s"')
+        r.Run("sed 's,/usr/share/beakerlib/beakerlib.sh,./beakerlib.sh,' "
+              'tests/alternatives/test-alternatives.sh > test.sh && '
+              'grep -q "^[.] ./beakerlib.sh" test.sh && '
+              'TEST_PATH=./ bash test.sh')
+        r.Install('alternatives', '%(bindir)s/', mode=0o755)
+        r.Symlink('alternatives', '%(bindir)s/update-alternatives')
+        r.Install('alternatives.8', '%(mandir)s/man8/', mode=0o644)
+        for d in ('%(sysconfdir)s/alternatives',
+                  '%(localstatedir)s/lib/alternatives'):
+            r.MakeDirs(d, mode=0o755)
+            r.ExcludeDirectories(exceptions=d)
+        # required by capsules of the image
+        r.Provides('rpm: alternatives', '%(bindir)s/alternatives')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

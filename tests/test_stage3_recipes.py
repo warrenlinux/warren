@@ -8,6 +8,7 @@ import subprocess
 import pytest
 
 import source_state
+from test_base_files_recipes import BASE
 from recipe_ast import (TOOLCHAIN, attr, checksum_before_extraction, class_of,
                         code_of, load_recipe, logs_the_toolchain, recorded_setup,
                         stage_list)
@@ -324,7 +325,7 @@ PINNED = {
         "c343f85891c6fbdd039599612a63144a4c6ebc1b74cad7cfd1e49315d67c0ab2",
         "https://github.com/linux-pam/linux-pam/releases/download/v1.7.4/Linux-PAM-1.7.4.tar.xz",
         ["meson:runtime", "meson:data", "ninja:runtime", "pkgconf:runtime", "flex:runtime", "bison:runtime", "bison:data", "m4:runtime", "tar:runtime", "xz:runtime"] + dev("libxcrypt", "libeconf", "gdbm"),
-        "meson test -C build-tests", [BP, "nsswitch.conf", "other.pamd", "pam.tmpfiles", "password-auth.pamd", "postlogin.pamd", "system-auth.pamd", "systemd-run0.pamd", "systemd-user.pamd"]),
+        "meson test -C build-tests", [BP, "other.pamd", "pam.tmpfiles", "password-auth.pamd", "postlogin.pamd", "system-auth.pamd", "systemd-run0.pamd", "systemd-user.pamd"]),
     "util-linux": ("2.42.4",
         "fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec",
         "https://www.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz",
@@ -350,6 +351,13 @@ PINNED = {
         "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.7p2.tar.gz",
         ["make:runtime", "pkgconf:runtime", "openssl:runtime", "tar:runtime"] + dev("pam", "openssl", "zlib-ng-compat", "libxcrypt"),
         "bash run-tests.sh", [BP, "run-tests.sh", "sshd-keygen.target", "sshd-keygen@.service", "sshd.pamd", "sshd.service", "sshd.socket", "sshd.sysusers", "sshd@.service", "testshell.c", "warren-sshd.conf"]),
+    # tests/test_chrony_recipe.py has the rest
+    "chrony": ("4.9",
+        "4924c6f530105bcd5b9e9e33c48a2ae1bfd889222c8480bc41601110efc864d0",
+        "https://chrony-project.org/releases/chrony-4.9.tar.gz",
+        ["make:runtime", "tar:runtime"] + dev("libcap", "libseccomp"),
+        "make quickcheck", [BP, "chrony-keys.conf", "chrony.sysusers",
+                            "chrony.tmpfiles"]),
 }
 LIBRARIES = ["xz", "bzip2", "zstd", "lz4", "expat", "popt", "libmnl",
              "keyutils", "libffi", "attr", "acl", "ncurses", "readline",
@@ -485,7 +493,8 @@ def test_the_build_tools_go_to_the_build_only_label():
         (n, "repo.warrenlinux.org@warren:1") for n in LIBRARIES[:-1]] + [
         ("cmake", "repo.warrenlinux.org@warren:1-devel"),
         ("json-c", "repo.warrenlinux.org@warren:1")] + [
-        (n, "repo.warrenlinux.org@warren:1") for n in TOOLS + LOGIN]
+        (n, "repo.warrenlinux.org@warren:1")
+        for n in BASE[:3] + TOOLS + LOGIN + BASE[3:] + ["chrony"]]
 
 
 @pytest.mark.parametrize("name", LIBRARIES + TOOLS + LOGIN)
@@ -543,7 +552,8 @@ def test_a_package_is_listed_after_what_it_is_built_with():
 
 
 def test_every_listed_package_is_pinned_here_or_in_stage_one():
-    assert sorted(n for n, _ in listed()) == sorted([*PINNED, *STAGE1_TOO])
+    assert sorted(n for n, _ in listed()) == sorted(
+        [*PINNED, *STAGE1_TOO, *BASE])
     # what stage 1 has and stage 2 does not build again
     stage1, stage2 = ({n for n, _ in stage_list(s)} for s in "12")
     assert sorted(stage1 - stage2) == sorted(STAGE1_TOO)
@@ -563,8 +573,8 @@ def test_the_tests_run_between_the_build_and_the_install(name):
     assert index(first) < at[0] < index(last)
     # a failure is not swallowed: what follows || ends in false
     text = calls[at[0]][1][0]
-    # (what gawk forgives has a test of its own)
-    assert "||" not in text or name == "gawk" or text.rstrip().endswith(
+    # (what gawk forgives has a test of its own; chrony prints its log last)
+    assert "||" not in text or name in ("gawk", "chrony") or text.rstrip().endswith(
         ("false; }", "|| exit 1; done"))
 
 
@@ -1065,7 +1075,7 @@ def test_bin_sh_is_promised_once_bash_and_the_link_are_there():
     assert [a for n, a, _ in calls if n == "Provides" and "/bin/sh" in a[0]] == [
         ("file: /bin/sh", path)]
     assert [a for n, a, _ in calls if n == "Requires"] == [
-        ("bash:runtime", path), ("filesystem:rpm", path)]
+        ("bash:runtime", path), ("filesystem:runtime", path)]
     assert not [a for n, a in steps("bash") if n == "Run" and "ln -s usr/" in a]
 
 

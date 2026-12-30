@@ -1,0 +1,102 @@
+# The root certificates that programs trust for TLS and e-mail: Mozilla's list,
+# as certdata.txt of NSS 3.135, version 2.94, which Fedora 45 has too.
+#
+# Source: certdata.txt from Mozilla's repository at the tag NSS_3_135_RTM.  It
+# is the same file as the one in nss-3.135.tar.gz, whose SHA-256 is in Mozilla's
+# SHA256SUMS.  Conary's source actions have no SHA-256 keyword, so the recipe
+# checks the pinned hash itself; a mismatch fails the cook.
+#
+# certdata2p11kit.py writes the list in the format of p11-kit.  The files that
+# programs read are made from it when the package is installed or updated
+# (update-ca-trust, called by the tag handler 40-ca-trust) and belong to no
+# package, so that an administrator's certificates stay in them.
+#
+# Differences from Fedora's package: no roots for signing programs, which Fedora
+# takes from another list, no files for Java and for UEFI firmware, and no
+# ca-legacy.
+
+
+class CaCertificates(PackageRecipe):
+    name = 'ca-certificates'
+    version = '2026.2.94'
+    nss = 'NSS_3_135_RTM'
+    sha256 = '6d177e33ab54b338edfee24dc3868585833636716a320a725137ab4a15927292'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        '40-ca-trust':
+            'e42222dba083a9baae3f56867257c7560096cd47751ca6ceea66779e6ccc6481',
+        'ca-trust':
+            '751168f56570f4082704fb220f01d3d0f524eee35d6129bf4e269aacaa17d396',
+        'certdata2p11kit.py':
+            '8ff4cf477e44ff1a00e0147aac78228dd8c6384fa41643e2b0ba9758943fb117',
+        'update-ca-trust':
+            '1ec1080690d8a6e1dc142c28c2da124f3a97b07df959a7a26b860135d72de8a1',
+    }
+
+    file_origins = {
+        '40-ca-trust': 'Warren',
+        'ca-trust': 'Warren',
+        'update-ca-trust': 'Warren',
+    }
+
+    clearBuildReqs()
+    buildRequires = [
+        'glibc:runtime',
+        'openssl:runtime',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+    ]
+
+    def setup(r):
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.macros.nss = r.nss
+        r.macros.sha256 = r.sha256
+        r.addSource('https://hg.mozilla.org/projects/nss/raw-file/%(nss)s/'
+                    'lib/ckfw/builtins/certdata.txt')
+        r.Run("printf '%(sha256)s  certdata.txt\\n%(sums)s' | sha256sum -c -")
+        r.Run('python3 certdata2p11kit.py certdata.txt > mozilla.trust.p11-kit')
+        # as many certificates as Mozilla trusts for a purpose, all readable
+        r.Run('test "$(grep -c "^trusted: true" mozilla.trust.p11-kit)" = 165 && '
+              "awk '/^trusted: true/ { on = 1 } on && !/^(trusted|nss|modif)/ "
+              "{ print } /END CERT/ { on = 0 }' mozilla.trust.p11-kit > all.pem && "
+              'test "$(openssl storeutl -noout -certs all.pem | '
+              "sed -n 's/^Total found: //p')\" = 165")
+        r.macros.source = '%(datadir)s/pki/ca-trust-source'
+        r.Install('mozilla.trust.p11-kit', '%(source)s/', mode=0o644)
+        for d in ('%(source)s', '%(sysconfdir)s/pki/ca-trust/source'):
+            r.MakeDirs(d + '/anchors', d + '/blocklist', mode=0o755)
+        for d in ('pem/directory-hash', 'openssl'):
+            r.MakeDirs('%(sysconfdir)s/pki/ca-trust/extracted/' + d, mode=0o755)
+        r.MakeDirs('%(sysconfdir)s/pki/tls/certs', mode=0o755)
+        r.ExcludeDirectories(exceptions='.*/pki/.*')
+        # the other names under which programs look
+        r.macros.bundle = '/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem'
+        for f in ('cert.pem', 'certs/ca-bundle.crt',
+                  'certs/ca-certificates.crt'):
+            r.Symlink('%(bundle)s', '%(sysconfdir)s/ssl/' + f)
+        r.DanglingSymlinks(exceptions='%(sysconfdir)s/ssl/.*')
+        r.Install('update-ca-trust', '%(bindir)s/', mode=0o755)
+        r.Install('40-ca-trust', '%(taghandlerdir)s/', mode=0o755)
+        r.Install('ca-trust', '%(tagdescriptiondir)s/', mode=0o644)
+        r.TagSpec('ca-trust', '%(source)s/mozilla.trust.p11-kit')
+        for program in ('trust', 'mkdir', 'rm', 'ln', 'readlink', 'grep'):
+            r.Requires('file: %(bindir)s/' + program,
+                       '%(bindir)s/update-ca-trust')
+        # made on the system, so no package provides it
+        r.SymlinkTargetRequires(exceptions='%(sysconfdir)s/ssl/.*')
+        # required by capsules of the image
+        r.Provides('rpm: ca-certificates', '%(source)s/mozilla.trust.p11-kit')
+        r.ComponentSpec('runtime', '.*')

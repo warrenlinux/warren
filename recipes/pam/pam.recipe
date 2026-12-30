@@ -14,8 +14,7 @@
 #
 # The configuration is a plain set of files, without authselect: system-auth
 # and password-auth hold the shared rules, postlogin what follows a login, and
-# other denies every service that has no file of its own.  nsswitch.conf is here
-# because authselect owned it; it belongs to Warren's base files.
+# other denies every service that has no file of its own.
 
 
 class Pam(CPackageRecipe):
@@ -28,8 +27,6 @@ class Pam(CPackageRecipe):
     local_sha256 = {
         'check-branch-protection.sh':
             'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
-        'nsswitch.conf':
-            'e3e16d53b6e4e13b8432319cbfb762b6b531502df44ec5bd30eed98bdb64ec14',
         'other.pamd':
             '5e1e700c310c463cf2767984e6b78d0c0f0e3598ced437c73897f9179b6f6616',
         'pam.tmpfiles':
@@ -47,7 +44,6 @@ class Pam(CPackageRecipe):
     }
 
     file_origins = {
-        'nsswitch.conf': 'Warren',
         'other.pamd': 'Warren',
         'pam.tmpfiles': 'Warren',
         'password-auth.pamd': 'Warren',
@@ -156,7 +152,6 @@ class Pam(CPackageRecipe):
         if not Use.selinux:
             for f in ('systemd-user', 'systemd-run0'):
                 r.Install(f + '.pamd', '%(sysconfdir)s/pam.d/' + f, mode=0o644)
-        r.Install('nsswitch.conf', '%(sysconfdir)s/nsswitch.conf', mode=0o644)
         r.Install('pam.tmpfiles', '%(prefix)s/lib/tmpfiles.d/pam.conf', mode=0o644)
         # setuid root: they read /etc/shadow for a program that may not
         r.SetModes('%(bindir)s/unix_chkpwd', 0o4755)

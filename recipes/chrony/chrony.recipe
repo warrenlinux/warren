@@ -1,5 +1,5 @@
 # chrony, the NTP client and server, built from the upstream release tarball
-# with the stage-2 toolchain.  Not generated: written by hand for Warren,
+# with the final toolchain.  Not generated: written by hand for Warren,
 # tracked by hand.  docs/build-notes.md compares the result with Fedora's
 # package and explains each difference.
 #
@@ -68,13 +68,19 @@ class Chrony(CPackageRecipe):
         'chrony-keys.conf': 'Warren',
     }
 
-    # Build requirements by package name, as the stage-2 recipes name them: the
-    # toolchain of repo.warrenlinux.org@warren:1 by component, C++ only for clknetsim.
-    # libcap-devel and libseccomp-devel are capsules on
-    # localhost@bootstrap:fc45-devel.  warren-tag-handlers tags the service
-    # files.
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.  C++ is only for clknetsim.
     clearBuildReqs()
     buildRequires = [
+        'make:runtime',
+        'libcap:lib',
+        'libcap:devel',
+        'libcap:devellib',
+        'libseccomp:lib',
+        'libseccomp:devel',
+        'libseccomp:devellib',
         'gcc:runtime',
         'gcc:devel',
         'gcc:devellib',
@@ -86,10 +92,6 @@ class Chrony(CPackageRecipe):
         'binutils:runtime',
         'binutils:lib',
         'kernel-headers:devel',
-        'libcap-devel',
-        'libseccomp-devel',
-        'warren-tag-handlers',
-        'make',
         'conary',
         'conary-policy',
         'python3',
@@ -100,8 +102,7 @@ class Chrony(CPackageRecipe):
         'gawk',
         'grep',
         'sed',
-        'tar',
-        'xz',
+        'tar:runtime',
         'gzip',
         'diffutils',
     ]
@@ -226,10 +227,12 @@ class Chrony(CPackageRecipe):
         r.AutoDoc(exceptions='/')
 
         r.TagSpec('unit-program', '%(bindir)s/chronyd')
-        # the leapseclist line of chrony.conf reads a file of tzdata, a capsule
-        # that provides no file: requirement for it.  This line changes when
-        # tzdata is built from source
-        r.Requires('tzdata:rpm', r'%(sysconfdir)s/chrony\.conf')
+        # named, so that warren-tag-handlers and systemd are not needed here
+        r.TagSpec('sysusers', r'%(prefix)s/lib/sysusers\.d/.*\.conf')
+        r.TagSpec('tmpfiles', r'%(prefix)s/lib/tmpfiles\.d/.*\.conf')
+        r.TagSpec('units', '%(prefix)s/lib/systemd/system/.*')
+        # the leapseclist line of chrony.conf reads a file of tzdata
+        r.Requires('tzdata:runtime', r'%(sysconfdir)s/chrony\.conf')
 
         # every program installed here is marked BTI, PAC and GCS
         r.Run('sh check-branch-protection.sh %(destdir)s')

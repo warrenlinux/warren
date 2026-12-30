@@ -303,10 +303,9 @@ def test_the_tracked_service_list():
     with open(os.path.join(HERE, "services.txt")) as f:
         text = f.read()
     assert source_state.read_stage_list(text, "test") == [
-        ("warren-tag-handlers", TEST), ("warren-test-service", TEST),
-        ("chrony", TEST)]
+        ("warren-tag-handlers", TEST), ("warren-test-service", TEST)]
     assert source_state.read_stage_list(text, "release") == [
-        ("warren-tag-handlers", ONE), ("chrony", ONE)]
+        ("warren-tag-handlers", ONE)]
     for name, _ in source_state.read_stage_list(text, "test"):
         assert os.path.exists(os.path.join(HERE, "recipes", name, name + ".recipe"))
 

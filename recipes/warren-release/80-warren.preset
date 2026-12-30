@@ -1,0 +1,21 @@
+# Units that Warren starts by default.  The first matching line of all preset
+# files wins, in the order of their names: this file comes before systemd's own
+# 90-systemd.preset.  A unit that no file names is off (99-default-disable.preset).
+enable dbus.socket
+enable dbus-broker.service
+enable sshd.service
+enable chronyd.service
+enable cloud-init-local.service
+enable cloud-init-main.service
+enable cloud-config.service
+enable cloud-final.service
+enable fstrim.timer
+enable systemd-oomd.socket
+enable systemd-oomd.service
+
+# systemd's file enables these
+disable getty@.service
+disable systemd-boot-update.service
+disable systemd-networkd.service
+disable systemd-networkd-wait-online.service
+disable systemd-timesyncd.service

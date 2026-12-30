@@ -1,0 +1,2 @@
+# mail is delivered by programs of the group mail
+d /var/spool/mail 0775 root mail -
