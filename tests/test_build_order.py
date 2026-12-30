@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
 import build_order  # noqa: E402
+import root_checks  # noqa: E402
 from build_order import SurveyError  # noqa: E402
 
 # section 6.2 of the PRD: the 61 source packages of the core image
@@ -117,8 +118,7 @@ def test_missing_lists_what_no_recipe_builds():
 
 
 def test_the_file_has_the_61_core_packages(real):
-    assert {n for n, p in real["package"].items()
-            if p["group"] != "build-tool" and not p.get("planned")} == CORE
+    assert root_checks.replaced_sources(real) == CORE
 
 
 def test_planned_is_true_or_absent():

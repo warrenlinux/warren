@@ -4578,7 +4578,8 @@ the 28 trial builds:
   and the boot log does not contain the word Fedora;
 - the root has the same 195 entries in Conary's database, because the trial replaced files only.
   Installing the 28 as packages, with their dependencies and handlers, is the work of US-003 to
-  US-010.
+  US-010. Accounts, enabled units and other files that Fedora's install scripts had made were
+  still there.
 
 Fedora's six unused packages and all other dropped ones were absent in that image.
 
