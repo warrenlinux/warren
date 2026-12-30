@@ -27,7 +27,9 @@ GROUPS = ("library", "tool", "login", "python", "system", "warren",
 FIRST = " (first build)"
 HERE = os.path.dirname(os.path.abspath(__file__))
 # packages whose recipe has the name of the binary package
-RECIPES = {"zlib-ng": "zlib-ng-compat", "ninja-build": "ninja"}
+RECIPES = {"zlib-ng": "zlib-ng-compat", "ninja-build": "ninja",
+           "python3.15": "python3",
+           "python-pycryptodomex": "python3-pycryptodomex"}
 
 
 class SurveyError(ValueError):

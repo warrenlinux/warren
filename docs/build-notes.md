@@ -4457,7 +4457,7 @@ Seven packages on `repo.warrenlinux.org@warren:1` replace 13 capsules.
 
 | Package | Contents, and differences from Fedora |
 |---|---|
-| warren-release 1 | `os-release` with `ID=warren` and no `VERSION_ID`, `issue`, the unit presets, the default cloud-init user `warren`. It replaces fedora-release, fedora-repos, fedora-gpg-keys and the presets. No repository file and no signing key of Fedora is installed |
+| warren-release 1 | `os-release` with `ID=warren` and no `VERSION_ID`, `issue`, the unit presets, the default cloud-init user `warren`. It replaces fedora-release, fedora-repos, fedora-gpg-keys and the presets. No repository file and no signing key of Fedora is installed (the RPM database holds the public key since 2026-12-30, see "Python") |
 | setup 1.0 | `passwd`, `group`, `profile`, `nsswitch.conf` and the like. The users ftp, games, halt, lp, operator, shutdown and sync and the groups floppy, ftp and games are left out: nothing in the image uses them. A package that needs a user creates it with `sysusers.d` |
 | filesystem 1.0 | the directories and the links of the merged `/usr`. `/`, `/boot`, `/usr/bin`, `/usr/lib` and `/usr/lib64` have mode 0755, Fedora's 0555 |
 | crypto-policies 20260713 | Fedora's `DEFAULT` policy as fixed files. The program that changes the policy is not packaged |
@@ -4686,6 +4686,68 @@ Rust and LLVM. `rpm` is left out.
 
 A trial root that is installed component by component counts more troves (248). Set `EXPECTED`
 for `boot-vm.sh` then.
+
+### Python (2026-12-30)
+
+`mpdecimal` 4.0.1, `python3` 3.15.3 and `python3-pycryptodomex` 3.24.2 are built from
+source. They replace the capsules mpdecimal, python3, python3-libs and
+python3-pycryptodomex. libtomcrypt and libtommath leave the image with them:
+pycryptodomex has its own copy of the code it uses.
+
+- Python uses our OpenSSL, libffi, SQLite, expat, readline, ncurses, gdbm, bzip2, xz,
+  zstd, zlib, libuuid and mpdecimal. The recipe deletes the copies of expat and
+  libmpdec in the source before it builds.
+- It is built with profile guided optimisation and link time optimisation. A cook takes
+  about seven minutes, two and a half of them for the tests.
+- Fedora's patch 00251 is applied: `pip` installs below `/usr/local`.
+- `python-pip-wheel` leaves the image until our pip is built. Until then
+  `python3 -m venv DIR` stops with a message that names the missing package;
+  `python3 -m venv --without-pip DIR` works. `missing-pip.patch` adds the message. Python
+  looks for the wheel in `/usr/share/python-wheels`.
+- Tk, IDLE, turtle and Python's own tests are not packaged.
+- `rpm: python[abi]` and `rpm: python[abi]-3.15` are provided by hand. 24 capsules
+  require them.
+- pycryptodomex is built with a pinned setuptools archive that is used inside the build
+  and not installed. Conary imports pycryptodomex, so the first build runs with Fedora's
+  copy in the build root.
+
+**Tests.** Python's test suite runs in the build. `recipes/python3/not-run.txt` names
+each test file that is skipped, with the reason, and `run-tests.py` fails the build when
+another file is skipped or a line fits nothing any more. 469 test files pass. One single
+test is left out: `test_manual_unwind_finds_expected_frames` compares return addresses,
+and does not remove the signature that pointer authentication puts into them. Its helper
+finds 0 of 10 frames in a build with `-mbranch-protection=standard`. All tests of
+mpdecimal and the 26,387 self-tests of pycryptodomex pass.
+
+**Update on a running system.** Conary runs on the Python that it replaces. In a copy of
+the installed root, its own Conary replaced the four capsules, and cloud-init, its
+modules and RPM's module could be imported with the new Python. The rollback restored
+the same files (one checksum over all of them) and a second update worked. Two things
+were needed for the rollback:
+
+- Conary did not load a keyring for a transaction on `/`, so RPM refused every signed
+  capsule with `NOKEY`. Conary commit "fix(rpmcapsule): load the keyring on a running
+  system" corrects this.
+- Fedora's public key has to be in the RPM database, and the image had none.
+  `install-root.sh` now imports `fedora-45-key.asc` (fingerprint
+  4F50 A611 4CD5 C697 6A7F 1179 655A 4B02 F577 861E, the same as in
+  https://fedoraproject.org/fedora.gpg) and fails when the database holds any other key.
+  Signature checks stay on. The key leaves the image with RPM.
+
+A package built from source is not affected: RPM is not used for it.
+
+| Published | Result |
+|---|---|
+| on `repo.warrenlinux.org@warren:1` | mpdecimal 4.0.1-1-1, python3 3.15.3-1-1, python3-pycryptodomex 3.24.2-1-1 |
+| conary 2.5.9_gitb0b9e6d89d48 | cooked with our Python; `check-conary.sh` resolves its 145 requirements, 103 of them from `python3:lib` |
+| Conary's test suite on our Python | 2,783 passed, 71 skipped, 2 failed, the two of the recorded baseline; the 2,809 tests of the port pass |
+| `group-bootstrap=fc45_d7f03098512d` | 181 members: 117 capsules, 63 from source, conary; a rerun prints skip |
+| root | all checks pass |
+| image | boots in QEMU and Lima, no failed unit, 15 login checks |
+| update from `fc45_ef7e696ee1e1` in a copy of its root | done by the root's own Conary; the rollback restores the same files, a second update works |
+
+The test suite of Conary needs `cap_sys_chroot` on the interpreter (devenv/Dockerfile).
+Without it, `testLdconfig` and `testLdconfigConfD` fail.
 
 ### What the switched-off options remove (for the user, before US-002)
 

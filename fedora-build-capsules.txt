@@ -56,15 +56,12 @@ libsepol
 libssh
 libssh-config
 libtasn1
-libtomcrypt
-libtommath
 libtool-ltdl
 libunistring
 libusb1
 libverto
 libxml2
 lua-libs
-mpdecimal
 nettle
 ngtcp2
 ngtcp2-crypto-ossl
@@ -73,10 +70,6 @@ openldap
 p11-kit
 p11-kit-trust
 publicsuffix-list-dafsa
-python-pip-wheel
-python3
-python3-libs
-python3-pycryptodomex
 python3-rpm
 rpm
 rpm-build-libs

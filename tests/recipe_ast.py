@@ -49,14 +49,14 @@ def source_urls(text):
 
 def checksum_before_extraction(text):
     """Assert that one r.Run checks the pinned %(sha256)s and runs before the
-    one r.Run that extracts the tarball."""
+    first r.Run that extracts an archive."""
     lines = [l.strip() for l in text.splitlines()]
     check = [i for i, l in enumerate(lines)
              if l.startswith("r.Run(") and "sha256sum -c" in l]
     extract = [i for i, l in enumerate(lines)
                if l.startswith("r.Run(")
                and ("tar -x" in l or "python3 -m zipfile -e" in l)]
-    assert len(check) == 1 and len(extract) == 1
+    assert len(check) == 1 and extract
     assert check[0] < extract[0]
     assert "%(sha256)s" in lines[check[0]]
     assert "r.macros.sha256 = r.sha256" in lines
@@ -129,6 +129,7 @@ def logs_the_toolchain(text):
              if n in ("Configure", "Make")
              or n == "Run" and any(t in a[0] for t in (
                  "../configure", "configure.py --bootstrap", "run-unit-tests.py",
+                 "setup.py bdist_wheel",
                  "./configure", "./Configure ", "./bootstrap ",
                  "make %(options)s", "meson setup", "make CFLAGS=", "make %(opts)s", "make -j8 -C lib"))]
     assert len(log) == 1 and build and log[0] < build[0]

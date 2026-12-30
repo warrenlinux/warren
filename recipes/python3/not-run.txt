@@ -1,0 +1,33 @@
+# Warren: what is not run of Python's test suite (run-tests.py), one
+# "NAME<TAB>what it needs" per line.  The build fails when another test file
+# is skipped, and when a line fits nothing any more.
+test.*test_free_threading*	a build without the global lock (--disable-gil)
+test.test_gdb.*	gdb, and a build without profile guided optimisation
+test_dtrace	--with-dtrace
+test_idle	Tk, which is not in Warren
+test_tcl	Tk, which is not in Warren
+test_tkinter	Tk, which is not in Warren
+test_ttk	Tk, which is not in Warren
+test_ttk_textonly	Tk, which is not in Warren
+test_turtle	Tk, which is not in Warren
+test_smtpnet	the 'network' resource: the build has to work without the internet
+test_socketserver	the 'network' resource: the build has to work without the internet
+test_urllib2net	the 'network' resource: the build has to work without the internet
+test_urllibnet	the 'network' resource: the build has to work without the internet
+test_xpickle	older versions of Python
+test_zipfile64	6 GB of disk space
+test.test_asyncio.test_windows_*	Windows
+test.test_io.test_winconsoleio	Windows
+test.test_os.test_windows	Windows
+test_launcher	Windows
+test_msvcrt	Windows
+test_startfile	Windows
+test_winapi	Windows
+test_winreg	Windows
+test_winsound	Windows
+test_wmi	Windows
+test_android	Android
+test_apple	macOS or iOS
+test_devpoll	Solaris
+test_kqueue	BSD
+ignore test_manual_unwind_finds_expected_frames	a CPU without pointer authentication: the helper of the test does not remove the signature from the return addresses it compares

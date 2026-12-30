@@ -1,0 +1,111 @@
+# PyCryptodomex, built from the upstream source archive.  Not generated: written
+# by hand for Warren, tracked by hand.  Conary uses it for signatures and for
+# encrypted parts of recipes.
+#
+# Source: the archive of tag v3.24.2x from github.com/Legrandin/pycryptodome,
+# the version of Fedora 45; it has the test vectors, which the one on PyPI has
+# not.  The SHA-256 below was computed from the download, which has no
+# signature.  Conary's source actions have no SHA-256 keyword, so the recipe
+# checks the pinned hashes itself, before the archives are extracted; a mismatch
+# fails the cook.
+#
+# setuptools-83.0.0 from PyPI, with the hash PyPI lists, runs the build from its
+# source directory.  Nothing of it is installed.
+#
+# Patches: none.  Fedora's makes the build use the system's libtomcrypt; here it
+# is built with the few files of it that are in the archive.
+#
+# The self test is not installed.
+
+
+class Python3Pycryptodomex(CPackageRecipe):
+    name = 'python3-pycryptodomex'
+    version = '3.24.2'
+    sha256 = '856fd601df1fd3479c76022b54280f50e6da174292d2e995e3080db605446f3e'
+    # the other sources
+    other_sha256 = {
+        'setuptools-83.0.0.tar.gz':
+            '025bccbbf0fa05b6192bc64ae1e7b16e001fd6d6d4d5de03c97b1c1ade523bef',
+    }
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'python3:devel',
+        'python3:devellib',
+        'gmp:lib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.other_sha256.items()) +
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the archives are not extracted by addSource
+        r.addSource('https://github.com/Legrandin/pycryptodome/archive/v%(version)sx/'
+                    'pycryptodomex-%(version)s.tar.gz')
+        r.addSource('https://files.pythonhosted.org/packages/34/26/'
+                    'f5d29e25ffdb535afef2d35cdb55b325298f96debd670da4c325e08d70f4/'
+                    'setuptools-83.0.0.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  pycryptodomex-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf pycryptodomex-%(version)s.tar.gz --strip-components=1')
+        r.Run('mkdir ../setuptools && tar -xzf setuptools-83.0.0.tar.gz '
+              '-C ../setuptools --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Run("CFLAGS='%(cflags)s' PYTHONPATH=$PWD/../setuptools "
+              'python3 setup.py bdist_wheel')
+        r.Run('PYTHONPATH=$(echo $PWD/build/lib.*):$PWD/test_vectors '
+              'python3 -m Cryptodome.SelfTest')
+        # a wheel is a zip file of what goes to site-packages
+        r.Run('S=%(destdir)s%(libdir)s/python3.15/site-packages && '
+              'python3 -m zipfile -e dist/pycryptodomex-%(version)s-*.whl $S && '
+              'rm -r $S/Cryptodome/SelfTest && '
+              'find $S -name "*.so" -exec chmod 0755 "{}" + && '
+              'python3 -m compileall -q -s %(destdir)s $S')
+        # it loads libgmp when it is there, which is much faster
+        r.Requires('gmp:lib', r'.*/Cryptodome/Math/_IntegerGMP\.py')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

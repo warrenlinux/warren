@@ -351,6 +351,21 @@ PINNED = {
         "https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.7p2.tar.gz",
         ["make:runtime", "pkgconf:runtime", "openssl:runtime", "tar:runtime"] + dev("pam", "openssl", "zlib-ng-compat", "libxcrypt"),
         "bash run-tests.sh", [BP, "run-tests.sh", "sshd-keygen.target", "sshd-keygen@.service", "sshd.pamd", "sshd.service", "sshd.socket", "sshd.sysusers", "sshd@.service", "testshell.c", "warren-sshd.conf"]),
+    "mpdecimal": ("4.0.1",
+        "96d33abb4bb0070c7be0fed4246cd38416188325f820468214471938545b1ac8",
+        "https://www.bytereef.org/software/mpdecimal/releases/mpdecimal-4.0.1.tar.gz",
+        ["make:runtime", "tar:runtime"],
+        "make check", [BP]),
+    "python3": ("3.15.3",
+        "56662f9aa410e0477977b21dcda5f81884e5e0083c915e7259d2f4ccde4fb1a8",
+        "https://www.python.org/ftp/python/3.15.3/Python-3.15.3.tar.xz",
+        ["make:runtime", "patch:runtime", "pkgconf:runtime", "xz:runtime", "openssl:runtime", "openssl:config", "util-linux:runtime", "tar:runtime"] + dev("openssl", "libffi", "sqlite", "expat", "readline", "ncurses", "gdbm", "bzip2", "xz", "zstd", "zlib-ng-compat", "mpdecimal", "util-linux"),
+        "./python run-tests.py", [BP, "missing-pip.patch", "not-run.txt", "run-tests.py"]),
+    "python3-pycryptodomex": ("3.24.2",
+        "856fd601df1fd3479c76022b54280f50e6da174292d2e995e3080db605446f3e",
+        "https://github.com/Legrandin/pycryptodome/archive/v3.24.2x/pycryptodomex-3.24.2.tar.gz",
+        ["python3:devel", "python3:devellib", "gmp:lib", "tar:runtime"],
+        "python3 -m Cryptodome.SelfTest", [BP]),
     # tests/test_chrony_recipe.py has the rest
     "chrony": ("4.9",
         "4924c6f530105bcd5b9e9e33c48a2ae1bfd889222c8480bc41601110efc864d0",
@@ -369,6 +384,8 @@ TOOLS = ["bash", "grep", "gawk", "diffutils", "gzip", "cpio", "hostname",
          "procps-ng"]
 # disks, users and login
 LOGIN = ["pam", "util-linux", "e2fsprogs", "shadow-utils", "sudo", "openssh"]
+# Python and what Conary needs of it
+PYTHON = ["mpdecimal", "python3", "python3-pycryptodomex"]
 # can be built with SELinux, and are not
 SELINUX = ["psmisc", "sed", "findutils", "coreutils", "iproute",
            "procps-ng"] + [n for n in LOGIN if n != "e2fsprogs"]
@@ -391,6 +408,7 @@ RPM_NAMES["pam"].append("libpam.so.0[64bit]")
 RPM_NAMES["util-linux"] += ["util-linux-core"] + [
     "lib%s.so.1[64bit]" % n for n in ("blkid", "fdisk", "mount")]
 RPM_NAMES["openssh"] = ["openssh-server"]
+RPM_NAMES["python3"] = ["python[abi]", "python[abi]-3.15"]
 # built in stage 1 too, from the same recipe (tests/test_stage1_recipes.py)
 STAGE1_TOO = ["tcl", "expect", "dejagnu", "bison"]
 SECURITY = ["tar-1.35-CVE-2025-45582.patch", "tar-1.35-CVE-2026-5704.patch",
@@ -400,6 +418,8 @@ SECURITY = ["tar-1.35-CVE-2025-45582.patch", "tar-1.35-CVE-2026-5704.patch",
 # the dist-git commit of the Fedora patches, and the SHA-256 of the list of
 # their names, hashes and levels: a second, deliberate edit here as well
 PATCHES = {
+    "python3": ("dd140b735793a530ae8fb9b70671e5b7a242ce72",
+                "aa1d848fcb14417d54edfb63f028d1672bfdeb973edf3105f72461e01e251d65"),
     "sudo": ("43462f3e6cfca42ded5082bdbf2d85fe7a60eeca",
              "5459397d8674f3eeeba4ab762c7e439b278c420f005cb8dca0ac7180e2edac50"),
     "json-c": ("4d25eb8ae3ed1637a074b96e025b8f223a1baf53",
@@ -433,6 +453,9 @@ PATCHES = {
 
 # a package without make: the step before the tests and the first install step
 INSTEAD_OF_MAKE = {
+    "mpdecimal": ("make -j8", "MakeInstall"),
+    "python3": ("make -j8", "DESTDIR="),
+    "python3-pycryptodomex": ("setup.py bdist_wheel", "%(destdir)s"),
     "cmake": ("./bootstrap ", "MakeInstall"),
     "openssl": ("./Configure ", "DESTDIR="),
     "ninja": ("configure.py --bootstrap", "Install"),
@@ -494,10 +517,10 @@ def test_the_build_tools_go_to_the_build_only_label():
         ("cmake", "repo.warrenlinux.org@warren:1-devel"),
         ("json-c", "repo.warrenlinux.org@warren:1")] + [
         (n, "repo.warrenlinux.org@warren:1")
-        for n in BASE[:3] + TOOLS + LOGIN + BASE[3:] + ["chrony"]]
+        for n in BASE[:3] + TOOLS + LOGIN + BASE[3:] + ["chrony"] + PYTHON]
 
 
-@pytest.mark.parametrize("name", LIBRARIES + TOOLS + LOGIN)
+@pytest.mark.parametrize("name", LIBRARIES + TOOLS + LOGIN + PYTHON)
 def test_the_packages_provide_the_rpm_names_the_image_needs(name):
     _, _, calls = recorded_setup(load_recipe(name))
     given = [a[0] for n, a, _ in calls if n == "Provides"]
@@ -614,8 +637,10 @@ def test_fedora_patches_are_pinned_checked_and_applied_in_order(name):
         PATCHES[name]
     done = steps(name)
     urls = [a for n, a in done if n == "addSource"][1:1 + len(patches)]
+    # Fedora has a repository for each version of Python
     assert urls == ["https://src.fedoraproject.org/rpms/%s/raw/%s/f/%s"
-                    % (name, commit, f) for f, _, _ in patches]
+                    % ({"python3": "python3.15"}.get(name, name), commit, f)
+                    for f, _, _ in patches]
     check = next(a for n, a in done if n == "Run" and "sha256sum -c" in a)
     assert all("%s  %s\\n" % (h, f) in check for f, h, _ in patches)
     runs = [a for n, a in done if n == "Run"]
@@ -624,6 +649,8 @@ def test_fedora_patches_are_pinned_checked_and_applied_in_order(name):
         # the last security fix needs it, and it needs the one before
         applied.insert(len(applied) - 1, "patch -p1 -i one-top-level.patch")
         assert "CVE-2026-18477" in applied[-1]
+    if name == "python3":
+        applied.append("patch -p1 -i missing-pip.patch")
     assert [r for r in runs if r.startswith("patch ")] == applied
     assert max(i for i, r in enumerate(runs) if r.startswith("patch ")) \
         < next(i for i, (n, a) in enumerate(done) if n in ("Configure", "Make")
@@ -668,10 +695,24 @@ def test_both_test_suites_of_meson_can_fail_the_build():
     assert "false; } && " in project and "; grep" not in project
 
 
-def test_meson_tests_that_do_not_run_are_named_with_a_reason():
-    with open(os.path.join(HERE, "recipes", "meson", "not-run.txt")) as f:
+def not_run_list(name):
+    """[[test, reason]] of the not-run.txt of a recipe."""
+    with open(os.path.join(HERE, "recipes", name, "not-run.txt")) as f:
         lines = [l.rstrip("\n").split("\t") for l in f if l[0] != "#"]
     assert all(len(l) == 2 and l[1] for l in lines)
+    return lines
+
+
+def run_runner(directory, name, script, *args, **env):
+    """Run a test runner of recipes/NAME in DIRECTORY."""
+    return subprocess.run(
+        ["python3", os.path.join(HERE, "recipes", name, script), *args],
+        cwd=directory, capture_output=True, text=True,
+        env=dict(os.environ, **env))
+
+
+def test_meson_tests_that_do_not_run_are_named_with_a_reason():
+    lines = not_run_list("meson")
     # the list of 2026-12-28; a longer one hides tests
     assert len([l for l in lines if l[0].startswith("test cases/")]) == 9
     assert len(lines) == 19
@@ -703,9 +744,7 @@ def test_unit_test_runner_of_meson(tmp_path, not_run, ok, said):
         "    def test_bad(self): self.fail('no')\n"
         "    def test_skip(self): self.skipTest('why')\n")
     (tmp_path / "list").write_text("# comment\n" + not_run)
-    p = subprocess.run(
-        ["python3", os.path.join(HERE, "recipes", "meson", "run-unit-tests.py"),
-         "2", "list"], cwd=tmp_path, capture_output=True, text=True)
+    p = run_runner(tmp_path, "meson", "run-unit-tests.py", "2", "list")
     assert (p.returncode == 0) == ok, p.stdout + p.stderr
     assert said in p.stdout
 
@@ -1222,3 +1261,70 @@ def test_e2scrub_is_not_installed():
     _, _, calls = recorded_setup(load_recipe("e2fsprogs"))
     gone = [a[0] for n, a, _ in calls if n == "Remove" and "scrub" in a[0]]
     assert len(gone) == 4
+
+
+@pytest.mark.parametrize("name, source, sha256", [
+    ("mpdecimal", "https://speleotrove.com/decimal/dectest.zip",
+     "b70a224cd52e82b7a8150aedac5efa2d0cb3941696fd829bdbe674f9f65c3926"),
+    ("python3-pycryptodomex",
+     "https://files.pythonhosted.org/packages/34/26/"
+     "f5d29e25ffdb535afef2d35cdb55b325298f96debd670da4c325e08d70f4/"
+     "setuptools-83.0.0.tar.gz",
+     "025bccbbf0fa05b6192bc64ae1e7b16e001fd6d6d4d5de03c97b1c1ade523bef"),
+])
+def test_a_second_source_is_pinned_and_checked(name, source, sha256):
+    done = steps(name)
+    f = source.rsplit("/", 1)[1]
+    assert attr(class_of(load_recipe(name)), "other_sha256") == {f: sha256}
+    assert ("addSource", source) in done
+    check = next(a for n, a in done if n == "Run" and "sha256sum -c" in a)
+    assert "%s  %s\\n" % (sha256, f) in check
+
+
+def test_python_uses_our_libraries_and_leaves_out_tk():
+    runs = [a for n, a in steps("python3") if n == "Run"]
+    configure = next(a for n, a in steps("python3") if n == "Configure")
+    for option in ("--with-system-expat", "--with-system-libmpdec",
+                   "--enable-shared", "--with-ensurepip=no",
+                   "--with-wheel-pkg-dir=%(datadir)s/python-wheels"):
+        assert option in configure.split()
+    assert "rm -r Modules/expat Modules/_decimal/libmpdec" in runs
+    gone = next(r for r in runs if "ensurepip/_bundled" in r).split()
+    assert {"test", "idlelib", "tkinter", "turtle.py", "turtledemo"} <= set(gone)
+
+
+FAKE_REGRTEST = """import sys
+assert sys.argv[1:] == ["-j2", "-i", "test_one"]
+print("0:00:01 load avg: 1.0 [ 1/3] test_a passed")
+print("0:00:01 load avg: 1.0 [ 2/3] test_tk skipped")
+print("0:00:01 [ 3/3/1] test.test_w.x skipped (resource denied) -- running")
+sys.exit(%d)
+"""
+
+
+@pytest.mark.parametrize("lines, status, said", [
+    ("test_tk\tTk\ntest.test_w.*\tWindows\n", 0, None),
+    ("test_tk\tTk\ntest.test_w.*\tWindows\n", 2, None),
+    ("test_tk\tTk\n", 0, "test.test_w.x (skipped, not on the list)"),
+    ("test_tk\tTk\ntest.test_w.*\tWindows\ntest_a\tno\n", 0,
+     "test_a (on the list, not skipped)"),
+    ("test_tk\ntest.test_w.*\tWindows\n", 0, "test_tk"),
+])
+def test_runner_of_the_tests_of_python(tmp_path, lines, status, said):
+    (tmp_path / "test").mkdir()
+    (tmp_path / "test" / "__init__.py").write_text("")
+    (tmp_path / "test" / "__main__.py").write_text(FAKE_REGRTEST % status)
+    (tmp_path / "list").write_text("# comment\nignore test_one\twhy\n" + lines)
+    p = run_runner(tmp_path, "python3", "run-tests.py", "list", "-j2",
+                   PYTHONPATH=str(tmp_path))
+    assert (p.returncode == 0) == (status == 0 and said is None), p.stdout
+    assert ("not-run list: " in p.stdout) == (said is not None)
+    assert said is None or said in p.stdout
+
+
+def test_what_is_not_run_of_python_is_a_short_list():
+    lines = not_run_list("python3")
+    # the list of 2026-12-30; a longer one hides tests
+    assert len(lines) == 30
+    assert [l[0] for l in lines if l[0].startswith("ignore ")] == [
+        "ignore test_manual_unwind_finds_expected_frames"]

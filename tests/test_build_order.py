@@ -22,6 +22,7 @@ bash coreutils sed grep gawk findutils diffutils gzip cpio util-linux e2fsprogs
 shadow-utils pam sudo openssh procps-ng psmisc iproute kmod hostname
 setup filesystem fedora-release fedora-repos chkconfig tzdata ca-certificates
 redhat-systemd-presets crypto-policies authselect
+mpdecimal python3.15 python-pycryptodomex
 """.split())
 
 
@@ -117,7 +118,7 @@ def test_missing_lists_what_no_recipe_builds():
         ("c", "write"), ("k", "fc45-devel")]
 
 
-def test_the_file_has_the_61_core_packages(real):
+def test_the_file_has_the_64_core_packages(real):
     assert root_checks.replaced_sources(real) == CORE
 
 

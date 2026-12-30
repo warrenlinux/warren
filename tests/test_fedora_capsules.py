@@ -145,7 +145,7 @@ def test_the_build_stops_before_the_commit(tmp_path):
                            "rmake-installing-final.log")) as f:
         text = f.read()
     line, = [l for l in text.splitlines(True)
-             if l.startswith("    python3=%s/" % FC45)]
+             if l.startswith("    rpm=%s/" % FC45)]
     info = tmp_path / "root.log"
     info.write_text(text.replace(line, line + "    cmake=%s/4.1-1-1\n" % FC45))
     p, log = stage_run(tmp_path, "3", "gmp devel\n", state="commit",
@@ -162,4 +162,4 @@ def test_the_capsules_of_every_build_are_printed(tmp_path):
         lines = [l for l in p.stdout.splitlines()
                  if l.startswith("source: gmp: %s: " % which)
                  and "Fedora capsules, all allowed: " in l]
-        assert len(lines) == 1 and " python3 " in lines[0]
+        assert len(lines) == 1 and " rpm " in lines[0]

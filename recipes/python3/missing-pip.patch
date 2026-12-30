@@ -1,0 +1,36 @@
+Warren: the pip wheel is in the package python-pip.  Say so when it is not
+installed, in `python3 -m ensurepip` and in `python3 -m venv`.
+
+--- a/Lib/ensurepip/__init__.py
++++ b/Lib/ensurepip/__init__.py
+@@ -44,11 +44,17 @@
+     if (alternative_pip_wheel_path := _find_wheel_pkg_dir_pip()) is not None:
+         return alternative_pip_wheel_path
+ 
+-    return resources.as_file(
++    bundled = (
+         resources.files('ensurepip')
+         / '_bundled'
+         / f'pip-{_PIP_VERSION}-py3-none-any.whl'
+     )
++    if not bundled.is_file():
++        raise FileNotFoundError(
++            f"pip is not installed (no pip-*.whl in {_WHEEL_PKG_DIR}); "
++            "'conary update python-pip' installs it"
++        )
++    return resources.as_file(bundled)
+ 
+ 
+ def _get_pip_version():
+--- a/Lib/venv/__init__.py
++++ b/Lib/venv/__init__.py
+@@ -451,6 +451,9 @@
+ 
+     def _setup_pip(self, context):
+         """Installs or upgrades pip in a virtual environment"""
++        # says what is missing: the output of the call below is not shown
++        import ensurepip
++        ensurepip.version()
+         self._call_new_python(context, '-m', 'ensurepip', '--upgrade',
+                               '--default-pip', stderr=subprocess.STDOUT)
+ 

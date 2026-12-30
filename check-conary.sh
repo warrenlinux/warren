@@ -5,10 +5,10 @@
 #   devenv/run bash /distro/check-conary.sh
 #
 # 1. every requirement of conary and its components is provided by a trove on
-#    the label (conary_state.py report; requirement -> provider, UNRESOLVED
+#    the labels of the image: our packages first, then the capsules (conary_state.py report; requirement -> provider, UNRESOLVED
 #    ones fail the script); each dependency the recipe drops is listed with
 #    its provider or "none"
-# 2. conary's site-packages directory is one the python3-libs capsule owns
+# 2. conary's site-packages directory is that of our python3
 # 3. components and file counts
 # 4. smoke: the trove's changeset is unpacked (ccs2tar) into a scratch tree
 #    under $BOOT/smoke and `conary --version` runs from it, from a directory
@@ -27,6 +27,13 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 repo_start
 
+# the local server has the capsules only
+PYTHON=python3-libs:rpm
+LABELS=("$REPO_LABEL")
+if [ "$REPO_MODE" = hosted ]; then
+    PYTHON=python3:python=$WARREN_HOST@warren:1
+    LABELS=("$WARREN_HOST@warren:1" "$REPO_LABEL")
+fi
 T=$BOOT/check
 rm -rf "$T"
 mkdir -p "$T"
@@ -37,7 +44,7 @@ python3 "$STATE" requires < "$T/deps.txt" > "$T/requires.txt"
 python3 "$STATE" dropped > "$T/dropped.txt"
 resolve() {
     HOME=$BOOT/home PYTHONPATH=$SRC python3 "$HERE/resolve_deps.py" \
-        "$REPO_LABEL" < "$1" > "$2"
+        "${LABELS[@]}" < "$1" > "$2"
 }
 resolve "$T/requires.txt" "$T/requires.tsv"
 resolve "$T/dropped.txt" "$T/dropped.tsv"
@@ -47,11 +54,12 @@ python3 "$STATE" report "$T/requires.tsv" "$T/dropped.tsv" || status=1
 echo "== site-packages"
 repo_conary rq conary:python --ls > "$T/python.ls"
 sitedir=$(python3 "$STATE" sitedir < "$T/python.ls")
-repo_conary rq python3-libs:rpm --ls > "$T/python3-libs.ls"
-if python3 "$STATE" owns "$sitedir" < "$T/python3-libs.ls"; then
-    echo "$sitedir is owned by python3-libs:rpm"
+# our python3 has a README in the directory and no entry for the directory
+repo_conary rq "$PYTHON" --ls | sed 'p; s,/[^/]*$,,' > "$T/python3.ls"
+if python3 "$STATE" owns "$sitedir" < "$T/python3.ls"; then
+    echo "$sitedir is in $PYTHON"
 else
-    echo "$sitedir is NOT owned by python3-libs:rpm" >&2
+    echo "$sitedir is NOT in $PYTHON" >&2
     status=1
 fi
 

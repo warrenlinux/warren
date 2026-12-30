@@ -10,11 +10,14 @@
 # and recreates it (lib/root_guard.sh; nothing else is ever removed).
 #
 # Runs `conary update group-bootstrap=LABEL --root ROOT` with dependency
-# checking on (no --no-deps, no --resolve), then the checks of root_checks.py:
+# checking on (no --no-deps, no --resolve), imports Fedora's public key
+# (fedora-45-key.asc) into the root's rpm database, without which a running
+# system cannot install or roll back to a capsule, and then runs the checks of
+# root_checks.py:
 #   1. conary query --root lists the members and the group
 #   2. rpm --root -qa NEVRAs equal the manifest's, without the capsules that our
 #      packages replace (image-sources.txt), and each of ours is installed at
-#      the version the group pins
+#      the version the group pins; the key is the only one in the database
 #   3. conary verify --all --root: no difference except rpm %ghost files and
 #      the accepted ones (root_checks.py ACCEPTED, each with its reason)
 #   4. /etc/passwd and /etc/group hold root, sshd and the systemd-* users
@@ -118,6 +121,11 @@ if [ "$rc" -ne 0 ]; then
     exit 1
 fi
 echo "install-root: installed in ${elapsed}s, log $LOG"
+rpmkeys --root "$ROOT" --import "$HERE/fedora-45-key.asc" >> "$LOG" 2>&1 || {
+    tail -5 "$LOG" >&2
+    echo "install-root: cannot import fedora-45-key.asc" >&2
+    exit 1
+}
 du -sxh "$ROOT" | sed 's/^/install-root: root size: /'
 
 : > "$CLOG"
@@ -154,10 +162,21 @@ installed_at() {
     done
     return "$bad"
 }
+# the fingerprint of fedora-45-key.asc; rpm lists a key as a package
+FEDORA_KEY=4f50a6114cd5c6976a7f1179655a4b02f577861e
+fedora_key() {
+    local keys
+    keys=$(rpm --root "$ROOT" -q gpg-pubkey --qf '%{VERSION}\n') &&
+        [ "$keys" = "$FEDORA_KEY" ] || {
+        echo "the keys of the rpm database are not Fedora's one: $keys" >&2
+        return 1
+    }
+}
 c2() {
     # shellcheck disable=SC2086 # the specs are words
-    rpm --root "$ROOT" -qa --qf '%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\n' \
-        > "$BOOT/logs/ir-rpmqa.txt" &&
+    fedora_key && rpm --root "$ROOT" -qa --qf '%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\n' \
+        > "$BOOT/logs/ir-rpmqa.all" &&
+        sed '/^gpg-pubkey\t/d' "$BOOT/logs/ir-rpmqa.all" > "$BOOT/logs/ir-rpmqa.txt" &&
         python3 "$CHECKS" nevra-diff "$MANIFEST" "$MEMBERS" < "$BOOT/logs/ir-rpmqa.txt" &&
         installed_at $from_source
 }
@@ -210,7 +229,8 @@ c5() {
         python3 "$CHECKS" count "$MEMBERS" "$troves" < "$BOOT/logs/ir-chroot-query.txt"
 }
 c_fedora() {
-    rpm --root "$ROOT" -qa --qf '%{NAME}\t%{SOURCERPM}\n' > "$BOOT/logs/ir-sources.txt" &&
+    rpm --root "$ROOT" -qa --qf '%{NAME}\t%{SOURCERPM}\n' > "$BOOT/logs/ir-sources.all" &&
+        sed '/^gpg-pubkey\t/d' "$BOOT/logs/ir-sources.all" > "$BOOT/logs/ir-sources.txt" &&
         python3 "$CHECKS" fedora-sources "$HERE/core-packages.toml" < "$BOOT/logs/ir-sources.txt"
 }
 c6() { installed_at "${extras[@]}"; }

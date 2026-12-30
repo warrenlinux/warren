@@ -1,0 +1,195 @@
+# Python, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: Python-3.15.3.tar.xz from www.python.org, the version of Fedora 45.
+# The SHA-256 below was computed from the download, whose sigstore signature by
+# hugo@python.org, the release manager of 3.15, was checked on 2026-12-30.
+# Conary's source actions have no SHA-256 keyword, so the recipe checks the
+# pinned hash itself, before the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: one of Fedora's three, from the pinned dist-git commit below: what
+# pip installs goes to /usr/local, so it cannot overwrite a file that Conary
+# manages.  Not applied: a change for an older expat, and the JIT, whose code
+# needs clang.  missing-pip.patch is Warren's: it names the package that has pip.
+#
+# Left out: tkinter, IDLE, turtle and turtledemo (Tk is not in Warren), the test
+# suite, the static library, optimised bytecode (-O and -OO work without it),
+# and the wheel of pip inside ensurepip, which contains Windows programs.
+# Python looks for the wheel in /usr/share/python-wheels.
+
+
+class Python3(CPackageRecipe):
+    name = 'python3'
+    version = '3.15.3'
+    sha256 = '56662f9aa410e0477977b21dcda5f81884e5e0083c915e7259d2f4ccde4fb1a8'
+    pyver = '3.15'
+
+    # rpms/python3.15
+    fedora_commit = 'dd140b735793a530ae8fb9b70671e5b7a242ce72'
+    # (file, SHA-256, patch -p level), in the order they are applied
+    fedora_patches = [
+        ('00251-change-user-install-location.patch',
+         '9f73783722fa0133ae4ca51c271cf9e92c3c4b117e9e7ebf04099242cdf71d14', 1),
+    ]
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'missing-pip.patch':
+            '418e8c0936bd648ee3d6312734ce71ffe608f39af3e5eb5be428f63152245161',
+        'not-run.txt':
+            '77dd35bebc75bc360ae73f59221270de52930341934e52215c2f588c63476ad2',
+        'run-tests.py':
+            'aebc3535492f0423b94f4f8b78b6ebef88e67c69c21f5b49fbb6316678bf745f',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'patch:runtime',
+        'pkgconf:runtime',
+        'xz:runtime',
+        'openssl:runtime',
+        'openssl:config',
+        'tzdata',
+        'util-linux:runtime',
+        'openssl:lib',
+        'openssl:devel',
+        'openssl:devellib',
+        'libffi:lib',
+        'libffi:devel',
+        'libffi:devellib',
+        'sqlite:lib',
+        'sqlite:devel',
+        'sqlite:devellib',
+        'expat:lib',
+        'expat:devel',
+        'expat:devellib',
+        'readline:lib',
+        'readline:devel',
+        'readline:devellib',
+        'ncurses:lib',
+        'ncurses:devel',
+        'ncurses:devellib',
+        'gdbm:lib',
+        'gdbm:devel',
+        'gdbm:devellib',
+        'bzip2:lib',
+        'bzip2:devel',
+        'bzip2:devellib',
+        'xz:lib',
+        'xz:devel',
+        'xz:devellib',
+        'zstd:lib',
+        'zstd:devel',
+        'zstd:devellib',
+        'zlib-ng-compat:lib',
+        'zlib-ng-compat:devel',
+        'zlib-ng-compat:devellib',
+        'mpdecimal:lib',
+        'mpdecimal:devel',
+        'mpdecimal:devellib',
+        'util-linux:lib',
+        'util-linux:devel',
+        'util-linux:devellib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.fedora_commit = r.fedora_commit
+        r.macros.pyver = r.pyver
+        r.macros.pylib = '%(libdir)s/python%(pyver)s'
+        r.macros.sums = ''.join(
+            '%s  %s\\n' % (h, f) for f, h in
+            [(f, h) for f, h, _ in r.fedora_patches] +
+            sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://www.python.org/ftp/python/%(version)s/'
+                    'Python-%(version)s.tar.xz')
+        for f, _, _ in r.fedora_patches:
+            r.addSource('https://src.fedoraproject.org/rpms/python3.15/raw/'
+                        '%(fedora_commit)s/f/' + f)
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  Python-%(version)s.tar.xz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xJf Python-%(version)s.tar.xz --strip-components=1')
+        for f, _, level in r.fedora_patches:
+            r.Run('patch -p%d -i %s' % (level, f))
+        r.Run('patch -p1 -i missing-pip.patch')
+        # the copies of two libraries: ours are used
+        r.Run('rm -r Modules/expat Modules/_decimal/libmpdec')
+        # before the bytecode is made, which records the time of its source
+        r.Run("grep -rlE '^#! ?/usr/(local/)?bin/(env )?python3?$' Lib "
+              "--include='*.py' --exclude-dir=test | "
+              "xargs sed -i '1s,^#!.*,#!%(bindir)s/python3,'")
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu '
+                    '--with-platlibdir=%(lib)s --enable-shared '
+                    '--without-static-libpython --with-system-expat '
+                    '--with-system-libmpdec --with-dbmliborder=gdbm:ndbm '
+                    '--enable-loadable-sqlite-extensions '
+                    '--enable-optimizations --with-lto '
+                    '--with-ensurepip=no '
+                    '--with-wheel-pkg-dir=%(datadir)s/python-wheels '
+                    '--with-ssl-default-suites=openssl')
+        r.Run('make -j8')
+        # the tests have a setuptools wheel, and would look in python-wheels
+        r.Run("sed -i \"s/sysconfig.get_config_var('WHEEL_PKG_DIR') or //\" "
+              'Lib/test/support/__init__.py && '
+              "grep 'wheel_dir = os.path.join' Lib/test/support/__init__.py")
+        # what is not run is in not-run.txt, with the reason
+        r.Run('mkdir home && HOME=$PWD/home LC_ALL=C.UTF-8 '
+              'LD_LIBRARY_PATH=$PWD setsid -w env --default-signal '
+              './python run-tests.py not-run.txt -j8 -w --timeout=1200 '
+              '-u all,-audio,-gui,-largefile,-network,-urlfetch')
+        r.Run('make DESTDIR=%(destdir)s install')
+        r.Run('cd %(destdir)s%(pylib)s && rm -r test idlelib tkinter turtle.py '
+              'turtledemo ensurepip/_bundled lib-dynload/_test*.so '
+              'lib-dynload/_ctypes_test*.so lib-dynload/_xxtestfuzz*.so '
+              'lib-dynload/xxlimited*.so && rm %(destdir)s%(bindir)s/idle3*')
+        r.Run("find %(destdir)s -name '*.opt-[12].pyc' -delete && "
+              "find %(destdir)s -name 'turtle.*.pyc' -delete")
+        r.Doc('LICENSE')
+        # Fedora packages with Python code ask for its version by this name
+        r.Provides('rpm: python[abi]', '%(bindir)s/python%(pyver)s')
+        r.Provides('rpm: python[abi]-3.15', '%(bindir)s/python%(pyver)s')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

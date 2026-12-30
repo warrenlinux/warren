@@ -46,10 +46,15 @@ repo_conary() {
 }
 '''
 
+KEY = "4f50a6114cd5c6976a7f1179655a4b02f577861e"
 TOOLS = {
     "id": '[ "$1" = -u ] && { echo 0; exit 0; }; exec /usr/bin/id "$@"',
+    "rpmkeys": '[ -s "$4" ] && exit "${KEY_RC:-0}"',
     "rpm": 'case "$*" in *FILEFLAGS*) ;; '
-           '*SOURCERPM*) printf "aaa\\t%s-1.0-1.fc45.src.rpm\\n" "${AAA_SOURCE:-aaa}" ;; *) cat "$BOOT/stub-rpmqa.txt" ;; esac',
+           '*"-q gpg-pubkey"*) echo "${KEYS-' + KEY + '}" ;; '
+           '*SOURCERPM*) printf "aaa\\t%s-1.0-1.fc45.src.rpm\\n" "${AAA_SOURCE:-aaa}"; '
+           'printf "gpg-pubkey\\t(none)\\n" ;; *) cat "$BOOT/stub-rpmqa.txt"; '
+           'printf "gpg-pubkey\\t0\\tabc\\t1\\t(none)\\n" ;; esac',
     "chroot": 'case "$*" in *--version*) echo 2.5.9 ;; '
               '*) cat "$BOOT/stub-query.txt" ;; esac',
 }
@@ -60,7 +65,7 @@ def run_script(tmp_path, mode, update_rc=0, stale_marker=False, verify="",
                s_rpm=True):
     """Run install-root.sh; returns (process, calls.log text, ROOT.ok path)."""
     w = script_copy(tmp_path, "install-root.sh", STUB_REPO,
-                    links=("lib/root_guard.sh", "root_checks.py", "core-packages.toml",
+                    links=("lib/root_guard.sh", "root_checks.py", "core-packages.toml", "fedora-45-key.asc",
                            "source_state.py"))
     work = tmp_path / "work"
     work.mkdir()
@@ -100,6 +105,17 @@ def test_green_fixture_writes_the_marker(tmp_path):
     assert p.returncode == 0, p.stdout + p.stderr
     assert marker.exists()
     assert "check ok: 2 rpm -qa NEVRAs equal the manifest" in p.stdout
+
+
+@pytest.mark.parametrize("env, said", [
+    ({"KEY_RC": "1"}, "cannot import fedora-45-key.asc"),
+    ({"KEYS": ""}, "are not Fedora's one"),
+    ({"KEYS": KEY + "\n1234"}, "are not Fedora's one")])
+def test_the_root_has_the_key_of_fedora_and_no_other(tmp_path, env, said):
+    p, _, marker = run_script(tmp_path, "local", env_extra=env)
+    assert p.returncode == 1
+    assert said in p.stdout + p.stderr
+    assert not marker.exists()
 
 
 @pytest.mark.parametrize("mode", ["local", "hosted"])
@@ -315,7 +331,7 @@ def test_state_directory_of_another_group(tmp_path, group, boot):
     """Without BOOT: the default of lib/repo.sh, never for another group."""
     w = script_copy(tmp_path, "install-root.sh",
                     'REPO_LABEL=x\nrepo_init() { echo "BOOT=$BOOT"; exit 7; }\n',
-                    links=("lib/root_guard.sh", "root_checks.py", "core-packages.toml",
+                    links=("lib/root_guard.sh", "root_checks.py", "core-packages.toml", "fedora-45-key.asc",
                            "source_state.py"))
     # the stub library wants BOOT: give it the empty default here
     stub = w / "lib" / "repo.sh"

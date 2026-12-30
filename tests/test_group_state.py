@@ -418,7 +418,8 @@ def test_the_tracked_list_leaves_development_files_out():
         listed = {n: (c, r) for n, c, r in group_state.read_image_sources(f.read())}
     assert listed.pop("-") == ([], [
         "fips-provider", "fuse3-libs", "gnulib-l10n", "libnsl2", "libtirpc",
-        "libpkgconf", "pkgconf", "pkgconf-m4", "pkgconf-pkg-config"])
+        "libpkgconf", "pkgconf", "pkgconf-m4", "pkgconf-pkg-config",
+        "python-pip-wheel"])
     assert {n: r for n, (_, r) in listed.items()} == {
         "glibc": ["glibc", "glibc-common", "glibc-minimal-langpack"],
         "gcc": ["libgcc", "libstdc++", "libgomp"], "gmp": ["gmp"],
@@ -438,6 +439,9 @@ def test_the_tracked_list_leaves_development_files_out():
         "elfutils": ["elfutils-libelf", "elfutils-libs"],
         "openssl": ["openssl", "openssl-libs"], "json-c": ["json-c"],
         "coreutils": ["coreutils", "coreutils-common"],
+        "mpdecimal": ["mpdecimal"], "python3": ["python3", "python3-libs"],
+        "python3-pycryptodomex": [
+            "python3-pycryptodomex", "libtomcrypt", "libtommath"],
         "kmod": ["kmod", "kmod-libs"], **{n: [n] for n in TOOLS},
         "pam": ["pam", "pam-libs", "authselect", "authselect-libs"],
         "util-linux": ["util-linux", "util-linux-core", "libblkid", "libmount",
@@ -457,6 +461,7 @@ def test_the_tracked_list_leaves_development_files_out():
     assert "binsh" in listed["bash"][0]
     for name, (comps, _) in listed.items():
         assert ("runtime" if name in TOOLS + BASE + ["coreutils", "kmod"]
+                else "python" if name == "python3-pycryptodomex"
                 else "lib") in comps
         assert not {"devel", "devellib", "debuginfo"} & set(comps)
     # the settings, PAM's files among them, are in :config

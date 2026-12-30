@@ -766,7 +766,6 @@ patches = "none"
 
 [package.mpdecimal]
 group = "library"
-planned = true
 version = "4.0.1"
 source = "https://www.bytereef.org/software/mpdecimal/releases/mpdecimal-4.0.1.tar.gz"
 license = "BSD-2-Clause"
@@ -817,14 +816,13 @@ patches = "not needed: Python binding"
 
 [package."python3.15"]
 group = "python"
-planned = true
 version = "3.15.3"
 source = "https://www.python.org/ftp/python/3.15.3/Python-3.15.3.tar.xz"
 license = "Python-2.0.1"
 tools = ["pkgconf"]
 libraries = ["openssl", "libffi", "sqlite", "expat", "readline", "ncurses", "gdbm", "bzip2", "xz", "zstd", "zlib-ng", "mpdecimal", "util-linux"]
-options = "--enable-shared --with-platlibdir=lib64 --with-system-expat --with-dbmliborder=gdbm:ndbm --enable-loadable-sqlite-extensions --enable-optimizations --with-lto --with-ensurepip=no --with-wheel-pkg-dir=/usr/share/python-wheels --with-ssl-default-suites=openssl --disable-test-modules"
-patches = "wanted: 00251 (pip and distutils install below /usr/local); not needed: JIT stencils, expat threshold"
+options = "--enable-shared --with-platlibdir=lib64 --with-system-expat --with-dbmliborder=gdbm:ndbm --enable-loadable-sqlite-extensions --enable-optimizations --with-lto --with-ensurepip=no --with-wheel-pkg-dir=/usr/share/python-wheels --with-ssl-default-suites=openssl (the test modules are built for the tests and not installed)"
+patches = "00251 (pip and distutils install below /usr/local); not needed: JIT stencils, expat threshold"
 
 [package.python-pip]
 group = "python"
@@ -838,13 +836,12 @@ note = "on the label, not in the image; the recipe removes the Windows programs 
 
 [package.python-pycryptodomex]
 group = "python"
-planned = true
 version = "3.24.2"
 source = "https://github.com/Legrandin/pycryptodome/archive/v3.24.2x/pycryptodomex-3.24.2.tar.gz"
 license = "BSD-2-Clause AND LicenseRef-Fedora-Public-Domain"
-tools = ["python-setuptools", "python-installer"]
 libraries = ["python3.15"]
 patches = "not needed: it makes the build use the system's libtomcrypt"
+note = "setuptools runs from its source archive inside the build and is not a package here"
 
 [package.PyYAML]
 group = "python"
