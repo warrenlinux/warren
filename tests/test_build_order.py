@@ -118,7 +118,14 @@ def test_missing_lists_what_no_recipe_builds():
 
 def test_the_file_has_the_61_core_packages(real):
     assert {n for n, p in real["package"].items()
-            if p["group"] != "build-tool"} == CORE
+            if p["group"] != "build-tool" and not p.get("planned")} == CORE
+
+
+def test_planned_is_true_or_absent():
+    data = survey(a="")
+    data["package"]["a"]["planned"] = "no"
+    with pytest.raises(SurveyError, match="a: planned"):
+        build_order.check(data)
 
 
 def test_the_file_has_an_order_with_every_package(real):

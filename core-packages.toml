@@ -6,8 +6,9 @@
 # compiled package with exactly the tools and libraries listed here (see
 # "Survey of the core packages" in docs/build-notes.md).
 #
-#   group      library, tool, login, warren (our own files or dropped),
-#              build-tool, toolchain (built already)
+#   group      library, tool, login, python, system, warren (our own files or
+#              dropped), build-tool, toolchain (built already)
+#   planned    true while the image still has Fedora's package
 #   tools      programs the build runs, besides those of [base]
 #   libraries  what the result links to, besides the toolchain's libraries
 #   tests      programs only the package's test suite runs
@@ -24,12 +25,6 @@ tools = [
     "gzip", "bzip2", "xz", "filesystem", "python3", "conary", "conary-policy",
 ]
 
-# Fedora packages a build may use although no recipe replaces them here.
-[capsule.systemd]
-label = "none"
-package = "systemd-devel"
-why = "libsystemd and libudev for util-linux and procps-ng. systemd itself needs util-linux: the next milestone builds util-linux without it first"
-
 # A build that is made twice, the first time without one of its requirements.
 [[break]]
 package = "zlib-ng"
@@ -41,6 +36,11 @@ package = "perl"
 without = "libxcrypt"
 why = "libxcrypt's build scripts are Perl; Perl's crypt() is the only use of the library (first build: -Ud_crypt -Ui_crypt and no -lcrypt in -Dlibs)"
 
+
+[[break]]
+package = "util-linux"
+without = "systemd"
+why = "systemd is linked with libmount and libblkid. The build on the label is the one without systemd"
 
 [package.xz]
 group = "library"
@@ -713,3 +713,409 @@ source = "https://github.com/zlib-ng/zlib-ng/archive/2.3.3/zlib-ng-2.3.3.tar.gz"
 license = "Zlib"
 tools = ["cmake"]
 patches = "see the recipe"
+
+# Milestone 5: an image without Fedora packages (survey of 2026-12-30, see
+# "Survey of the last Fedora packages" in docs/build-notes.md).  planned = true:
+# the image still has Fedora's; the line goes when ours is in the group.
+
+[package.libtasn1]
+group = "library"
+planned = true
+version = "4.21.0"
+source = "https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz"
+license = "GPL-3.0-or-later AND LGPL-2.1-or-later"
+options = "--disable-doc"
+patches = "not needed: rpath"
+
+[package.libunistring]
+group = "library"
+planned = true
+version = "1.1"
+source = "https://ftp.gnu.org/gnu/libunistring/libunistring-1.1.tar.xz"
+license = "GPL-2.0-or-later OR LGPL-3.0-or-later"
+patches = "none"
+
+[package.libidn2]
+group = "library"
+planned = true
+version = "2.3.8"
+source = "https://ftp.gnu.org/gnu/libidn/libidn2-2.3.8.tar.gz"
+license = "(GPL-2.0-or-later OR LGPL-3.0-or-later) AND GPL-3.0-or-later"
+libraries = ["libunistring"]
+options = "--disable-nls --disable-doc"
+patches = "none"
+
+[package.p11-kit]
+group = "library"
+planned = true
+version = "0.26.6"
+source = "https://github.com/p11-glue/p11-kit/releases/download/0.26.6/p11-kit-0.26.6.tar.xz"
+license = "BSD-3-Clause"
+tools = ["meson", "ninja-build", "pkgconf"]
+libraries = ["libtasn1", "libffi"]
+options = "-Dsystemd=disabled -Dgtk_doc=false -Dman=false -Dnls=false -Dbash_completion=disabled -Dzsh_completion=disabled -Dtrust_paths=/etc/pki/ca-trust/source:/usr/share/pki/ca-trust-source"
+patches = "none"
+
+[package.libyaml]
+group = "library"
+planned = true
+version = "0.2.5"
+source = "https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz"
+license = "MIT"
+patches = "none"
+
+[package.mpdecimal]
+group = "library"
+planned = true
+version = "4.0.1"
+source = "https://www.bytereef.org/software/mpdecimal/releases/mpdecimal-4.0.1.tar.gz"
+license = "BSD-2-Clause"
+options = "--disable-cxx"
+patches = "none"
+
+[package.curl]
+group = "tool"
+planned = true
+version = "8.24.0"
+source = "https://curl.se/download/curl-8.24.0.tar.xz"
+license = "curl"
+tools = ["pkgconf"]
+libraries = ["openssl", "zlib-ng"]
+tests = ["perl"]
+options = "--with-openssl --with-zlib --with-ca-bundle=/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem --without-brotli --without-zstd --without-libpsl --without-libidn2 --without-nghttp2 --without-libssh2 --disable-ldap --disable-ldaps --disable-manual"
+patches = "none: Fedora has 8.21.0 with 29 patches, many of them security fixes"
+
+[package.cracklib]
+group = "login"
+planned = true
+version = "2.10.3"
+source = "https://github.com/cracklib/cracklib/releases/download/v2.10.3/cracklib-2.10.3.tar.gz"
+license = "LGPL-2.1-or-later"
+libraries = ["zlib-ng"]
+options = "--without-python --disable-nls"
+patches = "none"
+
+[package.libpwquality]
+group = "login"
+planned = true
+version = "1.4.5"
+source = "https://github.com/libpwquality/libpwquality/releases/download/libpwquality-1.4.5/libpwquality-1.4.5.tar.bz2"
+license = "BSD-3-Clause OR GPL-2.0-or-later"
+tools = ["pkgconf"]
+libraries = ["cracklib", "pam"]
+options = "--disable-python-bindings --disable-nls"
+patches = "not needed: Python binding"
+
+[package."python3.15"]
+group = "python"
+planned = true
+version = "3.15.3"
+source = "https://www.python.org/ftp/python/3.15.3/Python-3.15.3.tar.xz"
+license = "Python-2.0.1"
+tools = ["pkgconf"]
+libraries = ["openssl", "libffi", "sqlite", "expat", "readline", "ncurses", "gdbm", "bzip2", "xz", "zstd", "zlib-ng", "mpdecimal", "util-linux"]
+options = "--enable-shared --with-platlibdir=lib64 --with-system-expat --with-dbmliborder=gdbm:ndbm --enable-loadable-sqlite-extensions --enable-optimizations --with-lto --without-ensurepip --with-ssl-default-suites=openssl --disable-test-modules"
+patches = "wanted: 00251 (pip and distutils install below /usr/local); not needed: JIT stencils, expat threshold"
+
+[package.python-pycryptodomex]
+group = "python"
+planned = true
+version = "3.24.2"
+source = "https://github.com/Legrandin/pycryptodome/archive/v3.24.2x/pycryptodomex-3.24.2.tar.gz"
+license = "BSD-2-Clause AND LicenseRef-Fedora-Public-Domain"
+tools = ["python-setuptools", "python-installer"]
+libraries = ["python3.15"]
+patches = "not needed: it makes the build use the system's libtomcrypt"
+
+[package.PyYAML]
+group = "python"
+planned = true
+version = "6.0.3"
+source = "https://github.com/yaml/pyyaml/archive/6.0.3.tar.gz"
+license = "MIT"
+tools = ["python-setuptools", "python-installer", "Cython"]
+libraries = ["libyaml", "python3.15"]
+tests = ["pytest"]
+patches = "none"
+
+[package.python-charset-normalizer]
+group = "python"
+planned = true
+version = "3.4.9"
+source = "https://github.com/ousret/charset_normalizer/archive/refs/tags/3.4.9.tar.gz"
+license = "MIT"
+tools = ["python-setuptools", "python-installer"]
+libraries = ["python3.15"]
+tests = ["pytest"]
+options = "CHARSET_NORMALIZER_USE_MYPYC unset: plain Python"
+patches = "none"
+
+[package.python-configobj]
+group = "python"
+planned = true
+version = "5.0.9"
+source = "https://files.pythonhosted.org/packages/source/c/configobj/configobj-5.0.9.tar.gz"
+license = "BSD-3-Clause"
+tools = ["python-setuptools", "python-installer"]
+libraries = ["python3.15"]
+tests = ["pytest"]
+patches = "none"
+
+[package.python-idna]
+group = "python"
+planned = true
+version = "3.18"
+source = "https://files.pythonhosted.org/packages/source/i/idna/idna-3.18.tar.gz"
+license = "BSD-3-Clause"
+tools = ["python-flit-core", "python-installer"]
+libraries = ["python3.15"]
+tests = ["pytest"]
+patches = "none"
+
+[package.python-markupsafe]
+group = "python"
+planned = true
+version = "3.0.2"
+source = "https://github.com/pallets/markupsafe/archive/3.0.2/markupsafe-3.0.2.tar.gz"
+license = "BSD-3-Clause"
+tools = ["python-setuptools", "python-installer"]
+libraries = ["python3.15"]
+tests = ["pytest"]
+patches = "none"
+
+[package.python-jinja2]
+group = "python"
+planned = true
+version = "3.1.6"
+source = "https://files.pythonhosted.org/packages/source/j/jinja2/jinja2-3.1.6.tar.gz"
+license = "BSD-3-Clause"
+tools = ["python-flit-core", "python-installer"]
+libraries = ["python-markupsafe", "python3.15"]
+tests = ["pytest"]
+patches = "none"
+
+[package.python-jsonpointer]
+group = "python"
+planned = true
+version = "2.4"
+source = "https://files.pythonhosted.org/packages/source/j/jsonpointer/jsonpointer-2.4.tar.gz"
+license = "BSD-3-Clause"
+tools = ["python-setuptools", "python-installer"]
+libraries = ["python3.15"]
+patches = "none"
+
+[package.python-jsonpatch]
+group = "python"
+planned = true
+version = "1.33"
+source = "https://files.pythonhosted.org/packages/source/j/jsonpatch/jsonpatch-1.33.tar.gz"
+license = "BSD-3-Clause"
+tools = ["python-setuptools", "python-installer"]
+libraries = ["python-jsonpointer", "python3.15"]
+patches = "check: pull request 159"
+
+[package.python-oauthlib]
+group = "python"
+planned = true
+version = "3.3.1"
+source = "https://github.com/oauthlib/oauthlib/archive/v3.3.1/python-oauthlib-3.3.1.tar.gz"
+license = "BSD-3-Clause"
+tools = ["python-setuptools", "python-installer"]
+libraries = ["python3.15"]
+tests = ["pytest"]
+patches = "none"
+
+[package.python-urllib3]
+group = "python"
+planned = true
+version = "2.8.1"
+source = "https://github.com/urllib3/urllib3/archive/2.8.1/urllib3-2.8.1.tar.gz"
+license = "MIT"
+tools = ["python-flit-core", "python-installer"]
+libraries = ["python-idna", "python3.15"]
+options = "built with flit_core instead of hatchling, hatch-vcs and setuptools-scm; the recipe writes _version.py"
+patches = "none"
+
+[package.python-requests]
+group = "python"
+planned = true
+version = "2.34.2"
+source = "https://github.com/requests/requests/archive/v2.34.2/requests-v2.34.2.tar.gz"
+license = "Apache-2.0"
+tools = ["python-setuptools", "python-installer"]
+libraries = ["python-charset-normalizer", "python-idna", "python-urllib3", "python3.15"]
+tests = ["pytest"]
+patches = "needed: system-certs (certificates of ca-certificates, no certifi)"
+
+[package.systemd]
+group = "system"
+planned = true
+version = "262.2"
+source = "https://github.com/systemd/systemd/archive/v262.2/systemd-262.2.tar.gz"
+license = "LGPL-2.1-or-later AND MIT AND GPL-2.0-or-later"
+tools = ["meson", "ninja-build", "pkgconf", "gperf", "python-jinja2", "pyelftools"]
+libraries = ["util-linux", "pam", "libxcrypt", "libcap", "acl", "kmod", "libseccomp", "openssl", "elfutils", "pcre2", "libidn2", "p11-kit", "xz", "bzip2", "lz4", "zstd", "zlib-ng"]
+options = "-Dmode=release -Dtests=false -Dman=disabled -Dtranslations=false -Dselinux=disabled -Daudit=disabled -Dbpf-framework=disabled -Dlibcryptsetup=disabled -Dtpm2=disabled -Dtpm=false -Dlibfido2=disabled -Dgnutls=disabled -Dlibcurl=disabled -Dmicrohttpd=disabled -Dqrencode=disabled -Dxkbcommon=disabled -Dlibarchive=disabled -Dpolkit=disabled -Dpwquality=disabled -Dxenctrl=disabled -Dhomed=disabled -Dimportd=disabled -Dsysupdate=disabled -Dremote=disabled -Dvmspawn=disabled -Dnspawn=disabled -Dukify=disabled -Dtimesyncd=false -Dsmack=false -Dbootloader=enabled -Defi=true -Dkmod=enabled -Dblkid=enabled -Dfdisk=enabled -Dlibmount=enabled -Dpam=enabled -Dacl=enabled -Dseccomp=enabled -Dopenssl=enabled -Dp11kit=enabled -Dlibidn2=enabled -Delfutils=enabled -Dxz=enabled -Dzlib=enabled -Dbzip2=enabled -Dlz4=enabled -Dzstd=enabled -Dpcre2=enabled -Dlibcrypt=enabled"
+patches = "check: 30846 and two fixes of Fedora"
+
+[package.dbus]
+group = "system"
+planned = true
+version = "1.16.6"
+source = "https://dbus.freedesktop.org/releases/dbus/dbus-1.16.6.tar.xz"
+license = "(AFL-2.1 OR GPL-2.0-or-later) AND GPL-2.0-or-later"
+tools = ["meson", "ninja-build", "pkgconf"]
+libraries = ["expat", "systemd"]
+options = "-Dselinux=disabled -Dlibaudit=disabled -Dapparmor=disabled -Ddoxygen_docs=disabled -Dducktype_docs=disabled -Dxml_docs=disabled -Dmodular_tests=disabled -Dx11_autolaunch=disabled -Dsystemd=enabled -Duser_session=true -Dtraditional_activation=false -Ddbus_user=dbus -Dsystem_socket=/run/dbus/system_bus_socket"
+patches = "not needed"
+
+[package.cloud-init]
+group = "system"
+planned = true
+version = "26.2"
+source = "https://github.com/canonical/cloud-init/archive/refs/tags/26.2/cloud-init-26.2.tar.gz"
+license = "Apache-2.0 OR GPL-3.0-only"
+tools = ["meson", "ninja-build", "pkgconf"]
+libraries = ["systemd", "PyYAML", "python-configobj", "python-jinja2", "python-jsonpatch", "python-oauthlib", "python-requests", "python3.15"]
+tests = ["pytest"]
+options = "-Dinit_system=systemd -Dbash_completion=false"
+patches = "check: 0001 (dependency cycle of the units)"
+
+[package.kbd]
+group = "system"
+planned = true
+version = "2.10.0"
+source = "https://www.kernel.org/pub/linux/utils/kbd/kbd-2.10.0.tar.xz"
+license = "GPL-2.0-or-later"
+tools = ["pkgconf", "flex", "bison"]
+libraries = ["pam", "zlib-ng", "bzip2", "xz", "zstd"]
+options = "--disable-nls --disable-xkb --disable-tests"
+patches = "wanted: loadkeys search path, unicode_start font"
+
+[package.dracut]
+group = "system"
+planned = true
+version = "111"
+source = "https://github.com/dracut-ng/dracut/archive/refs/tags/111.tar.gz"
+license = "GPL-2.0-or-later AND LGPL-2.1-or-later AND GPL-2.0-only"
+tools = ["pkgconf"]
+libraries = ["kmod", "systemd"]
+options = "--disable-documentation --disable-dracut-cpio"
+patches = "check: Fedora has 23, among them fixes for shell quoting (0010 to 0015)"
+
+[package.kernel]
+group = "system"
+planned = true
+version = "7.3.11"
+source = "https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.11.tar.xz"
+license = "GPL-2.0-only WITH Linux-syscall-note AND others"
+tools = ["bc", "flex", "bison", "perl", "kmod", "openssl"]
+libraries = ["elfutils", "openssl"]
+options = "Fedora's configuration for aarch64, reduced; no Rust, no BTF (needs pahole)"
+patches = "not needed: Fedora's patch-7.3-redhat"
+
+[package.bc]
+group = "build-tool"
+version = "1.08.2"
+source = "https://ftp.gnu.org/gnu/bc/bc-1.08.2.tar.gz"
+license = "GPL-3.0-or-later"
+tools = ["flex", "bison"]
+options = "kernel/time/timeconst.bc is the only use"
+patches = "not needed"
+
+[package.python-flit-core]
+group = "build-tool"
+version = "3.12.0"
+source = "https://files.pythonhosted.org/packages/source/f/flit_core/flit_core-3.12.0.tar.gz"
+license = "BSD-3-Clause"
+libraries = ["python3.15"]
+patches = "none"
+
+[package.python-installer]
+group = "build-tool"
+version = "1.0.1"
+source = "https://files.pythonhosted.org/packages/source/i/installer/installer-1.0.1.tar.gz"
+license = "MIT"
+tools = ["python-flit-core"]
+libraries = ["python3.15"]
+options = "the Windows programs in _scripts are removed"
+patches = "none"
+
+[package.python-setuptools]
+group = "build-tool"
+version = "83.0.0"
+source = "https://files.pythonhosted.org/packages/source/s/setuptools/setuptools-83.0.0.tar.gz"
+license = "MIT AND Apache-2.0 AND (BSD-2-Clause OR Apache-2.0) AND LGPL-3.0-only"
+tools = ["python-installer"]
+libraries = ["python3.15"]
+options = "the Windows programs are removed"
+patches = "none"
+
+[package.Cython]
+group = "build-tool"
+version = "3.2.8"
+source = "https://github.com/cython/cython/archive/3.2.8/Cython-3.2.8.tar.gz"
+license = "Apache-2.0"
+tools = ["python-setuptools", "python-installer"]
+libraries = ["python3.15"]
+options = "--no-cython-compile"
+patches = "none"
+
+[package.pyelftools]
+group = "build-tool"
+version = "0.33"
+source = "https://github.com/eliben/pyelftools/archive/v0.33/pyelftools-0.33.tar.gz"
+license = "Unlicense AND MIT"
+tools = ["python-setuptools", "python-installer"]
+libraries = ["python3.15"]
+options = "for systemd-boot"
+patches = "none"
+
+[package.python-packaging]
+group = "build-tool"
+version = "26.2"
+source = "https://files.pythonhosted.org/packages/source/p/packaging/packaging-26.2.tar.gz"
+license = "BSD-2-Clause OR Apache-2.0"
+tools = ["python-flit-core", "python-installer"]
+libraries = ["python3.15"]
+patches = "none"
+
+[package.python-pluggy]
+group = "build-tool"
+version = "1.6.0"
+source = "https://files.pythonhosted.org/packages/source/p/pluggy/pluggy-1.6.0.tar.gz"
+license = "MIT"
+tools = ["python-setuptools", "python-installer"]
+libraries = ["python3.15"]
+options = "version written by the recipe, no setuptools-scm"
+patches = "none"
+
+[package.python-iniconfig]
+group = "build-tool"
+version = "2.3.0"
+source = "https://github.com/pytest-dev/iniconfig/archive/v2.3.0/iniconfig-2.3.0.tar.gz"
+license = "MIT"
+tools = ["python-setuptools", "python-installer"]
+libraries = ["python3.15"]
+options = "version written by the recipe, no setuptools-scm"
+patches = "none"
+
+[package.python-pygments]
+group = "build-tool"
+version = "2.20.0"
+source = "https://files.pythonhosted.org/packages/source/p/pygments/pygments-2.20.0.tar.gz"
+license = "BSD-2-Clause"
+tools = ["python-flit-core", "python-installer"]
+libraries = ["python3.15"]
+options = "built with flit_core instead of hatchling"
+patches = "none"
+
+[package.pytest]
+group = "build-tool"
+version = "9.1.1"
+source = "https://files.pythonhosted.org/packages/source/p/pytest/pytest-9.1.1.tar.gz"
+license = "MIT"
+tools = ["python-setuptools", "python-installer"]
+libraries = ["python-iniconfig", "python-packaging", "python-pluggy", "python-pygments", "python3.15"]
+options = "version written by the recipe, no setuptools-scm"
+patches = "none"

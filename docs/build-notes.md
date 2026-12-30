@@ -66,6 +66,7 @@ checkout (`devenv/run` is documented in `conary/devenv/README.md`):
 - `repo-vm.sh backup|restore|...`, `lib/repo-backup-guest.sh`: backup of both repositories to an S3 bucket ("Backup and restore").
 - `build-source.sh WORKDIR`, `commit-source.sh`, `lib/rmake.sh`, `source_state.py`, `source-built.txt`: the `source` stage, zlib-ng-compat built from source by rMake (below).
 - `core-packages.toml`, `build_order.py`: what the packages of the core image need to build, and their order ("Survey of the core packages").
+- `dropped-packages.txt`: the Fedora packages of the image that Warren does not build, and why ("Survey of the last Fedora packages").
 - `commit-devel.sh WORKDIR`, `devel/manifest-devel.tsv`: the toolchain, cmake and library capsules on `localhost@bootstrap:fc45-devel` (below).
 - `run-proof.sh`: the whole proof in one command, on the macOS host (below).
 - `compare_stages.py ROOT_A ROOT_B`: compare two installed roots of one package (below, "Self-hosting proof").
@@ -4525,8 +4526,7 @@ runs when the group has packages of our own.
 | `systemd-resolved`, added on 2026-12-30 | 0 (part of systemd) | 1 |
 | still Fedora's | 97 | 133 |
 
-The 97 are listed, with a proposal for each, in appendix A of
-`prds/research/prd-warren-image-without-fedora.md` in the conary repository.
+Each of the 97 is in `core-packages.toml` or `dropped-packages.txt` (next section).
 
 **Rebuilds without the replaced capsules.** The lines of the packages that ours replaced are
 gone from `fedora-build-capsules.txt`, so a build root with one of them stops the build. The
@@ -4550,6 +4550,114 @@ The three ran at the same time, with upstream's tests.
 
 The group was installed into an empty root again and its image booted: 195 troves in QEMU
 and Lima, all root checks and the 15 login checks pass.
+
+### Survey of the last Fedora packages (2026-12-30)
+
+97 Fedora source packages are left in the image. 28 of them are built from source and 69 are
+dropped (decision of the user, 2026-12-30). The plan is
+`prds/active/prd-warren-image-without-fedora.md` in the conary repository.
+
+- `core-packages.toml` holds the 28 with `planned = true`, and 11 more build tools: bc,
+  flit-core, installer, setuptools, Cython, pyelftools, packaging, pluggy, iniconfig, pygments
+  and pytest. The line `planned` is removed when our package is in the group; from then on
+  `install-root.sh` fails if Fedora's is in the image.
+- `dropped-packages.txt` holds the 69: name, group and reason.
+- `tests/test_dropped_packages.py` fails when one of the 97 is in neither list, or in both.
+
+**How it was tried.** Each of the 28 and of the 11 tools was built in its own root, with a
+compiler, the `[base]` tools and the listed requirements. As in the first survey, those roots
+held Fedora's builds of the requirements, and upstream's tests did not run. Nothing was
+committed.
+
+Then a copy of the installed root lost all files of its 133 RPMs and the RPM database, and got
+the 28 trial builds:
+
+- none of the 1,124 programs and libraries asks for a library that is absent;
+- the client, build and server modules of Conary load, and those of cloud-init;
+- the image boots in QEMU and Lima with 195 troves and no failed unit, the 15 login checks pass,
+  and the boot log does not contain the word Fedora;
+- the root has the same 195 entries in Conary's database, because the trial replaced files only.
+  Installing the 28 as packages, with their dependencies and handlers, is the work of US-003 to
+  US-010.
+
+Fedora's six unused packages and all other dropped ones were absent in that image.
+
+**Rust and LLVM are not needed.** No build root held a Rust compiler or clang. The options that
+ask for them are off: the Rust drivers of the kernel, `dracut-cpio`, and the BPF programs of
+systemd. dbus-broker and rpds-py are dropped. Fedora's JIT for Python needs clang and is left
+out; it is off by default in Python.
+
+**One dropped package was needed.** The four stage units of cloud-init talk to its main process
+through a socket with `nc`, and pipe the answer into `sh`. Without netcat each stage ended with
+success, no unit failed, and no user was created. A helper of 20 lines in Python does the same,
+so netcat and its three libraries still go. The recipe of cloud-init has to include it and
+replace the four `ExecStart` lines with `ExecStart=/usr/libexec/cloud-init/stage NAME`. The QEMU
+check does not notice a missing `nc`; the Lima one does.
+
+    #!/usr/bin/python3 -I
+    """Start a stage of cloud-init and wait for its end.
+
+    cloud-init-main waits for "start" on a socket of each stage and answers with a
+    shell command that prints the result and exits with the stage's status.
+    Upstream's units use netcat for this.
+    """
+    import socket
+    import subprocess
+    import sys
+
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.connect("/run/cloud-init/share/%s.sock" % sys.argv[1])
+        # exactly the five bytes it reads: one more resets the connection
+        sock.sendall(b"start")
+        reply = b""
+        while chunk := sock.recv(4096):
+            reply += chunk
+    if not reply:
+        sys.exit("cloud-init ended before the stage %s did" % sys.argv[1])
+    sys.exit(subprocess.run(["/bin/sh"], input=reply).returncode)
+
+**Time.** Kernel 528 s and 3.2 GB (1,787 modules, Fedora has 5,710), Python 206 s with
+profile and link time optimisation, Cython 90 s, systemd 43 s, each of the others under a
+minute.
+
+**What was found**
+
+- systemd links to nothing but glibc and its own library. It loads the others at run time
+  (`.note.dlopen` in the ELF file names them), so Conary's ELF requirements do not see them. The
+  recipe has to name them.
+- systemd's boot loader needs pyelftools, and its build needs jinja2. Both come before systemd.
+- The kernel needs `bc` for one header and the `openssl` program for its signing key. BTF needs
+  pahole and the built-in headers (`IKHEADERS`) need cpio; both options are off.
+- urllib3 and pygments build with flit-core instead of hatchling, and pluggy, iniconfig and
+  pytest get their version from the recipe. That avoids seven build tools.
+- setuptools and installer contain Windows programs. The recipes remove them.
+- requests takes the certificates from the module certifi. Fedora's patch points it at the file
+  of `ca-certificates` and is needed.
+- curl 8.24.0 is used. Fedora has 8.21.0 with 29 patches, many of them security fixes.
+- dbus has a setuid helper that starts services when systemd does not. It is built without it
+  (`traditional_activation=false`), so the list of setuid programs stays the same.
+- util-linux and systemd need each other. The util-linux on the label has no systemd support and
+  is the first build. `[capsule.systemd]` is gone from `core-packages.toml`.
+
+### What the switched-off options remove (for the user, before US-002)
+
+| Package | No longer there | Who notices |
+|---|---|---|
+| systemd | Encrypted disks (`systemd-cryptsetup`, `/etc/crypttab`), dm-verity, TPM keys, FIDO2 unlocking | a system with an encrypted disk; the image has none |
+| systemd | `RestrictFileSystems=`, `RestrictNetworkInterfaces=`, `SocketBindAllow=` and `SocketBindDeny=` in units have no effect; `systemd-nsresourced` cannot restrict its user namespaces | a service that relies on them loses that protection; no unit of the image uses them |
+| systemd | `homectl`, `updatectl`, `systemd-cryptenroll` | whoever uses portable home directories or systemd's own update tool |
+| systemd, dbus | SELinux and audit records | SELinux has its own milestone |
+| systemd, dracut, dbus | manual pages | everyone; decision of the user |
+| dbus | nothing; the bus program is `dbus-daemon` | logs name another program |
+| dracut | FIPS check of the initramfs, start from LVM, RAID or an encrypted disk | the image has none of them |
+| kernel | Drivers for real hardware: sound, wireless, cameras, sensors, most network and graphics cards, all ARM boards; device mapper, RAID, XFS; types for BPF programs (BTF) | anyone who starts the image outside QEMU or Lima, or uses bpftrace |
+| kbd | keyboard maps made from X11 layouts (`/usr/lib/kbd/keymaps/xkb`) | a console user whose layout exists only there; the classic maps stay |
+| cloud-init | Schema check of a cloud-config: `cloud-init schema` does not work, and a wrong key gives no warning in the log | whoever writes a cloud-config; text that is not valid YAML is still reported (tried) |
+| cloud-init | `dhcpcd`: the data sources of clouds that ask for an address before the network is up, such as Amazon EC2, Azure and Hetzner | an image for one of these clouds; Lima and QEMU use a local disk |
+| Python | pip inside `python -m venv` (`ensurepip`) | whoever makes a virtual environment; pip can be packaged later |
+| curl | HTTP/2, HTTP/3, sftp, scp, smb, LDAP, Kerberos, NTLM, compressed answers in brotli and zstd, international host names, the check of cookies against the list of public suffixes | scripts that use these; https, http and ftp work |
+| the image | `rpm`, `gpg`, `nc`, `dhcpcd`, `dmsetup`, `xmllint`, the `xfs_` programs, `pkgconf` (on `:1-devel`) | anyone who typed them |
+
 
 ## Stage 3: packages built by the final toolchain (packages-stage3.txt)
 

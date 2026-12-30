@@ -22,11 +22,12 @@ import sys
 import tomllib
 
 KINDS = ("tools", "libraries", "tests")
-GROUPS = ("library", "tool", "login", "warren", "build-tool", "toolchain")
+GROUPS = ("library", "tool", "login", "python", "system", "warren",
+          "build-tool", "toolchain")
 FIRST = " (first build)"
 HERE = os.path.dirname(os.path.abspath(__file__))
 # packages whose recipe has the name of the binary package
-RECIPES = {"zlib-ng": "zlib-ng-compat"}
+RECIPES = {"zlib-ng": "zlib-ng-compat", "ninja-build": "ninja"}
 
 
 class SurveyError(ValueError):
@@ -46,6 +47,8 @@ def check(data):
         for field in ("version", "license"):
             if not package.get(field):
                 raise SurveyError("%s: no %s" % (name, field))
+        if package.get("planned", True) is not True:
+            raise SurveyError("%s: planned is true or absent" % name)
         if not package.get("source") and package["group"] != "warren":
             raise SurveyError("%s: no source" % name)
         for need in needs(package):

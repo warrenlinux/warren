@@ -169,8 +169,10 @@ def nevra_diff(entries, rpm_qa_text, members=None):
 
 def replaced_sources(core):
     """The source packages of core-packages.toml that the image has from Warren.
-    Build tools are left out: they are on :1-devel, not in the image."""
-    names = {n for n, p in core["package"].items() if p["group"] != "build-tool"}
+    Build tools are left out: they are on :1-devel, not in the image.  So are the
+    planned packages, which are still Fedora's."""
+    names = {n for n, p in core["package"].items()
+             if p["group"] != "build-tool" and not p.get("planned")}
     if not names:
         raise ValueError("core-packages.toml names no package of the image")
     return names

@@ -1,0 +1,90 @@
+# The Fedora source packages of the image of 2026-12-30 that Warren does not
+# build.  They leave the image with the package that needs them; nothing is
+# removed from a label.  The other 28 of the 97 are in core-packages.toml with
+# "planned = true".  tests/test_dropped_packages.py checks that each of the 97
+# is in exactly one of the two lists.
+#
+#   NAME | GROUP | REASON
+#
+# GROUP says when it goes:
+#   unused      nothing in the image needs it today
+#   rpm         only RPM needs it: with the last capsule
+#   selinux     in the SELinux milestone it comes from source
+#   option      an option of systemd or dracut that our build leaves off
+#   cloud-init  an extra of Fedora's cloud-init package
+#   other       an option or a bundled part of another package
+
+fips-provider | unused | a second OpenSSL provider; our openssl has none
+fuse3 | unused | only Fedora's e2fsprogs needed it
+gnulib-l10n | unused | translations for Fedora's coreutils and other GNU tools
+libnsl2 | unused | NIS client library, used by Fedora's PAM
+libtirpc | unused | RPC library, needed by libnsl2 only
+pkgconf | unused | a build tool; ours stays on :1-devel
+
+rpm | rpm | Conary needs it only to install capsules
+rust-rpm-sequoia | rpm | OpenPGP library of rpm, written in Rust
+gnupg2 | rpm | signing with rpm
+ima-evm-utils | rpm | file signatures of rpm-sign
+fsverity-utils | rpm | file signatures of rpm-sign
+lua | rpm | script language inside rpm
+libarchive | rpm | archive library of the rpm package
+brotli | rpm | a compression of Fedora's curl
+krb5 | rpm | Kerberos in Fedora's curl
+libverto | rpm | event library of krb5
+libpsl | rpm | list of public domain suffixes in Fedora's curl
+publicsuffix-list | rpm | data of libpsl
+libssh | rpm | sftp in Fedora's curl
+libfido2 | rpm | security keys in libssh; our openssh is built without it
+libcbor | rpm | data format of libfido2
+nghttp2 | rpm | HTTP/2 in Fedora's curl
+nghttp3 | rpm | HTTP/3 in Fedora's curl
+ngtcp2 | rpm | HTTP/3 in Fedora's curl
+openldap | rpm | LDAP in Fedora's curl and gnupg2
+cyrus-sasl | rpm | login methods of openldap
+libevent | rpm | event library of openldap
+libtool | rpm | the library libltdl for openldap; the build tool is ours
+gnutls | rpm | TLS library of gnupg2
+nettle | rpm | ciphers of gnutls
+libgcrypt | rpm | ciphers of gnupg2
+libgpg-error | rpm | error codes of the gnupg2 libraries
+libassuan | rpm | messages between the gnupg2 programs
+libksba | rpm | certificates in gnupg2
+npth | rpm | threads in gnupg2
+
+libselinux | selinux | off with Use.selinux
+libsepol | selinux | policy library of libselinux
+libsemanage | selinux | policy tools
+policycoreutils | selinux | policy tools
+checkpolicy | selinux | policy compiler
+setools | selinux | policy analysis for policycoreutils
+audit | selinux | library of dbus-broker and the policy tools; auditd is not in the image
+python-distro | selinux | needed by policycoreutils only
+
+cryptsetup | option | encrypted disks in systemd
+lvm2 | option | device mapper library of cryptsetup
+libbpf | option | BPF programs of systemd, which need clang to build; Fedora's iproute used it too
+tpm2-tss | option | keys in a TPM for systemd, gnupg2 and ima-evm-utils
+libusb1 | option | USB access of tpm2-tss
+libkcapi | option | FIPS check of the initramfs in Fedora's dracut
+dbus-broker | option | needs Rust; dbus-daemon of the package dbus takes its place
+
+dhcpcd | cloud-init | DHCP client; systemd-networkd does this
+inih | cloud-init | library of xfsprogs
+userspace-rcu | cloud-init | library of xfsprogs
+xfsprogs | cloud-init | growing an XFS root; ours is ext4
+netcat | cloud-init | its units talk to its main process with nc; our recipe has a helper
+libretls | cloud-init | TLS library of netcat
+libbsd | cloud-init | library of netcat
+libmd | cloud-init | library of libbsd
+python-jsonschema | cloud-init | schema check of a cloud-config
+python-jsonschema-specifications | cloud-init | data of python-jsonschema
+python-referencing | cloud-init | library of python-jsonschema
+python-rpds-py | cloud-init | library of python-jsonschema, written in Rust
+python-attrs | cloud-init | library of python-jsonschema
+
+libtomcrypt | other | pycryptodomex has its own copy
+libtommath | other | library of libtomcrypt
+libxkbcommon | other | keymaps made from X11 layouts in Fedora's kbd and systemd
+xkeyboard-config | other | the X11 layouts
+libxml2 | other | library of libxkbcommon and libarchive
+python-pip | other | a wheel inside Fedora's Python, for venv
