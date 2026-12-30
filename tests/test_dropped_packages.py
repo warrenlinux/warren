@@ -6,8 +6,8 @@ import os
 import build_order
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GROUPS = {"unused": 6, "rpm": 29, "selinux": 8, "option": 7, "cloud-init": 13,
-          "other": 6}
+GROUPS = {"unused": 6, "rpm": 28, "selinux": 8, "option": 7, "cloud-init": 12,
+          "other": 5}
 
 # install-root.sh printed these for group-bootstrap=fc45_a327328166ee
 FEDORA = set("""
@@ -72,7 +72,7 @@ def test_no_package_is_built_and_dropped():
 
 def test_no_name_twice_and_the_groups_have_their_size():
     rows = dropped()
-    assert len({name for name, _, _ in rows}) == len(rows) == 69
+    assert len({name for name, _, _ in rows}) == len(rows) == 66
     assert collections.Counter(group for _, group, _ in rows) == GROUPS
 
 

@@ -773,6 +773,15 @@ license = "BSD-2-Clause"
 options = "--disable-cxx"
 patches = "none"
 
+[package.nghttp2]
+group = "library"
+planned = true
+version = "1.69.0"
+source = "https://github.com/nghttp2/nghttp2/releases/download/v1.69.0/nghttp2-1.69.0.tar.xz"
+license = "MIT"
+options = "--enable-lib-only --disable-static"
+note = "HTTP/2 in our curl; its programs are not built"
+
 [package.curl]
 group = "tool"
 planned = true
@@ -780,9 +789,9 @@ version = "8.24.0"
 source = "https://curl.se/download/curl-8.24.0.tar.xz"
 license = "curl"
 tools = ["pkgconf"]
-libraries = ["openssl", "zlib-ng"]
+libraries = ["openssl", "zlib-ng", "nghttp2"]
 tests = ["perl"]
-options = "--with-openssl --with-zlib --with-ca-bundle=/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem --without-brotli --without-zstd --without-libpsl --without-libidn2 --without-nghttp2 --without-libssh2 --disable-ldap --disable-ldaps --disable-manual"
+options = "--with-openssl --with-zlib --with-ca-bundle=/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem --without-brotli --without-zstd --without-libpsl --without-libidn2 --with-nghttp2 --without-libssh2 --disable-ldap --disable-ldaps --disable-manual"
 patches = "none: Fedora has 8.21.0 with 29 patches, many of them security fixes"
 
 [package.cracklib]
@@ -814,8 +823,18 @@ source = "https://www.python.org/ftp/python/3.15.3/Python-3.15.3.tar.xz"
 license = "Python-2.0.1"
 tools = ["pkgconf"]
 libraries = ["openssl", "libffi", "sqlite", "expat", "readline", "ncurses", "gdbm", "bzip2", "xz", "zstd", "zlib-ng", "mpdecimal", "util-linux"]
-options = "--enable-shared --with-platlibdir=lib64 --with-system-expat --with-dbmliborder=gdbm:ndbm --enable-loadable-sqlite-extensions --enable-optimizations --with-lto --without-ensurepip --with-ssl-default-suites=openssl --disable-test-modules"
+options = "--enable-shared --with-platlibdir=lib64 --with-system-expat --with-dbmliborder=gdbm:ndbm --enable-loadable-sqlite-extensions --enable-optimizations --with-lto --with-ensurepip=no --with-wheel-pkg-dir=/usr/share/python-wheels --with-ssl-default-suites=openssl --disable-test-modules"
 patches = "wanted: 00251 (pip and distutils install below /usr/local); not needed: JIT stencils, expat threshold"
+
+[package.python-pip]
+group = "python"
+planned = true
+version = "26.1.2"
+source = "https://files.pythonhosted.org/packages/source/p/pip/pip-26.1.2.tar.gz"
+license = "MIT AND Python-2.0.1 AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND ISC AND MPL-2.0 AND (Apache-2.0 OR BSD-2-Clause)"
+tools = ["python-flit-core", "python-installer"]
+libraries = ["python3.15"]
+note = "on the label, not in the image; the recipe removes the Windows programs of distlib. The wheel in /usr/share/python-wheels is for python -m venv"
 
 [package.python-pycryptodomex]
 group = "python"
@@ -968,6 +987,15 @@ tools = ["meson", "ninja-build", "pkgconf"]
 libraries = ["expat", "systemd"]
 options = "-Dselinux=disabled -Dlibaudit=disabled -Dapparmor=disabled -Ddoxygen_docs=disabled -Dducktype_docs=disabled -Dxml_docs=disabled -Dmodular_tests=disabled -Dx11_autolaunch=disabled -Dsystemd=enabled -Duser_session=true -Dtraditional_activation=false -Ddbus_user=dbus -Dsystem_socket=/run/dbus/system_bus_socket"
 patches = "not needed"
+
+[package.dhcpcd]
+group = "system"
+planned = true
+version = "10.5.2"
+source = "https://github.com/NetworkConfiguration/dhcpcd/releases/download/v10.5.2/dhcpcd-10.5.2.tar.xz"
+license = "BSD-2-Clause AND ISC AND MIT"
+options = "--prefix=/usr --sbindir=/usr/bin --libexecdir=/usr/libexec --dbdir=/var/lib/dhcpcd --runstatedir=/run --privsepuser=dhcpcd --without-udev"
+note = "cloud-init runs it once, early, on clouds that need an address first (Amazon EC2, Azure, Hetzner); its service stays disabled, systemd-networkd runs the network"
 
 [package.cloud-init]
 group = "system"

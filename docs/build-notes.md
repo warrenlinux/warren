@@ -4640,6 +4640,27 @@ minute.
 - util-linux and systemd need each other. The util-linux on the label has no systemd support and
   is the first build. `[capsule.systemd]` is gone from `core-packages.toml`.
 
+### What the user keeps after the survey (2026-12-30)
+
+The user read the table below and kept three packages, so 31 of the 97 are built and 66 are
+dropped. The survey text above has the numbers from before that, 28 and 69. The rows of the
+table that these three change are marked.
+
+| Package | Where | What for |
+|---|---|---|
+| nghttp2 1.69.0 | the image | HTTP/2 in curl |
+| dhcpcd 10.5.2 | the image, service disabled | cloud-init runs it once on Amazon EC2, Azure and Hetzner |
+| python-pip 26.1.2 | on the label only | `python -m venv` with pip; Python finds the wheel in `/usr/share/python-wheels` |
+
+Each was built once in a root with only the listed tools, and curl with nghttp2 (30 s in all).
+The source archive of pip contains six Windows programs, which the recipe removes. pip's
+archive has the SHA-256 that PyPI publishes; signatures of the other two were not checked.
+
+A second kernel package, `kernel-full`, with Fedora's drivers follows the small kernel. Encrypted
+disks, `gpg`, the XFS tools, `nc`, and HTTP/3, sftp and Kerberos in curl come after the image
+without Fedora packages. The schema check of cloud-init and the BPF options of systemd wait for
+Rust and LLVM. `rpm` is left out.
+
 ### What the switched-off options remove (for the user, before US-002)
 
 | Package | No longer there | Who notices |
@@ -4654,10 +4675,10 @@ minute.
 | kernel | Drivers for real hardware: sound, wireless, cameras, sensors, most network and graphics cards, all ARM boards; device mapper, RAID, XFS; types for BPF programs (BTF) | anyone who starts the image outside QEMU or Lima, or uses bpftrace |
 | kbd | keyboard maps made from X11 layouts (`/usr/lib/kbd/keymaps/xkb`) | a console user whose layout exists only there; the classic maps stay |
 | cloud-init | Schema check of a cloud-config: `cloud-init schema` does not work, and a wrong key gives no warning in the log | whoever writes a cloud-config; text that is not valid YAML is still reported (tried) |
-| cloud-init | `dhcpcd`: the data sources of clouds that ask for an address before the network is up, such as Amazon EC2, Azure and Hetzner | an image for one of these clouds; Lima and QEMU use a local disk |
-| Python | pip inside `python -m venv` (`ensurepip`) | whoever makes a virtual environment; pip can be packaged later |
-| curl | HTTP/2, HTTP/3, sftp, scp, smb, LDAP, Kerberos, NTLM, compressed answers in brotli and zstd, international host names, the check of cookies against the list of public suffixes | scripts that use these; https, http and ftp work |
-| the image | `rpm`, `gpg`, `nc`, `dhcpcd`, `dmsetup`, `xmllint`, the `xfs_` programs, `pkgconf` (on `:1-devel`) | anyone who typed them |
+| cloud-init | (kept, see above) `dhcpcd`: the data sources of clouds that ask for an address before the network is up, such as Amazon EC2, Azure and Hetzner | an image for one of these clouds; Lima and QEMU use a local disk |
+| Python | (kept, see above) pip inside `python -m venv` (`ensurepip`) | whoever makes a virtual environment; pip can be packaged later |
+| curl | (HTTP/2 is kept, see above) HTTP/3, sftp, scp, smb, LDAP, Kerberos, NTLM, compressed answers in brotli and zstd, international host names, the check of cookies against the list of public suffixes | scripts that use these; https, http and ftp work |
+| the image | `rpm`, `gpg`, `nc`, `dmsetup`, `xmllint`, the `xfs_` programs, `pkgconf` (on `:1-devel`) | anyone who typed them |
 
 
 ## Stage 3: packages built by the final toolchain (packages-stage3.txt)

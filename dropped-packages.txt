@@ -1,6 +1,6 @@
 # The Fedora source packages of the image of 2026-12-30 that Warren does not
 # build.  They leave the image with the package that needs them; nothing is
-# removed from a label.  The other 28 of the 97 are in core-packages.toml with
+# removed from a label.  The other 31 of the 97 are in core-packages.toml with
 # "planned = true".  tests/test_dropped_packages.py checks that each of the 97
 # is in exactly one of the two lists.
 #
@@ -36,7 +36,6 @@ publicsuffix-list | rpm | data of libpsl
 libssh | rpm | sftp in Fedora's curl
 libfido2 | rpm | security keys in libssh; our openssh is built without it
 libcbor | rpm | data format of libfido2
-nghttp2 | rpm | HTTP/2 in Fedora's curl
 nghttp3 | rpm | HTTP/3 in Fedora's curl
 ngtcp2 | rpm | HTTP/3 in Fedora's curl
 openldap | rpm | LDAP in Fedora's curl and gnupg2
@@ -68,7 +67,6 @@ libusb1 | option | USB access of tpm2-tss
 libkcapi | option | FIPS check of the initramfs in Fedora's dracut
 dbus-broker | option | needs Rust; dbus-daemon of the package dbus takes its place
 
-dhcpcd | cloud-init | DHCP client; systemd-networkd does this
 inih | cloud-init | library of xfsprogs
 userspace-rcu | cloud-init | library of xfsprogs
 xfsprogs | cloud-init | growing an XFS root; ours is ext4
@@ -87,4 +85,3 @@ libtommath | other | library of libtomcrypt
 libxkbcommon | other | keymaps made from X11 layouts in Fedora's kbd and systemd
 xkeyboard-config | other | the X11 layouts
 libxml2 | other | library of libxkbcommon and libarchive
-python-pip | other | a wheel inside Fedora's Python, for venv
