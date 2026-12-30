@@ -83,6 +83,21 @@ sshd_service() {
     verdict sshd-service "enabled, active, user and host key"
 }
 
+# /etc/resolv.conf comes from systemd-resolved, which has a name server from DHCP.
+# The internet need not be reachable: the detail says whether a name was found
+name_lookup() {
+    local found="pool.ntp.org not found"
+    record name-lookup systemctl status --no-pager systemd-resolved.service
+    record name-lookup resolvectl --no-pager status
+    want "systemd-resolved is not enabled" systemctl is-enabled systemd-resolved.service
+    want "systemd-resolved is not active" systemctl is-active systemd-resolved.service
+    want "/etc/resolv.conf is not the one of systemd-resolved" \
+        is "$(readlink "$ROOT/etc/resolv.conf")" ../run/systemd/resolve/stub-resolv.conf
+    want "no name server" grep -qE ': *[0-9a-f]+[.:]' <(resolvectl dns 2> /dev/null)
+    ! timeout 20 getent ahosts pool.ntp.org > /dev/null || found="pool.ntp.org found"
+    verdict name-lookup "systemd-resolved, $found"
+}
+
 # a time server need not be reachable: the detail says whether one was
 clock() {
     record clock systemctl status --no-pager chronyd.service
@@ -259,6 +274,7 @@ login_main() {
     setuid_programs
     pam_files
     sshd_service
+    name_lookup
     clock
     cloud_user
     accounts

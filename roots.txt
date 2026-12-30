@@ -37,6 +37,7 @@ xz-libs                # stdlib lzma module (xz payloads)
 # --- what a booting systemd system needs that the roots above do not pull in
 systemd-udev           # udevd: device nodes, /dev/disk/by-* for the root mount
 systemd-networkd       # DHCP on the virtio NIC; cloud-init/Lima need a network (decided in 4.10)
+systemd-resolved       # name lookup: /etc/resolv.conf and the DNS servers of DHCP; without it no host name resolves and chrony finds no time server
 shadow-utils           # useradd/usermod for cloud-init users
 kernel-modules-core    # kernel-core requires it anyway; holds virtio_net and vfat (virtio_blk, virtio_pci and ext4 are built in)
 glibc-minimal-langpack # C/POSIX locale; no full langpack in the image

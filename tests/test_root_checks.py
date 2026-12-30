@@ -120,6 +120,14 @@ def test_accepted_entries_have_reasons():
         assert glob.startswith("/") and reason.strip()
 
 
+def test_only_the_mode_of_the_certificate_directory_is_accepted():
+    path = "/etc/pki/ca-trust/extracted/pem/directory-hash"
+    ok, bad = rc.classify_verify([("Mod", path), ("Del", path),
+                                  ("Mod", path + "/a.pem")])
+    assert [(kind, p) for kind, p, _ in ok] == [("Mod", path)]
+    assert len(bad) == 2
+
+
 def _root(tmp_path, passwd, group):
     (tmp_path / "etc").mkdir()
     (tmp_path / "etc" / "passwd").write_text(passwd)

@@ -398,8 +398,8 @@ def test_lima_usage_error_never_reaches_limactl(env):
 UNITS = "chronyd.service warrentestd.service"
 CHECKS = ("system-running failed-units active enabled chronyd-user tracking "
           "chrony-files test-service journal first-boot").split()
-LOGIN_CHECKS = ("setuid-programs pam-files sshd-service clock cloud-user accounts "
-                "ssh-key ssh-password ssh-root sudo-password su-password "
+LOGIN_CHECKS = ("setuid-programs pam-files sshd-service name-lookup clock cloud-user "
+                "accounts ssh-key ssh-password ssh-root sudo-password su-password "
                 "console-login user-namespace change-password").split()
 # option -> the name of its guest script, its phase and its checks
 GUEST_CHECKS = {

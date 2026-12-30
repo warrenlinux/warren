@@ -48,24 +48,29 @@ Warren is a proof of concept. There is nothing to download or install yet.
 What works, on aarch64:
 
 - Conary and rMake, its build service, run on Python 3.
-- 74 packages are built from source with rMake, each in a clean chroot. They
+- 81 packages are built from source with rMake, each in a clean chroot. They
   are the toolchain (gcc, glibc, binutils and the libraries gcc needs), 17
   build tools such as perl, make, cmake and meson, 26 base libraries such as
   xz, zstd, sqlite and OpenSSL, the shell and 13 core tools such as coreutils,
   grep and sed, the disk and login programs (PAM, util-linux, e2fsprogs,
-  shadow-utils, sudo and OpenSSH), and zlib-ng-compat, chrony and Warren's own
-  service handlers.
+  shadow-utils, sudo and OpenSSH), seven packages of base files, and
+  zlib-ng-compat, chrony and Warren's own service handlers.
+- The base files are Warren's own: the release file, the system users, the
+  directory tree, the service presets, the time zones, the root certificates and
+  the settings for cryptography. The image has no repository file and no package
+  signing key of Fedora.
 - The toolchain builds itself. The compiler that builds the other packages was
   built by an earlier Warren compiler. Upstream's test suites run during the
   build. The results and the tests that do not run are in
   [docs/build-notes.md](docs/build-notes.md).
-- `group-bootstrap` installs a complete system into an empty root: 145 Fedora 45
-  RPMs, wrapped as Conary packages ("capsules"), 52 of our own packages (glibc,
+- `group-bootstrap` installs a complete system into an empty root: 133 Fedora 45
+  RPMs, wrapped as Conary packages ("capsules"), 60 of our own packages (glibc,
   the gcc libraries, base libraries, the shell, the core tools, the disk and
-  login programs, and the service handlers), and Conary.
+  login programs, the base files, chrony and the service handlers), and Conary.
 - The disk image made from that root boots under QEMU and Lima and checks its
   own package count. Logins with a key and with a password, `sudo`, `su` and the
-  list of setuid programs are tested in the booted image.
+  list of setuid programs are tested in the booted image. It looks up host names
+  and sets its clock from the network.
 - Packages can add users, directories and systemd services. Updates and
   removals of a service are tested on a running system.
 - The repository server runs in a VM with PostgreSQL, gunicorn and nginx, over
@@ -79,15 +84,15 @@ What is missing:
   `repo.warrenlinux.org`, but no server answers there yet.
 - Packages are not signed.
 - There is no x86_64 build.
-- Most of the image is still Fedora's binaries. Its base files, such as the
-  release and time zone files, are the next to be replaced.
+- Most of the image is still Fedora's binaries, among them the kernel, systemd,
+  Python and RPM.
 - The packages built so far have no SELinux support. Eleven of them have it as a
   build option, which is off.
 
 ## Build it
 
-The build runs on an Apple silicon Mac. It needs Docker Desktop, QEMU and
-[Lima](https://lima-vm.io), and network access to the Fedora mirrors.
+The build runs on an Apple silicon Mac. It needs Docker (Colima is
+used here), QEMU and [Lima](https://lima-vm.io), and network access to the Fedora mirrors.
 
 Clone the four repositories next to each other:
 

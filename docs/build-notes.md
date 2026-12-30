@@ -4483,6 +4483,34 @@ check has a 14th check, `clock`: `chronyd` is enabled and active, `systemd-times
 not, and `chronyc tracking` answers. It waits up to 40 seconds for a time server and
 prints the state, but does not require one.
 
+**Name lookup.** The image had no `/etc/resolv.conf`, so no host name could be looked up
+and chrony found no time server. `systemd-resolved` 262.2 is now in `roots.txt`, a Fedora
+capsule like the rest of systemd. It takes the name servers from DHCP. The 15th login check,
+`name-lookup`, requires the service, its link in `/etc/resolv.conf` and a name server, and
+prints whether `pool.ntp.org` was found.
+
+The capsule was added without a new resolution of `roots.txt`, which would have brought in
+other Fedora updates. The rpm was put in `work/rpms` and `manifest.py write` made the new
+manifest, which differs from the old one by one line. The check of `closure.py` passes, and
+`commit-capsules.sh` built one capsule and skipped 223.
+
+**The mode of `directory-hash`.** `ca-certificates` installs
+`/etc/pki/ca-trust/extracted/pem/directory-hash` with mode 0755. `trust extract` makes it
+0555, and `conary verify` shows the difference. `root_checks.py` accepts it. The next build
+of ca-certificates should record 0555.
+
+**Results.** `group-bootstrap=fc45_a327328166ee` is on `localhost@bootstrap:fc45`.
+
+| Step | Result |
+|---|---|
+| group | 194 members: 133 capsules, 60 from source, conary |
+| install | all root checks pass, 195 troves |
+| QEMU | `OK troves=195`, 14 s to the selftest line, no failed unit |
+| Lima | 195 troves, no failed unit, the 15 login checks pass; `pool.ntp.org` found, clock synchronised |
+
+The console greets with "Welcome to Warren Linux". The kernel log names the keys of Fedora
+that are built into its kernel.
+
 ## Stage 3: packages built by the final toolchain (packages-stage3.txt)
 
 `STAGE=3 build-source.sh WORKDIR` builds the packages of `packages-stage3.txt`

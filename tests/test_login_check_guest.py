@@ -82,17 +82,27 @@ def test_only_an_answer_of_sshd_is_a_refusal(root, answer, ok):
                ANSWER=answer).strip() == ("yes" if ok else "no")
 
 
-# systemctl and chronyc of the guest: $ON names the units that run
-CLOCK_STUBS = """
+# systemctl of the guest: $ON names the units that run
+SYSTEMCTL = """
 systemctl() {
     case "$1 $2" in
     status*) ;;
     *) case " $ON " in *" $2 "*) echo active ;; *) echo inactive; return 3 ;; esac ;;
     esac
 }
+"""
+CLOCK_STUBS = SYSTEMCTL + """
 chronyc() { [ -n "$TRACKING" ] && echo "$TRACKING"; }
 clock
 """
+LOOKUP_STUBS = SYSTEMCTL + """
+resolvectl() { [ "$1" != dns ] || echo "$DNS"; }
+timeout() { [ -n "$FOUND" ]; }
+name_lookup
+"""
+RESOLVED = "systemd-resolved.service"
+STUB = "../run/systemd/resolve/stub-resolv.conf"
+SERVER = "Global:\nLink 2 (eth0): 192.168.5.1"
 
 
 @pytest.mark.parametrize("on, tracking, ok", [
@@ -108,3 +118,21 @@ def test_clock(tmp_path, on, tracking, ok):
               LOGS=str(tmp_path)).splitlines()[-1]
     assert out.startswith("CHECK %s clock: " % ("OK" if ok else "FAIL")), out
     assert not ok or tracking.split(": ")[1] in out
+
+
+@pytest.mark.parametrize("on, link, dns, found, ok", [
+    (RESOLVED, STUB, SERVER, "yes", True),
+    (RESOLVED, STUB, "Link 2 (eth0): fd00::1", "yes", True),
+    # the internet was not reached
+    (RESOLVED, STUB, SERVER, "", True),
+    ("", STUB, SERVER, "yes", False),
+    (RESOLVED, "/run/other", SERVER, "yes", False),
+    (RESOLVED, None, SERVER, "yes", False),
+    (RESOLVED, STUB, "Global:\nLink 2 (eth0):", "", False)])
+def test_name_lookup(root, on, link, dns, found, ok):
+    if link:
+        (root / "etc/resolv.conf").symlink_to(link)
+    out = run(root, LOOKUP_STUBS, ON=on, DNS=dns, FOUND=found,
+              LOGS=str(root)).splitlines()[-1]
+    assert out.startswith("CHECK %s name-lookup: " % ("OK" if ok else "FAIL")), out
+    assert not ok or ("pool.ntp.org %sfound" % ("" if found else "not ")) in out

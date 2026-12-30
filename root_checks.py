@@ -72,6 +72,9 @@ ACCEPTED = [
      "group dhcpcd (gid created in the root's /etc/group by the package's "
      "sysusers) is looked up in the host's group database when verify stats "
      "the file, so it reads as +<gid>; the directory is correct"),
+    ("/etc/pki/ca-trust/extracted/pem/directory-hash", ("Mod",),
+     "ca-certificates installs it empty with mode 0755; `trust extract`, run "
+     "by the tag handler, fills it and makes it 0555"),
 ]
 
 
