@@ -1,0 +1,123 @@
+# p11-kit, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: p11-kit-0.26.6.tar.xz from github.com/p11-glue/p11-kit, the version of
+# Fedora 45.  The SHA-256 below was computed from the download; it is the same
+# file as the one in Fedora's source package.  Conary's source actions have no
+# SHA-256 keyword, so the recipe checks the pinned hash itself, before the
+# tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none, as in Fedora.  Fedora splits off p11-kit-trust, the program
+# `trust` and the module that reads the certificates; here both are one package.
+# It has no link libnssckbi.so, by which Mozilla's NSS finds the module: nothing
+# here uses NSS.  The server and the client that lend keys to another machine
+# (Fedora's p11-kit-server) are left out, and the translations and the manual
+# pages, which need xsltproc, are not built.
+
+
+class P11Kit(CPackageRecipe):
+    name = 'p11-kit'
+    version = '0.26.6'
+    sha256 = '5fda95dc89964af32dbd8e01b139c166717cf96c4fee3d601bcd60bdb23d23c6'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'trust-extract-compat':
+            '3458acd6006d0c914174593f02c61b3d351bc2c8d6acf18f614dd8c2b11c3746',
+    }
+
+    file_origins = {'trust-extract-compat': 'Warren'}
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'meson:runtime',
+        'meson:data',
+        'ninja:runtime',
+        'pkgconf:runtime',
+        'libffi:lib',
+        'libffi:devel',
+        'libffi:devellib',
+        'libtasn1:runtime',
+        'libtasn1:lib',
+        'libtasn1:devel',
+        'libtasn1:devellib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'xz:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/p11-glue/p11-kit/releases/download/%(version)s/'
+                    'p11-kit-%(version)s.tar.xz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  p11-kit-%(version)s.tar.xz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xJf p11-kit-%(version)s.tar.xz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Run("CFLAGS='%(cflags)s' meson setup build --prefix=%(prefix)s "
+              '--libdir=%(libdir)s --sysconfdir=%(sysconfdir)s '
+              '--libexecdir=%(libexecdir)s --buildtype=plain '
+              '-Dlibffi=enabled -Dtrust_module=enabled '
+              '-Dtrust_paths=/etc/pki/ca-trust/source:'
+              '/usr/share/pki/ca-trust-source '
+              '-Dsystemd=disabled -Dgtk_doc=false -Dman=false -Dnls=false '
+              '-Dbash_completion=disabled -Dzsh_completion=disabled')
+        r.Run('ninja -v -j8 -C build')
+        r.Run('meson test -C build --print-errorlogs')
+        r.Run('DESTDIR=%(destdir)s meson install -C build --no-rebuild')
+        r.Install('trust-extract-compat', '%(libexecdir)s/p11-kit/', mode=0o755)
+        r.Remove('%(sysconfdir)s/pkcs11/pkcs11.conf.example')
+        r.Remove('%(libdir)s/pkcs11/p11-kit-client.so')
+        r.Remove('%(libexecdir)s/p11-kit/p11-kit-server')
+        # an administrator's modules
+        r.MakeDirs('%(sysconfdir)s/pkcs11/modules', mode=0o755)
+        r.ExcludeDirectories(exceptions='%(sysconfdir)s/pkcs11/modules')
+        # without its settings in :data the trust module is not found, and no
+        # certificate either
+        r.Requires('p11-kit:data', '%(bindir)s/trust')
+        # a link that programs open at run time, not one for the linker
+        r.ComponentSpec('lib', '%(libdir)s/p11-kit-proxy.so')
+        # required by the gnutls capsule
+        r.Provides('rpm: p11-kit-trust', '%(bindir)s/trust')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

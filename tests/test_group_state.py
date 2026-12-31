@@ -442,6 +442,8 @@ def test_the_tracked_list_leaves_development_files_out():
         "mpdecimal": ["mpdecimal"], "python3": ["python3", "python3-libs"],
         "python3-pycryptodomex": [
             "python3-pycryptodomex", "libtomcrypt", "libtommath"],
+        "libtasn1": ["libtasn1"], "libunistring": ["libunistring"],
+        "libidn2": ["libidn2"], "p11-kit": ["p11-kit", "p11-kit-trust"],
         "kmod": ["kmod", "kmod-libs"], **{n: [n] for n in TOOLS},
         "pam": ["pam", "pam-libs", "authselect", "authselect-libs"],
         "util-linux": ["util-linux", "util-linux-core", "libblkid", "libmount",

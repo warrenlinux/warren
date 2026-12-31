@@ -107,3 +107,10 @@ chrony
 mpdecimal
 python3
 python3-pycryptodomex
+#
+# The program and the module that read the root certificates, and the libraries
+# for names in other scripts.
+libtasn1
+libunistring
+libidn2
+p11-kit

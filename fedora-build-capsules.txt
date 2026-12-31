@@ -46,7 +46,6 @@ libfido2
 libfsverity
 libgcrypt
 libgpg-error
-libidn2
 libksba
 libnghttp2
 libnghttp3
@@ -55,9 +54,7 @@ libselinux
 libsepol
 libssh
 libssh-config
-libtasn1
 libtool-ltdl
-libunistring
 libusb1
 libverto
 libxml2
@@ -67,8 +64,6 @@ ngtcp2
 ngtcp2-crypto-ossl
 npth
 openldap
-p11-kit
-p11-kit-trust
 publicsuffix-list-dafsa
 python3-rpm
 rpm

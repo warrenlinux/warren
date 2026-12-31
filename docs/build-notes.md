@@ -4749,6 +4749,45 @@ A package built from source is not affected: RPM is not used for it.
 The test suite of Conary needs `cap_sys_chroot` on the interpreter (devenv/Dockerfile).
 Without it, `testLdconfig` and `testLdconfigConfD` fail.
 
+### Certificates and international names (2026-12-31)
+
+`libtasn1` 4.21.0, `libunistring` 1.1, `libidn2` 2.3.8 and `p11-kit` 0.26.6 are built
+from source. They replace the capsules libtasn1, libunistring, libidn2, p11-kit and
+p11-kit-trust. There are no patches. `p11-kit` holds the program `trust`, which writes
+the certificate files of `/etc/pki/ca-trust/extracted`, and the module that reads the
+certificates.
+
+- `trust` requires `p11-kit:data`. The settings of the trust module are in that
+  component, and without them `trust` finds no certificate.
+- `p11-kit` is built with `asn1Parser` from `libtasn1:runtime`.
+- `trust-extract-compat` is Warren's own script. It runs `update-ca-trust` for root.
+- The names `rpm: libtasn1` and `rpm: p11-kit-trust` are provided by hand for the gnutls
+  capsule, `rpm: libidn2.so.0` for systemd-resolved.
+- Left out of p11-kit: the server and the client that lend keys to another machine, the
+  link `libnssckbi.so` for Mozilla's NSS, the translations, the manual pages and the
+  shell completions. The capsules had the manual pages and the completions.
+
+| Package | Upstream tests in the build |
+|---|---|
+| libtasn1 | 40 passed |
+| libunistring | 544 passed, 38 skipped, most of them for other locales or Windows |
+| libidn2 | 15 passed |
+| p11-kit | 67 passed |
+
+The four libraries export the same symbols as Fedora's. `trust extract` writes the same
+files as Fedora's in every format and purpose that was compared, also with an added
+certificate and a blocked one. Java keystores hold their creation time and were compared
+with `SOURCE_DATE_EPOCH` set.
+
+| Published | Result |
+|---|---|
+| on `repo.warrenlinux.org@warren:1` | libtasn1 4.21.0-1-1, libunistring 1.1-1-1, libidn2 2.3.8-1-1, p11-kit 0.26.6-1-1 |
+| `fedora-build-capsules.txt` | five names shorter; chrony and p11-kit build without them, with 49 capsules in the build root |
+| `group-bootstrap=fc45_0e67c43020a5` | 180 members: 112 capsules, 67 from source, conary |
+| root | all checks pass |
+| image | 181 troves, boots in QEMU and Lima, no failed unit, 15 login checks |
+| update in a copy of the installed root | tried with the trial builds of the four packages before they were published; the rollback restores the same files, a second update works |
+
 ### What the switched-off options remove (for the user, before US-002)
 
 | Package | No longer there | Who notices |

@@ -12,7 +12,7 @@ import build_order  # noqa: E402
 import root_checks  # noqa: E402
 from build_order import SurveyError  # noqa: E402
 
-# section 6.2 of the PRD: the 61 source packages of the core image
+# section 6.2 of the PRD, the core image, and what milestone 5 has added
 CORE = set("""
 glibc gcc gmp mpfr zlib-ng
 xz bzip2 zstd lz4 ncurses readline libxcrypt attr acl libcap libcap-ng pcre2
@@ -23,6 +23,7 @@ shadow-utils pam sudo openssh procps-ng psmisc iproute kmod hostname
 setup filesystem fedora-release fedora-repos chkconfig tzdata ca-certificates
 redhat-systemd-presets crypto-policies authselect
 mpdecimal python3.15 python-pycryptodomex
+libtasn1 libunistring libidn2 p11-kit
 """.split())
 
 
@@ -118,7 +119,7 @@ def test_missing_lists_what_no_recipe_builds():
         ("c", "write"), ("k", "fc45-devel")]
 
 
-def test_the_file_has_the_64_core_packages(real):
+def test_the_file_has_the_core_packages(real):
     assert root_checks.replaced_sources(real) == CORE
 
 

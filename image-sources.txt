@@ -70,6 +70,10 @@ mpdecimal       lib                             mpdecimal
 python3         runtime,lib,python              python3 python3-libs
 # has its own copy of what it uses of libtomcrypt
 python3-pycryptodomex  python                   python3-pycryptodomex libtomcrypt libtommath
+libtasn1        lib                             libtasn1
+libunistring    lib                             libunistring
+libidn2         lib                             libidn2
+p11-kit         runtime,lib,data                p11-kit p11-kit-trust
 # sets the clock from the network; no Fedora package did that before
 chrony          runtime,lib,config,data         -
 # creates the users of our packages and applies the presets of their units

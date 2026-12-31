@@ -366,6 +366,27 @@ PINNED = {
         "https://github.com/Legrandin/pycryptodome/archive/v3.24.2x/pycryptodomex-3.24.2.tar.gz",
         ["python3:devel", "python3:devellib", "gmp:lib", "tar:runtime"],
         "python3 -m Cryptodome.SelfTest", [BP]),
+    "libtasn1": ("4.21.0",
+        "1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87",
+        "https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz",
+        ["make:runtime", "tar:runtime"],
+        "make -j8 check", [BP]),
+    "libunistring": ("1.1",
+        "827c1eb9cb6e7c738b171745dac0888aa58c5924df2e59239318383de0729b98",
+        "https://ftp.gnu.org/gnu/libunistring/libunistring-1.1.tar.xz",
+        ["make:runtime", "tar:runtime", "xz:runtime"],
+        "make -j8 check", [BP]),
+    "libidn2": ("2.3.8",
+        "f557911bf6171621e1f72ff35f5b1825bb35b52ed45325dcdee931e5d3c0787a",
+        "https://ftp.gnu.org/gnu/libidn/libidn2-2.3.8.tar.gz",
+        ["make:runtime", "tar:runtime"] + dev("libunistring"),
+        "make -j8 check", [BP]),
+    "p11-kit": ("0.26.6",
+        "5fda95dc89964af32dbd8e01b139c166717cf96c4fee3d601bcd60bdb23d23c6",
+        "https://github.com/p11-glue/p11-kit/releases/download/0.26.6/p11-kit-0.26.6.tar.xz",
+        ["meson:runtime", "meson:data", "ninja:runtime", "pkgconf:runtime", "tar:runtime", "xz:runtime",
+         "libtasn1:runtime"] + dev("libffi", "libtasn1"),
+        "meson test -C build", [BP, "trust-extract-compat"]),
     # tests/test_chrony_recipe.py has the rest
     "chrony": ("4.9",
         "4924c6f530105bcd5b9e9e33c48a2ae1bfd889222c8480bc41601110efc864d0",
@@ -386,6 +407,8 @@ TOOLS = ["bash", "grep", "gawk", "diffutils", "gzip", "cpio", "hostname",
 LOGIN = ["pam", "util-linux", "e2fsprogs", "shadow-utils", "sudo", "openssh"]
 # Python and what Conary needs of it
 PYTHON = ["mpdecimal", "python3", "python3-pycryptodomex"]
+# certificates, and names in other scripts
+TRUST = ["libtasn1", "libunistring", "libidn2", "p11-kit"]
 # can be built with SELinux, and are not
 SELINUX = ["psmisc", "sed", "findutils", "coreutils", "iproute",
            "procps-ng"] + [n for n in LOGIN if n != "e2fsprogs"]
@@ -408,6 +431,8 @@ RPM_NAMES["pam"].append("libpam.so.0[64bit]")
 RPM_NAMES["util-linux"] += ["util-linux-core"] + [
     "lib%s.so.1[64bit]" % n for n in ("blkid", "fdisk", "mount")]
 RPM_NAMES["openssh"] = ["openssh-server"]
+RPM_NAMES.update({"libtasn1": ["libtasn1"], "libidn2": ["libidn2.so.0[64bit]"],
+                  "p11-kit": ["p11-kit-trust"]})
 RPM_NAMES["python3"] = ["python[abi]", "python[abi]-3.15"]
 # built in stage 1 too, from the same recipe (tests/test_stage1_recipes.py)
 STAGE1_TOO = ["tcl", "expect", "dejagnu", "bison"]
@@ -483,6 +508,7 @@ INSTEAD_OF_MAKE = {
     "hostname": ("make CFLAGS=", "DESTDIR="),
     "iproute": ("make -j8 V=1", "DESTDIR="),
     "pam": ("ninja -v -j8 -C build", "DESTDIR="),
+    "p11-kit": ("ninja -v -j8 -C build", "DESTDIR="),
     "util-linux": ("make -j8", "MakeInstall"),
     "e2fsprogs": ("make -j8 V=1", "DESTDIR="),
     "shadow-utils": ("make -j8", "MakeInstall"),
@@ -517,10 +543,10 @@ def test_the_build_tools_go_to_the_build_only_label():
         ("cmake", "repo.warrenlinux.org@warren:1-devel"),
         ("json-c", "repo.warrenlinux.org@warren:1")] + [
         (n, "repo.warrenlinux.org@warren:1")
-        for n in BASE[:3] + TOOLS + LOGIN + BASE[3:] + ["chrony"] + PYTHON]
+        for n in BASE[:3] + TOOLS + LOGIN + BASE[3:] + ["chrony"] + PYTHON + TRUST]
 
 
-@pytest.mark.parametrize("name", LIBRARIES + TOOLS + LOGIN + PYTHON)
+@pytest.mark.parametrize("name", LIBRARIES + TOOLS + LOGIN + PYTHON + TRUST)
 def test_the_packages_provide_the_rpm_names_the_image_needs(name):
     _, _, calls = recorded_setup(load_recipe(name))
     given = [a[0] for n, a, _ in calls if n == "Provides"]
@@ -530,13 +556,13 @@ def test_the_packages_provide_the_rpm_names_the_image_needs(name):
     assert ("file: /bin/sh" in given) == (name == "bash")
 
 
-@pytest.mark.parametrize("name", LIBRARIES)
+@pytest.mark.parametrize("name", LIBRARIES + TRUST)
 def test_the_libraries_install_no_static_library(name):
     text = load_recipe(name)
     assert ("--disable-static" in text) == (
         name not in ("bzip2", "zstd", "lz4", "keyutils", "ncurses",
                  "libcap", "libeconf", "elfutils", "openssl",
-                 "json-c"))
+                 "json-c", "p11-kit"))
     assert ("--without-normal" in text) == (name == "ncurses")
     assert "install-static" not in text and "NO_ARLIB=0" not in text
 
@@ -1328,3 +1354,36 @@ def test_what_is_not_run_of_python_is_a_short_list():
     assert len(lines) == 30
     assert [l[0] for l in lines if l[0].startswith("ignore ")] == [
         "ignore test_manual_unwind_finds_expected_frames"]
+
+
+def test_trust_reads_the_directories_that_ca_certificates_fills():
+    _, macros, calls = recorded_setup(load_recipe("p11-kit"))
+    setup = next(a[0] for n, a, _ in calls if n == "Run" and "meson setup" in a[0])
+    assert ("-Dtrust_paths=/etc/pki/ca-trust/source:"
+            "/usr/share/pki/ca-trust-source ") in setup
+    assert "-Dtrust_module=enabled" in setup
+    # without :data the module is not found and no certificate is written
+    assert ("Requires", ("p11-kit:data", "%(bindir)s/trust"), {}) in calls
+
+
+def test_the_server_that_lends_keys_is_not_packaged():
+    _, _, calls = recorded_setup(load_recipe("p11-kit"))
+    removed = {a[0] for n, a, _ in calls if n == "Remove"}
+    assert {"%(libdir)s/pkcs11/p11-kit-client.so",
+            "%(libexecdir)s/p11-kit/p11-kit-server"} <= removed
+
+
+@pytest.mark.parametrize("uid, args, rc, out", [
+    (0, [], 0, "written"), (0, ["x"], 2, "usage"), (1000, [], 2, "only root")])
+def test_a_changed_anchor_writes_the_certificate_files(tmp_path, uid, args, rc, out):
+    with open(os.path.join(HERE, "recipes", "p11-kit", "trust-extract-compat")) as f:
+        text = f.read()
+    update = tmp_path / "update-ca-trust"
+    update.write_text("#!/bin/sh\necho written\n")
+    update.chmod(0o755)
+    # UID is read-only in bash
+    text = text.replace("/usr/bin/update-ca-trust", str(update)).replace(
+        "$UID", str(uid))
+    p = subprocess.run(["bash", "-c", text, "trust-extract-compat", *args],
+                       capture_output=True, text=True)
+    assert p.returncode == rc and out in p.stdout + p.stderr

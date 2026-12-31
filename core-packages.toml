@@ -485,7 +485,7 @@ source = "https://github.com/fedora-sysv/chkconfig/archive/1.33/chkconfig-1.33.t
 license = "GPL-2.0-only"
 options = "make alternatives"
 patches = "check: identical alternatives"
-note = "build the alternatives program only: install scripts of the netcat and p11-kit-trust capsules call it"
+note = "build the alternatives program only: the install script of the netcat capsule calls it"
 
 [package.tzdata]
 group = "warren"
@@ -720,7 +720,6 @@ patches = "see the recipe"
 
 [package.libtasn1]
 group = "library"
-planned = true
 version = "4.21.0"
 source = "https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz"
 license = "GPL-3.0-or-later AND LGPL-2.1-or-later"
@@ -729,7 +728,6 @@ patches = "not needed: rpath"
 
 [package.libunistring]
 group = "library"
-planned = true
 version = "1.1"
 source = "https://ftp.gnu.org/gnu/libunistring/libunistring-1.1.tar.xz"
 license = "GPL-2.0-or-later OR LGPL-3.0-or-later"
@@ -737,7 +735,6 @@ patches = "none"
 
 [package.libidn2]
 group = "library"
-planned = true
 version = "2.3.8"
 source = "https://ftp.gnu.org/gnu/libidn/libidn2-2.3.8.tar.gz"
 license = "(GPL-2.0-or-later OR LGPL-3.0-or-later) AND GPL-3.0-or-later"
@@ -747,7 +744,6 @@ patches = "none"
 
 [package.p11-kit]
 group = "library"
-planned = true
 version = "0.26.6"
 source = "https://github.com/p11-glue/p11-kit/releases/download/0.26.6/p11-kit-0.26.6.tar.xz"
 license = "BSD-3-Clause"

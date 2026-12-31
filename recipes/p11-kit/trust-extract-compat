@@ -1,0 +1,15 @@
+#!/usr/bin/bash
+# `trust extract-compat`, which `trust anchor` also runs after a change: write
+# the certificate files that programs read.  update-ca-trust is of the package
+# ca-certificates.
+set -euo pipefail
+
+if [ $# -ne 0 ]; then
+    echo "usage: trust extract-compat" >&2
+    exit 2
+fi
+if [ "$UID" != 0 ]; then
+    echo "trust: only root can write the certificate files" >&2
+    exit 2
+fi
+exec /usr/bin/update-ca-trust
