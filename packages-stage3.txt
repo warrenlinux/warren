@@ -114,3 +114,29 @@ libtasn1
 libunistring
 libidn2
 p11-kit
+#
+# What builds and tests Python modules.  flit-core and installer come first, and
+# pytest after what it needs.
+python3-flit-core devel
+python3-installer devel
+python3-setuptools devel
+python3-packaging devel
+python3-pygments devel
+python3-cython devel
+python3-pluggy devel
+python3-iniconfig devel
+python3-pytest devel
+#
+# The Python modules that cloud-init uses, and theirs.
+libyaml
+python3-pyyaml
+python3-charset-normalizer
+python3-configobj
+python3-idna
+python3-markupsafe
+python3-jinja2
+python3-jsonpointer
+python3-jsonpatch
+python3-oauthlib
+python3-urllib3
+python3-requests

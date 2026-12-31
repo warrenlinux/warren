@@ -74,6 +74,18 @@ libtasn1        lib                             libtasn1
 libunistring    lib                             libunistring
 libidn2         lib                             libidn2
 p11-kit         runtime,lib,data                p11-kit p11-kit-trust
+libyaml                lib                      libyaml
+python3-pyyaml         python                   python3-pyyaml
+python3-charset-normalizer runtime,python           python3-charset-normalizer
+python3-configobj      python                   python3-configobj
+python3-idna           runtime,python           python3-idna
+python3-markupsafe     python                   python3-markupsafe
+python3-jinja2         python                   python3-jinja2
+python3-jsonpointer    runtime,python           python3-jsonpointer
+python3-jsonpatch      runtime,python           python3-jsonpatch
+python3-oauthlib       python                   python3-oauthlib
+python3-urllib3        python                   python3-urllib3
+python3-requests       python                   python3-requests
 # sets the clock from the network; no Fedora package did that before
 chrony          runtime,lib,config,data         -
 # creates the users of our packages and applies the presets of their units

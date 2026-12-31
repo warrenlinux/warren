@@ -12,6 +12,7 @@ import capsules
 import group_state
 import manifest
 from test_base_files_recipes import BASE
+from test_stage3_recipes import MODULES
 
 LABEL = "localhost@bootstrap:fc45"
 SHA = "0" * 64
@@ -444,6 +445,7 @@ def test_the_tracked_list_leaves_development_files_out():
             "python3-pycryptodomex", "libtomcrypt", "libtommath"],
         "libtasn1": ["libtasn1"], "libunistring": ["libunistring"],
         "libidn2": ["libidn2"], "p11-kit": ["p11-kit", "p11-kit-trust"],
+        **{n: [n] for n in MODULES},
         "kmod": ["kmod", "kmod-libs"], **{n: [n] for n in TOOLS},
         "pam": ["pam", "pam-libs", "authselect", "authselect-libs"],
         "util-linux": ["util-linux", "util-linux-core", "libblkid", "libmount",
@@ -463,7 +465,7 @@ def test_the_tracked_list_leaves_development_files_out():
     assert "binsh" in listed["bash"][0]
     for name, (comps, _) in listed.items():
         assert ("runtime" if name in TOOLS + BASE + ["coreutils", "kmod"]
-                else "python" if name == "python3-pycryptodomex"
+                else "python" if name.startswith("python3-")
                 else "lib") in comps
         assert not {"devel", "devellib", "debuginfo"} & set(comps)
     # the settings, PAM's files among them, are in :config

@@ -1,0 +1,86 @@
+# flit_core, which builds wheels of plain Python,, built from the upstream source archive.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: flit_core-3.12.0.tar.gz from PyPI,
+# the version of Fedora 45.  The SHA-256 below was computed from the
+# download; it is the same file as the one in Fedora's
+# source package.
+# Conary's source actions have no SHA-256 keyword, so the recipe checks the
+# pinned hash itself, before the archive is extracted; a mismatch fails the cook.
+# check-no-binaries.py then fails on any file that was compiled elsewhere.
+#
+# Patches: none, as in Fedora.
+#
+# Its test suite needs pytest, which is built after it and with it.
+# It builds itself: that is what is tried here.
+
+
+class Python3FlitCore(CPackageRecipe):
+    name = 'python3-flit-core'
+    version = '3.12.0'
+    sha256 = '18f63100d6f94385c6ed57a72073443e1a71a4acb4339491615d0f16d6ff01b2'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-no-binaries.py':
+            'c9dcfb81f2eabdcdb09fdb53bfda2b1991ca04b84d1efefec0dfead8a951efd9',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        r.macros.site = '%(prefix)s/lib/python3.15/site-packages'
+        # the archive is not extracted by addSource
+        r.addSource('https://files.pythonhosted.org/packages/source/f/flit_core/'
+                    'flit_core-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  flit_core-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('mkdir src && tar -xzf flit_core-%(version)s.tar.gz -C src --strip-components=1')
+        r.Run('python3 -I check-no-binaries.py src')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Run('cd src && mkdir dist && python3 -c '
+              '"from flit_core import buildapi as b; b.build_wheel(\'dist\')"')
+        # a wheel is a zip file of what goes to site-packages; the program that
+        # installs wheels is built with this package
+        r.Run('S=%(destdir)s%(site)s && mkdir -p $S && '
+              'python3 -m zipfile -e src/dist/*.whl $S && '
+              'python3 -m compileall -q -s %(destdir)s $S')

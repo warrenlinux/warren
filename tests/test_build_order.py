@@ -24,6 +24,9 @@ setup filesystem fedora-release fedora-repos chkconfig tzdata ca-certificates
 redhat-systemd-presets crypto-policies authselect
 mpdecimal python3.15 python-pycryptodomex
 libtasn1 libunistring libidn2 p11-kit
+libyaml PyYAML python-charset-normalizer python-configobj python-idna
+python-markupsafe python-jinja2 python-jsonpointer python-jsonpatch
+python-oauthlib python-urllib3 python-requests
 """.split())
 
 

@@ -1,0 +1,27 @@
+The root certificates are those of ca-certificates.  The module certifi, which
+has a list of its own, is not packaged.
+
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -19,7 +19,6 @@
+     "charset_normalizer>=2,<4",
+     "idna>=2.5,<4",
+     "urllib3>=1.26,<3",
+-    "certifi>=2023.5.7"
+ ]
+ dynamic = ["version"]
+ 
+--- a/src/requests/certs.py
++++ b/src/requests/certs.py
+@@ -12,7 +12,10 @@
+ packaged CA bundle.
+ """
+ 
+-from certifi import where
++
++def where():
++    """Return the path of the certificates that ca-certificates installs."""
++    return "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem"
+ 
+ if __name__ == "__main__":
+     print(where())

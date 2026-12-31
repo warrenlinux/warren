@@ -1,0 +1,10 @@
+# Tests of upstream that do not run here: a file or one test, a tab, and what it
+# needs that is not packaged.
+test/with_dummyserver	trustme and hypercorn
+test/contrib/emscripten	a browser
+test/contrib/test_pyopenssl.py	pyOpenSSL and trustme
+test/contrib/test_socks.py	PySocks
+test/test_compatibility.py::TestInitialization::test_h2_version_check	h2
+test/test_connectionpool.py	trustme and hypercorn
+test/test_http2_connection.py	h2
+test/test_ssltransport.py	trustme and hypercorn

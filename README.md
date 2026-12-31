@@ -48,13 +48,13 @@ Warren is a proof of concept. There is nothing to download or install yet.
 What works, on aarch64:
 
 - Conary and rMake, its build service, run on Python 3.
-- 88 packages are built from source with rMake, each in a clean chroot. They
-  are the toolchain (gcc, glibc, binutils and the libraries gcc needs), 17
-  build tools such as perl, make, cmake and meson, 29 base libraries such as
+- 109 packages are built from source with rMake, each in a clean chroot. They
+  are the toolchain (gcc, glibc, binutils and the libraries gcc needs), 26
+  build tools such as perl, make, cmake and pytest, 30 base libraries such as
   xz, zstd, sqlite and OpenSSL, the shell and 13 core tools such as coreutils,
   grep and sed, the disk and login programs (PAM, util-linux, e2fsprogs,
-  shadow-utils, sudo and OpenSSH), Python with two libraries, seven packages of
-  base files, p11-kit, which reads the root certificates, and zlib-ng-compat,
+  shadow-utils, sudo and OpenSSH), Python with two libraries, the 11
+  Python modules that cloud-init uses, seven packages of base files, p11-kit, which reads the root certificates, and zlib-ng-compat,
   chrony and Warren's own service handlers.
 - The base files are Warren's own: the release file, the system users, the
   directory tree, the service presets, the time zones, the root certificates and
@@ -64,10 +64,10 @@ What works, on aarch64:
   built by an earlier Warren compiler. Upstream's test suites run during the
   build. The results and the tests that do not run are in
   [docs/build-notes.md](docs/build-notes.md).
-- `group-bootstrap` installs a complete system into an empty root: 112 Fedora 45
-  RPMs, wrapped as Conary packages ("capsules"), 67 of our own packages (glibc,
+- `group-bootstrap` installs a complete system into an empty root: 100 Fedora 45
+  RPMs, wrapped as Conary packages ("capsules"), 79 of our own packages (glibc,
   the gcc libraries, base libraries, the shell, the core tools, the disk and
-  login programs, Python, p11-kit, the base files, chrony and the service
+  login programs, Python and its modules, p11-kit, the base files, chrony and the service
   handlers), and Conary.
 - The disk image made from that root boots under QEMU and Lima and checks its
   own package count. Logins with a key and with a password, `sudo`, `su` and the

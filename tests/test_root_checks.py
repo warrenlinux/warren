@@ -154,7 +154,7 @@ def test_the_core_packages_that_the_image_has_from_warren():
     with open(os.path.join(os.path.dirname(rc.__file__), "core-packages.toml"),
               "rb") as fh:
         names = rc.replaced_sources(rc.tomllib.load(fh))
-    assert len(names) == 68
+    assert len(names) == 80
     assert {"glibc", "authselect", "tzdata", "openssh"} <= names
     assert "pkgconf" not in names
 

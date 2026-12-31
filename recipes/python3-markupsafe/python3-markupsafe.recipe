@@ -1,0 +1,101 @@
+# MarkupSafe, built from the upstream source archive.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: markupsafe-3.0.2.tar.gz from github.com/pallets/markupsafe,
+# the version of Fedora 45.  The SHA-256 below was computed from the
+# download; it is the same file as the one in Fedora's
+# source package.
+# Conary's source actions have no SHA-256 keyword, so the recipe checks the
+# pinned hash itself, before the archive is extracted; a mismatch fails the cook.
+# check-no-binaries.py then fails on any file that was compiled elsewhere.
+#
+# Patches: none, as in Fedora.
+
+
+class Python3Markupsafe(CPackageRecipe):
+    name = 'python3-markupsafe'
+    version = '3.0.2'
+    sha256 = 'cd182103704bfafefce25369fd27f14a5f578f078b7f3ddd1ce2cb940b86403a'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'check-no-binaries.py':
+            'c9dcfb81f2eabdcdb09fdb53bfda2b1991ca04b84d1efefec0dfead8a951efd9',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'python3-pytest:python',
+        'python3-pluggy:python',
+        'python3-iniconfig:python',
+        'python3-packaging:python',
+        'python3-pygments:python',
+        'python3:devel',
+        'python3:devellib',
+        'python3-setuptools:python',
+        'python3-installer:python',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        r.macros.site = '%(libdir)s/python3.15/site-packages'
+        # the archive is not extracted by addSource
+        r.addSource('https://github.com/pallets/markupsafe/archive/%(version)s/'
+                    'markupsafe-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  markupsafe-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('mkdir src && tar -xzf markupsafe-%(version)s.tar.gz -C src --strip-components=1')
+        r.Run('python3 -I check-no-binaries.py src')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Run('cd src && mkdir dist && '
+              'CFLAGS="%(cflags)s" python3 -c '
+              '"from setuptools import build_meta as b; b.build_wheel(\'dist\')"')
+        r.Run('cd src && export PYTHONPATH=$(echo $PWD/build/lib.*) && '
+              'python3 -c "import markupsafe._speedups" && python3 -m pytest -q')
+        r.Run('python3 -m installer --destdir=%(destdir)s --prefix=%(prefix)s '
+              '--no-compile-bytecode src/dist/*.whl && '
+              'python3 -m compileall -q -s %(destdir)s %(destdir)s%(site)s')
+        r.Remove('%(site)s/markupsafe/_speedups.c')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

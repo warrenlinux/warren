@@ -15,6 +15,9 @@ from recipe_ast import (TOOLCHAIN, attr, checksum_before_extraction, class_of,
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GNU = "https://ftp.gnu.org/gnu/"
+NOBIN = "check-no-binaries.py"
+PYTEST = ["python3-%s:python" % n for n in (
+    "pytest", "pluggy", "iniconfig", "packaging", "pygments")]
 BP = "check-branch-protection.sh"
 ZLIB = ["zlib-ng-compat:devel", "zlib-ng-compat:devellib",
         "zlib-ng-compat:lib"]
@@ -387,6 +390,111 @@ PINNED = {
         ["meson:runtime", "meson:data", "ninja:runtime", "pkgconf:runtime", "tar:runtime", "xz:runtime",
          "libtasn1:runtime"] + dev("libffi", "libtasn1"),
         "meson test -C build", [BP, "trust-extract-compat"]),
+    "libyaml": ("0.2.5",
+        "c642ae9b75fee120b2d96c712538bd2cf283228d2337df2cf2988e3c02678ef4",
+        "https://github.com/yaml/libyaml/releases/download/0.2.5/yaml-0.2.5.tar.gz",
+        ["make:runtime", "tar:runtime"],
+        "make -C src check", [BP, NOBIN]),
+    "python3-flit-core": ("3.12.0",
+        "18f63100d6f94385c6ed57a72073443e1a71a4acb4339491615d0f16d6ff01b2",
+        "https://files.pythonhosted.org/packages/source/f/flit_core/flit_core-3.12.0.tar.gz",
+        ["tar:runtime"],
+        None, [NOBIN]),
+    "python3-installer": ("1.0.1",
+        "052c7fc3721d54c696e2dea019be67539d7b144e924f559f54beb3121831c364",
+        "https://files.pythonhosted.org/packages/source/i/installer/installer-1.0.1.tar.gz",
+        ["python3-flit-core:python", "tar:runtime"],
+        None, [NOBIN]),
+    "python3-setuptools": ("83.0.0",
+        "025bccbbf0fa05b6192bc64ae1e7b16e001fd6d6d4d5de03c97b1c1ade523bef",
+        "https://files.pythonhosted.org/packages/source/s/setuptools/setuptools-83.0.0.tar.gz",
+        ["python3-installer:python", "tar:runtime"],
+        None, [NOBIN]),
+    "python3-packaging": ("26.2",
+        "ff452ff5a3e828ce110190feff1178bb1f2ea2281fa2075aadb987c2fb221661",
+        "https://files.pythonhosted.org/packages/source/p/packaging/packaging-26.2.tar.gz",
+        ["python3-flit-core:python", "python3-installer:python", "tar:runtime"],
+        None, [NOBIN]),
+    "python3-pygments": ("2.20.0",
+        "6757cd03768053ff99f3039c1a36d6c0aa0b263438fcab17520b30a303a82b5f",
+        "https://files.pythonhosted.org/packages/source/p/pygments/pygments-2.20.0.tar.gz",
+        ["python3-flit-core:python", "python3-installer:python", "tar:runtime"],
+        None, [NOBIN]),
+    "python3-cython": ("3.2.8",
+        "46ff1a7cd4cd6e92ff13682e0bff603d84c4c8ec3c1c57eefe2120852901ac41",
+        "https://github.com/cython/cython/archive/3.2.8/Cython-3.2.8.tar.gz",
+        ["make:runtime", "python3:devel", "python3:devellib", "python3-setuptools:python", "python3-installer:python", "tar:runtime"],
+        "runtests.py --no-pyregr", [NOBIN]),
+    "python3-pluggy": ("1.6.0",
+        "7dcc130b76258d33b90f61b658791dede3486c3e6bfb003ee5c9bfb396dd22f3",
+        "https://files.pythonhosted.org/packages/source/p/pluggy/pluggy-1.6.0.tar.gz",
+        ["python3-setuptools:python", "python3-installer:python", "tar:runtime"],
+        None, [NOBIN, "set-version.py"]),
+    "python3-iniconfig": ("2.3.0",
+        "b485a7f6c060b2e758b6e58fd1bf7349a6f99954110ca61ceb59af25cf4ff458",
+        "https://github.com/pytest-dev/iniconfig/archive/v2.3.0/iniconfig-2.3.0.tar.gz",
+        ["python3-setuptools:python", "python3-installer:python", "tar:runtime"],
+        None, [NOBIN, "set-version.py"]),
+    "python3-pytest": ("9.1.1",
+        "1088fbde8f2b49d95a549a195707afa7a76a3ce9bcadc26b6d71f0ffda5fe313",
+        "https://files.pythonhosted.org/packages/source/p/pytest/pytest-9.1.1.tar.gz",
+        ["python3-pluggy:python", "python3-iniconfig:python", "python3-packaging:python", "python3-pygments:python", "python3-setuptools:python", "python3-installer:python", "tar:runtime"],
+        "python3 -m pytest -q --collect-only", [NOBIN, "set-version.py"]),
+    "python3-pyyaml": ("6.0.3",
+        "c7b45011e052458ae79015d5eea3046c37d099023d4b253dde26ee1c29ea2f36",
+        "https://github.com/yaml/pyyaml/archive/6.0.3.tar.gz",
+        ["python3:devel", "python3:devellib", "python3-cython:python", "python3-setuptools:python", "python3-installer:python", "tar:runtime"] + PYTEST + dev("libyaml"),
+        "python3 -m pytest -q", [BP, NOBIN]),
+    "python3-charset-normalizer": ("3.4.9",
+        "5b7bcc5c09e1e8c1ba0173bbb829385bde1dc8e2f8f47230a690f27882b755d2",
+        "https://github.com/ousret/charset_normalizer/archive/refs/tags/3.4.9.tar.gz",
+        ["python3-setuptools:python", "python3-installer:python", "tar:runtime"] + PYTEST,
+        "python3 -m pytest -q", [NOBIN]),
+    "python3-configobj": ("5.0.9",
+        "03c881bbf23aa07bccf1b837005975993c4ab4427ba57f959afdd9d1a2386848",
+        "https://files.pythonhosted.org/packages/source/c/configobj/configobj-5.0.9.tar.gz",
+        ["python3-setuptools:python", "python3-installer:python", "tar:runtime"] + PYTEST,
+        "python3 -m pytest -q", [NOBIN]),
+    "python3-idna": ("3.18",
+        "ffb385a7e039654cef1ab9ef32c6fafe283c0c0467bba1d9029738ce4a14a848",
+        "https://files.pythonhosted.org/packages/source/i/idna/idna-3.18.tar.gz",
+        ["python3-flit-core:python", "python3-installer:python", "tar:runtime"] + PYTEST,
+        "python3 -m pytest -q", [NOBIN]),
+    "python3-markupsafe": ("3.0.2",
+        "cd182103704bfafefce25369fd27f14a5f578f078b7f3ddd1ce2cb940b86403a",
+        "https://github.com/pallets/markupsafe/archive/3.0.2/markupsafe-3.0.2.tar.gz",
+        ["python3:devel", "python3:devellib", "python3-setuptools:python", "python3-installer:python", "tar:runtime"] + PYTEST,
+        "python3 -m pytest -q", [BP, NOBIN]),
+    "python3-jinja2": ("3.1.6",
+        "0137fb05990d35f1275a587e9aee6d56da821fc83491a0fb838183be43f66d6d",
+        "https://files.pythonhosted.org/packages/source/j/jinja2/jinja2-3.1.6.tar.gz",
+        ["python3-markupsafe:python", "python3-flit-core:python", "python3-installer:python", "tar:runtime"] + PYTEST,
+        "python3 -m pytest -q", [NOBIN]),
+    "python3-jsonpointer": ("2.4",
+        "585cee82b70211fa9e6043b7bb89db6e1aa49524340dde8ad6b63206ea689d88",
+        "https://files.pythonhosted.org/packages/source/j/jsonpointer/jsonpointer-2.4.tar.gz",
+        ["python3-setuptools:python", "python3-installer:python", "tar:runtime"],
+        "python3 -m unittest", [NOBIN]),
+    "python3-jsonpatch": ("1.33",
+        "9fcd4009c41e6d12348b4a0ff2563ba56a2923a7dfee731d004e212e1ee5030c",
+        "https://files.pythonhosted.org/packages/source/j/jsonpatch/jsonpatch-1.33.tar.gz",
+        ["python3-jsonpointer:python", "python3-setuptools:python", "python3-installer:python", "tar:runtime"],
+        "python3 -m unittest", [NOBIN]),
+    "python3-oauthlib": ("4.0.1",
+        "3d73febdb6faa00f277c81fb04be7b7586fb96fc3b7f0b9c772dada69a25ede7",
+        "https://files.pythonhosted.org/packages/source/o/oauthlib/oauthlib-4.0.1.tar.gz",
+        ["python3-setuptools:python", "python3-installer:python", "tar:runtime"] + PYTEST,
+        "python3 -m pytest -q", [NOBIN, "not-run.txt"]),
+    "python3-urllib3": ("2.8.1",
+        "14bcd4fa5d72e274be5a4734f11df59b9d993e34ae7495b3d190f75fbb118cbe",
+        "https://github.com/urllib3/urllib3/archive/2.8.1/urllib3-2.8.1.tar.gz",
+        ["python3-idna:python", "python3-flit-core:python", "python3-installer:python", "tar:runtime"] + PYTEST,
+        "python3 -m pytest -q", [NOBIN, "not-run.txt", "set-version.py"]),
+    "python3-requests": ("2.34.2",
+        "d3c132d905099fa3468bb5cb273c2bdf5a7a92dce987c93b198820b3a7b57228",
+        "https://github.com/requests/requests/archive/v2.34.2/requests-v2.34.2.tar.gz",
+        ["patch:runtime", "openssl:runtime", "ca-certificates:runtime", "python3-charset-normalizer:python", "python3-idna:python", "python3-urllib3:python", "python3-setuptools:python", "python3-installer:python", "tar:runtime"] + PYTEST,
+        "python3 -m pytest -q", [NOBIN, "check-tls.py", "system-certs.patch", "without_httpbin.py"]),
     # tests/test_chrony_recipe.py has the rest
     "chrony": ("4.9",
         "4924c6f530105bcd5b9e9e33c48a2ae1bfd889222c8480bc41601110efc864d0",
@@ -409,6 +517,15 @@ LOGIN = ["pam", "util-linux", "e2fsprogs", "shadow-utils", "sudo", "openssh"]
 PYTHON = ["mpdecimal", "python3", "python3-pycryptodomex"]
 # certificates, and names in other scripts
 TRUST = ["libtasn1", "libunistring", "libidn2", "p11-kit"]
+# what builds and tests Python modules; seven are built before pytest is there,
+# and their tests ran once with it (docs/build-notes.md)
+PYTHON_TOOLS = ["python3-" + n for n in (
+    "flit-core", "installer", "setuptools", "packaging", "pygments", "cython",
+    "pluggy", "iniconfig", "pytest")]
+# what cloud-init uses
+MODULES = ["libyaml"] + ["python3-" + n for n in (
+    "pyyaml", "charset-normalizer", "configobj", "idna", "markupsafe", "jinja2",
+    "jsonpointer", "jsonpatch", "oauthlib", "urllib3", "requests")]
 # can be built with SELinux, and are not
 SELINUX = ["psmisc", "sed", "findutils", "coreutils", "iproute",
            "procps-ng"] + [n for n in LOGIN if n != "e2fsprogs"]
@@ -433,6 +550,8 @@ RPM_NAMES["util-linux"] += ["util-linux-core"] + [
 RPM_NAMES["openssh"] = ["openssh-server"]
 RPM_NAMES.update({"libtasn1": ["libtasn1"], "libidn2": ["libidn2.so.0[64bit]"],
                   "p11-kit": ["p11-kit-trust"]})
+RPM_NAMES.update({"python3-" + n: ["python3dist[%s]" % n] for n in (
+    "configobj", "jinja2", "jsonpatch", "oauthlib", "pyyaml", "requests")})
 RPM_NAMES["python3"] = ["python[abi]", "python[abi]-3.15"]
 # built in stage 1 too, from the same recipe (tests/test_stage1_recipes.py)
 STAGE1_TOO = ["tcl", "expect", "dejagnu", "bison"]
@@ -543,10 +662,12 @@ def test_the_build_tools_go_to_the_build_only_label():
         ("cmake", "repo.warrenlinux.org@warren:1-devel"),
         ("json-c", "repo.warrenlinux.org@warren:1")] + [
         (n, "repo.warrenlinux.org@warren:1")
-        for n in BASE[:3] + TOOLS + LOGIN + BASE[3:] + ["chrony"] + PYTHON + TRUST]
+        for n in BASE[:3] + TOOLS + LOGIN + BASE[3:] + ["chrony"] + PYTHON + TRUST] + [
+        (n, "repo.warrenlinux.org@warren:1-devel") for n in PYTHON_TOOLS] + [
+        (n, "repo.warrenlinux.org@warren:1") for n in MODULES]
 
 
-@pytest.mark.parametrize("name", LIBRARIES + TOOLS + LOGIN + PYTHON + TRUST)
+@pytest.mark.parametrize("name", LIBRARIES + TOOLS + LOGIN + PYTHON + TRUST + MODULES)
 def test_the_packages_provide_the_rpm_names_the_image_needs(name):
     _, _, calls = recorded_setup(load_recipe(name))
     given = [a[0] for n, a, _ in calls if n == "Provides"]
@@ -611,15 +732,24 @@ def test_every_listed_package_is_pinned_here_or_in_stage_one():
 def test_the_tests_run_between_the_build_and_the_install(name):
     _, _, calls = recorded_setup(load_recipe(name))
     mark = PINNED[name][4]
+    if mark is None:
+        assert name in PYTHON_TOOLS
+        return
     # r.Make('check') or a command that holds the text
     at = [i for i, (n, a, _) in enumerate(calls)
           if a and (n == "Make" and a[0] == mark
                     or n == "Run" and mark in a[0] and mark != "check")]
     assert len(at) == 1
-    first, last = INSTEAD_OF_MAKE.get(name, ("Make", "MakeInstall"))
+    wheel = ("build_wheel", "python3 -m installer")
+    first, last = INSTEAD_OF_MAKE.get(
+        name, ("Make", "MakeInstall") if not name.startswith("python3-") else wheel)
     kinds = [n if n != "Run" else a[0] for n, a, _ in calls]
     index = lambda what: next(i for i, k in enumerate(kinds) if what in k)
-    assert index(first) < at[0] < index(last)
+    if name == "python3-pytest":
+        # it tests what it has installed
+        assert index(first) < index(last) < at[0]
+    else:
+        assert index(first) < at[0] < index(last)
     # a failure is not swallowed: what follows || ends in false
     text = calls[at[0]][1][0]
     # (what gawk forgives has a test of its own; chrony prints its log last)
@@ -652,7 +782,7 @@ def test_compiled_packages_end_with_the_branch_protection_check(name):
         assert last == ("Run", "sh check-branch-protection.sh %(destdir)s")
     else:
         # scripts only: the check fails when there is nothing to look at
-        assert name in ("autoconf", "automake", "meson")
+        assert name in ["autoconf", "automake", "meson"] + PYTHON_TOOLS + MODULES
 
 
 @pytest.mark.parametrize("name", sorted(PATCHES))

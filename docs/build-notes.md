@@ -4788,6 +4788,68 @@ with `SOURCE_DATE_EPOCH` set.
 | image | 181 troves, boots in QEMU and Lima, no failed unit, 15 login checks |
 | update in a copy of the installed root | tried with the trial builds of the four packages before they were published; the rollback restores the same files, a second update works |
 
+### The Python modules of cloud-init (2026-12-31)
+
+`libyaml` 0.2.5 and 11 Python modules are built from source and replace 12 capsules:
+PyYAML, charset-normalizer, configobj, idna, markupsafe, jinja2, jsonpointer, jsonpatch,
+oauthlib, urllib3 and requests. Nine packages on `:1-devel` build and test them:
+flit-core, installer, setuptools, packaging, pygments, Cython, pluggy, iniconfig and
+pytest. pip is not used. A recipe calls the build backend directly, and `installer`
+unpacks the wheel.
+
+- `check-no-binaries.py` looks at every file of the source archive, also inside zip
+  files, and fails the cook when one is compiled. The recipes delete these files first:
+  the Windows launchers of installer and setuptools and the test programs of packaging.
+- Hatchling and setuptools-scm are not packaged. `set-version.py` writes the version
+  into pluggy, iniconfig, pytest and urllib3.
+- oauthlib is 4.0.1. Fedora 45 has 3.3.1, which has CVE-2026-49265 and CVE-2026-49272.
+- `requests` reads the certificates of `ca-certificates` (`system-certs.patch`), and
+  certifi is not installed. The cook starts a server with a certificate that nobody
+  signed and fails when requests accepts it.
+- Fedora's patch of requests for IPv6 addresses in `no_proxy` is left out.
+- The `cloud-init` capsule asks for six modules by names such as
+  `rpm: python3dist[requests]`. The recipes provide them by hand.
+
+| Package | Upstream tests in the build |
+|---|---|
+| libyaml | 2 programs passed |
+| Cython | 8,529 run, no failure |
+| pytest | 3,659 passed, 127 skipped, 1 left out |
+| PyYAML | 2,608 passed |
+| charset-normalizer | 163 passed |
+| configobj | 75 passed |
+| idna | 6,405 passed |
+| markupsafe | 78 passed |
+| jinja2 | 784 passed, two files need trio |
+| jsonpointer, jsonpatch | 27 and 110 passed |
+| oauthlib | 683 passed, 2 skipped, 15 left out (`not-run.txt`) |
+| urllib3 | 1,486 passed, 24 skipped; `not-run.txt` names what is left out |
+| requests | 414 passed, 15 skipped, 204 left out because they need httpbin |
+
+Seven tools are built before pytest and do not test themselves in the build. Their tests
+ran once in a trial root:
+
+| Tool | Result |
+|---|---|
+| pluggy, iniconfig | 124 and 49 passed |
+| flit-core | 185 passed, 1 skipped; four files need testpath |
+| packaging | 8,049 passed; 14 files need hypothesis, pretend or tomli_w |
+| pygments | 5,207 passed, 16 skipped; one file needs wcag_contrast_ratio |
+| installer | 143 passed, 7 failed: six need the deleted Windows launchers, one counts warnings and got 7 where it expects 2 |
+| setuptools | did not start, needs jaraco.path |
+
+Cython's tests call `make` once. The trial root had it and the recipe did not name it, so
+the first dry run in rMake failed. The recipe now requires `make:runtime`.
+
+| Published | Result |
+|---|---|
+| on `repo.warrenlinux.org@warren:1` | libyaml and the 11 modules |
+| on `repo.warrenlinux.org@warren:1-devel` | the nine build tools |
+| `group-bootstrap=fc45_08dd37646430` | 180 members: 100 capsules, 79 from source, conary |
+| root | all checks pass |
+| image | 181 troves, boots in QEMU and Lima, no failed unit, 15 login checks |
+| update in a copy of the installed root | tried with the trial builds before they were published; cloud-init gives the same answers as with Fedora's modules, the rollback restores the same files, a second update works |
+
 ### What the switched-off options remove (for the user, before US-002)
 
 | Package | No longer there | Who notices |

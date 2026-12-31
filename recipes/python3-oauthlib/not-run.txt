@@ -1,0 +1,14 @@
+# Tests of upstream that do not run here: a file or one test, a tab, and what it
+# needs that is not packaged.
+tests/oauth1/rfc5849/test_signatures.py	jwt
+tests/oauth1/rfc5849/test_client.py::SignatureMethodTest::test_rsa_method	jwt and cryptography
+tests/oauth1/rfc5849/test_client.py::SignatureMethodTest::test_rsa_no_key	jwt and cryptography
+tests/oauth1/rfc5849/endpoints/test_base.py::SignatureVerificationTest::test_rsa_signature	jwt and cryptography
+tests/oauth2/rfc6749/clients/test_service_application.py	jwt
+tests/oauth2/rfc6749/test_server.py::SignedTokenEndpointTest	jwt
+tests/oauth2/rfc6749/clients/test_backend_application.py::BackendApplicationClientTest::test_parse_token_response	blinker
+tests/oauth2/rfc6749/clients/test_legacy_application.py::LegacyApplicationClientTest::test_parse_token_response	blinker
+tests/oauth2/rfc6749/clients/test_mobile_application.py::MobileApplicationClientTest::test_parse_token_response	blinker
+tests/oauth2/rfc6749/clients/test_web_application.py::WebApplicationClientTest::test_parse_token_response	blinker
+tests/oauth2/rfc6749/test_parameters.py::ParameterTests::test_json_token_response	blinker
+tests/oauth2/rfc6749/test_parameters.py::ParameterTests::test_url_encoded_token_response	blinker

@@ -29,7 +29,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # packages whose recipe has the name of the binary package
 RECIPES = {"zlib-ng": "zlib-ng-compat", "ninja-build": "ninja",
            "python3.15": "python3",
-           "python-pycryptodomex": "python3-pycryptodomex"}
+           "python-pycryptodomex": "python3-pycryptodomex",
+           "PyYAML": "python3-pyyaml", "Cython": "python3-cython",
+           "pytest": "python3-pytest",
+           **{"python-" + n: "python3-" + n for n in (
+               "charset-normalizer", "configobj", "flit-core", "idna",
+               "iniconfig", "installer", "jinja2", "jsonpatch", "jsonpointer",
+               "markupsafe", "oauthlib", "packaging", "pluggy", "pygments",
+               "requests", "setuptools", "urllib3")}}
 
 
 class SurveyError(ValueError):
