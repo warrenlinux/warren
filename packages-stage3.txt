@@ -146,3 +146,9 @@ python3-requests
 python3-pyelftools devel
 systemd
 dbus
+#
+# HTTP/2 for curl, the DHCP client of cloud-init, and pip, which is not in the
+# image.
+nghttp2
+dhcpcd
+python-pip

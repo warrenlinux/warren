@@ -89,10 +89,13 @@ python3-requests       python                   python3-requests
 # and what only Fedora's systemd needs: disk encryption and BPF programs
 systemd         runtime,lib,data                systemd systemd-boot-unsigned systemd-libs systemd-networkd systemd-pam systemd-resolved systemd-shared systemd-sysusers systemd-udev cryptsetup-libs device-mapper device-mapper-libs libbpf
 dbus            runtime,lib,config,data         dbus-broker dbus-common
+nghttp2         lib                             libnghttp2
+# for cloud-init on some clouds; its service is off
+dhcpcd          runtime,lib,config,data         dhcpcd
 # sets the clock from the network; no Fedora package did that before
 chrony          runtime,lib,config,data         -
 # creates the users of our packages and applies the presets of their units
 warren-tag-handlers  runtime,lib                -
-# needed by nothing in the image (dropped-packages.txt, group "unused"); the
-# wheel of pip comes back with our python-pip
+# needed by nothing in the image (dropped-packages.txt, group "unused"); pip is
+# on the label, for `conary update python-pip`
 -               -                               fips-provider fuse3-libs gnulib-l10n libnsl2 libtirpc libpkgconf pkgconf pkgconf-m4 pkgconf-pkg-config python-pip-wheel

@@ -1,0 +1,150 @@
+# dhcpcd, a DHCP client, built from the upstream release tarball.  Not
+# generated: written by hand for Warren, tracked by hand.
+#
+# cloud-init runs it once, early, on clouds that need an address before they
+# tell the server who it is (Amazon EC2, Azure, Hetzner).  Its service is off:
+# systemd-networkd runs the network.
+#
+# Source: dhcpcd-10.5.3.tar.xz from github.com/NetworkConfiguration/dhcpcd.  Its
+# signature was checked once (key A785ED2755955D9E93EA59F6597F97EA9AD45549).
+# Fedora 45 has 10.5.2; 10.5.3 checks the length of what a server sends and has
+# a system call in its filter that our glibc makes.
+# Conary's source actions have no SHA-256 keyword, so the recipe checks the
+# pinned hash itself, before the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none.  Fedora's is in 10.5.3.
+#
+# Left out: libudev, which only delays the start until udev has named the
+# network interface; cloud-init waits for that itself.
+
+
+class Dhcpcd(CPackageRecipe):
+    name = 'dhcpcd'
+    version = '10.5.3'
+    sha256 = 'd6ed68a8ab4abe8759c5ec35545d2b3e4abbb9bf3c184d2c7a88eb4cac887fe1'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'dhcpcd.service':
+            '2f3464da095a876f7ce4e190efb5053cbf818408a619c575295f6f4aec2c5f73',
+        'dhcpcd.sysusers':
+            '1af587607c8ec7fc4a7ca73298d2ad5564a3251cea01cd4adf14ab225b562641',
+        'dhcpcd.tmpfiles':
+            '559689eebce4f846b89dedc93b4cad3cec79e6bf4dc115a895160f290d560944',
+        'dhcpcd@.service':
+            'ca4b8a4c0d457e80ff0cfbd3390f080f5a5db7354a2ed554bc2a146c8fe5c21b',
+    }
+
+    # the units start /usr/bin/dhcpcd and have other descriptions
+    file_origins = {
+        'dhcpcd.service':
+            'Fedora rpms/dhcpcd 051387c2a373f65cabd86cafbb38e6140ac70f50, MIT',
+        'dhcpcd.sysusers':
+            'Fedora rpms/dhcpcd 051387c2a373f65cabd86cafbb38e6140ac70f50, MIT',
+        'dhcpcd.tmpfiles':
+            'Fedora rpms/dhcpcd 051387c2a373f65cabd86cafbb38e6140ac70f50, MIT',
+        'dhcpcd@.service':
+            'Fedora rpms/dhcpcd 051387c2a373f65cabd86cafbb38e6140ac70f50, MIT',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'xz:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/NetworkConfiguration/dhcpcd/releases/download/'
+                    'v%(version)s/dhcpcd-%(version)s.tar.xz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  dhcpcd-%(version)s.tar.xz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xJf dhcpcd-%(version)s.tar.xz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        # not autoconf's configure.  The hooks are named: it would choose them
+        # by the programs that it finds.  The one for NTP does nothing until
+        # dhcpcd.conf asks the server for time servers
+        r.Run("CFLAGS='%(cflags)s -D_FORTIFY_SOURCE=3 -fPIE "
+              "-fstack-protector-strong -fstack-clash-protection' "
+              "LDFLAGS='-pie -Wl,-z,relro,-z,now' ./configure "
+              '--build=aarch64-unknown-linux-gnu --prefix=%(prefix)s '
+              '--sbindir=%(bindir)s --libexecdir=%(libexecdir)s '
+              '--libdir=%(libdir)s --sysconfdir=%(sysconfdir)s '
+              '--datadir=%(datadir)s --mandir=%(mandir)s '
+              '--dbdir=%(localstatedir)s/lib/dhcpcd --runstatedir=/run '
+              '--privsepuser=dhcpcd --enable-privsep --enable-seccomp '
+              '--without-udev --without-openssl --with-hooks=ntp.conf '
+              '--with-eghooks=')
+        # what configure must have found
+        r.Run("grep -qE '^#define PRIVSEP_USER[[:space:]]+\"dhcpcd\"$' config.h && "
+              '! grep DISABLE_SECCOMP config.h && '
+              "grep -qE '^PRIVSEP_SRCS.*privsep-linux.c' config.mk && "
+              "grep -qE '^HOOKSCRIPTS=[[:space:]]+50-ntp.conf$' config.mk")
+        r.Make()
+        r.Run('make -C tests test')
+        r.Run('readelf -hldW src/dhcpcd > elf && '
+              "grep -q 'Type: *DYN' elf && grep -q GNU_RELRO elf && "
+              "grep -q 'FLAGS_1.*NOW' elf && grep -q 'FLAGS_1.*PIE' elf "
+              '|| { cat elf; echo "dhcpcd is not hardened"; exit 1; }')
+        r.MakeInstall('BINMODE=0755', 'NONBINMODE=0644')
+        # dhcpcd-run-hooks reads these files, nothing runs them
+        r.NonBinariesInBindirs(exceptions='%(libexecdir)s/dhcpcd-hooks/.*')
+        # tmpfiles.d makes the directory, with its owner
+        r.Run('rmdir %(destdir)s%(localstatedir)s/lib/dhcpcd')
+        for unit in ('dhcpcd.service', 'dhcpcd@.service'):
+            r.Install(unit, '%(prefix)s/lib/systemd/system/', mode=0o644)
+        r.Install('dhcpcd.sysusers', '%(prefix)s/lib/sysusers.d/dhcpcd.conf',
+                  mode=0o644)
+        r.Install('dhcpcd.tmpfiles', '%(prefix)s/lib/tmpfiles.d/dhcpcd.conf',
+                  mode=0o644)
+        r.Install('LICENSE', '%(datadir)s/licenses/dhcpcd/', mode=0o644)
+        # Fedora's cloud-init asks for this name
+        r.Provides('rpm: dhcpcd', '%(bindir)s/dhcpcd')
+        r.TagSpec('unit-program', '%(bindir)s/dhcpcd')
+        # named, so that warren-tag-handlers and systemd are not needed here
+        r.TagSpec('sysusers', r'%(prefix)s/lib/sysusers\.d/.*\.conf')
+        r.TagSpec('tmpfiles', r'%(prefix)s/lib/tmpfiles\.d/.*\.conf')
+        r.TagSpec('units', '%(prefix)s/lib/systemd/system/.*')
+        # every program installed here is marked BTI, PAC and GCS
+        r.Run('sh check-branch-protection.sh %(destdir)s')

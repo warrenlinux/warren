@@ -1,0 +1,115 @@
+# pip, which installs Python packages, built from the upstream source archive.
+# Not generated: written by hand for Warren, tracked by hand.
+#
+# It is for virtual environments: `python3 -m venv` installs the wheel in
+# /usr/share/python-wheels into each new one.  Outside of them pip refuses to
+# install, because Conary manages those modules (EXTERNALLY-MANAGED, PEP 668).
+#
+# Source: pip-26.3.1.tar.gz from PyPI, whose SHA-256 is the one that PyPI
+# publishes.  Fedora 45 has 26.1.2 with a fix for CVE-2026-13346 and three for
+# Python 3.15; 26.3.1 needs none of them.
+# Conary's source actions have no SHA-256 keyword, so the recipe checks the
+# pinned hash itself, before the archive is extracted; a mismatch fails the cook.
+# check-no-binaries.py then fails on any file that was compiled elsewhere.
+#
+# Patches: system-certs.patch is Warren's.  pip trusts the certificates of
+# ca-certificates, and its own list is deleted.
+#
+# pip has copies of the modules it uses, as upstream wants it.  Its test suite
+# is not in the archive and needs the network; check-pip.py tries what a user
+# does: an environment, install, build, uninstall, and an unknown certificate.
+
+
+class PythonPip(CPackageRecipe):
+    name = 'python-pip'
+    version = '26.3.1'
+    sha256 = 'ee241985dd691cdaad474d27452e5014a546fb24b174c8b6419f8b77792c6a79'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'EXTERNALLY-MANAGED':
+            'e8f957b8089d94538c8174c0b51de411d9dd17f0365a1b7dc475a1abfdda4ee3',
+        'check-no-binaries.py':
+            'c9dcfb81f2eabdcdb09fdb53bfda2b1991ca04b84d1efefec0dfead8a951efd9',
+        'check-pip.py':
+            '3d7025505dd99c452a3c8633287875487a4987d2cc940a356888e0f315a08fa0',
+        'system-certs.patch':
+            '52663e58a2d3cafd67acf7da47d6c9ed6c5dab0dc58df60839d0b1fa8bc7a90e',
+    }
+
+    file_origins = {'EXTERNALLY-MANAGED': 'Warren'}
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'patch:runtime',
+        'openssl:runtime',
+        'ca-certificates:runtime',
+        'python3-flit-core:python',
+        'python3-installer:python',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        r.macros.site = '%(prefix)s/lib/python3.15/site-packages'
+        # the archive is not extracted by addSource
+        r.addSource('https://files.pythonhosted.org/packages/source/p/pip/'
+                    'pip-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  pip-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('mkdir src && tar -xzf pip-%(version)s.tar.gz -C src --strip-components=1')
+        # Windows programs, for scripts there
+        r.Run('rm src/src/pip/_vendor/distlib/*.exe')
+        r.Run('python3 -I check-no-binaries.py src')
+        r.Run('rm src/src/pip/_vendor/certifi/cacert.pem && '
+              'patch -d src -p1 -i ../system-certs.patch')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Run('cd src && mkdir dist && python3 -c '
+              '"from flit_core import buildapi as b; b.build_wheel(\'dist\')"')
+        r.Run('openssl req -x509 -newkey rsa:2048 -nodes -days 2 -keyout key.pem '
+              '-out cert.pem -subj /CN=localhost '
+              '-addext subjectAltName=DNS:localhost && '
+              'python3 check-pip.py src/dist/pip-%(version)s-py3-none-any.whl '
+              'cert.pem key.pem')
+        r.Run('python3 -m installer --destdir=%(destdir)s --prefix=%(prefix)s '
+              '--no-compile-bytecode src/dist/*.whl && '
+              'python3 -m compileall -q -s %(destdir)s %(destdir)s%(site)s')
+        r.Install('src/dist/pip-%(version)s-py3-none-any.whl',
+                  '%(datadir)s/python-wheels/', mode=0o644)
+        r.Install('EXTERNALLY-MANAGED', '%(libdir)s/python3.15/', mode=0o644)
+        r.Requires('ca-certificates:runtime', '%(datadir)s/python-wheels/.*')

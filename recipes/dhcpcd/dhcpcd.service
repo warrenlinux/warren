@@ -1,0 +1,11 @@
+[Unit]
+Description=DHCP client on all network interfaces
+Documentation=man:dhcpcd(8)
+Wants=network.target
+Before=network.target
+
+[Service]
+ExecStart=/usr/bin/dhcpcd -q --nobackground
+
+[Install]
+WantedBy=multi-user.target

@@ -44,7 +44,6 @@ libfsverity
 libgcrypt
 libgpg-error
 libksba
-libnghttp2
 libnghttp3
 libpsl
 libselinux

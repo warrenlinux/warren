@@ -1,0 +1,97 @@
+# nghttp2, the library for HTTP/2, built from the upstream release tarball.
+# Not generated: written by hand for Warren, tracked by hand.
+#
+# Source: nghttp2-1.72.0.tar.xz from github.com/nghttp2/nghttp2.  Its signature
+# was checked once (key F4F3B91474D1EB29889BD0EF7E8403D5D673C366).  Fedora 45 has
+# 1.69.0; 1.70.0 to 1.72.0 limit what a peer can make the library store or do,
+# and the name of the library is the same, libnghttp2.so.14.
+# Conary's source actions have no SHA-256 keyword, so the recipe checks the
+# pinned hash itself, before the tarball is extracted; a mismatch fails the cook.
+#
+# Patches: none.  Fedora's, for CVE-2026-58055, changes the proxy nghttpx.
+#
+# The library only: the client, the server and the proxy are not built.
+
+
+class Nghttp2(CPackageRecipe):
+    name = 'nghttp2'
+    version = '1.72.0'
+    sha256 = '19c0d906518f5bdd83d15a682380c5feada51af719ba80060d0d8b770ee7ef6e'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'make:runtime',
+        'pkgconf:runtime',
+        'xz:runtime',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the tarball is not extracted by addSource
+        r.addSource('https://github.com/nghttp2/nghttp2/releases/download/'
+                    'v%(version)s/nghttp2-%(version)s.tar.xz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  nghttp2-%(version)s.tar.xz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xJf nghttp2-%(version)s.tar.xz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Configure('--build=aarch64-unknown-linux-gnu '
+                    '--host=aarch64-unknown-linux-gnu --disable-static '
+                    '--enable-lib-only')
+        r.Make()
+        r.Run('make -j8 check || { cat tests/*.log; false; }')
+        # a build without the test program would pass as well
+        r.Run("grep -E '^[0-9]+ of [0-9]+ \\(100%%\\) tests successful' tests/main.log")
+        r.MakeInstall()
+        # a script and manual pages for the programs
+        r.Remove('%(datadir)s/nghttp2', recursive=True)
+        r.Remove('%(mandir)s', recursive=True)
+        # Fedora's libcurl asks for these names
+        for name in ('libnghttp2.so.14[64bit]', 'libnghttp2[aarch-64]'):
+            r.Provides('rpm: ' + name, r'%(libdir)s/libnghttp2\.so\.14\..*')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

@@ -77,10 +77,6 @@ ACCEPTED = [
     ("/usr/lib64/gconv/gconv-modules.cache", ("Mod",),
      "glibc ships it empty (not %ghost); glibc's scriptlet regenerates it "
      "with iconvconfig"),
-    ("/var/lib/dhcpcd", ("Mod",),
-     "group dhcpcd (gid created in the root's /etc/group by the package's "
-     "sysusers) is looked up in the host's group database when verify stats "
-     "the file, so it reads as +<gid>; the directory is correct"),
 ]
 
 

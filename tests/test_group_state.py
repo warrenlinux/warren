@@ -458,6 +458,7 @@ def test_the_tracked_list_leaves_development_files_out():
                     "cryptsetup-libs", "device-mapper",
                     "device-mapper-libs", "libbpf"],
         "dbus": ["dbus-broker", "dbus-common"],
+        "nghttp2": ["libnghttp2"], "dhcpcd": ["dhcpcd"],
         "openssh": ["openssh", "openssh-server"], "warren-tag-handlers": [],
         "chrony": [],
         **{n: [n] for n in BASE},

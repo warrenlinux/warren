@@ -1,8 +1,9 @@
 # What the source packages of the core image and their build tools need.
 #
 # Read by build_order.py, which orders the packages and stops on a cycle.
-# Versions and licences are those of Fedora 45, whose remaining packages must
-# find the same library names in ours.  Checked on 2026-12-26 by building every
+# Versions and licences are those of Fedora 45, or newer where upstream has a
+# fix that Fedora has as a patch.  Its remaining packages must find the same
+# library names in ours.  Checked on 2026-12-26 by building every
 # compiled package with exactly the tools and libraries listed here (see
 # "Survey of the core packages" in docs/build-notes.md).
 #
@@ -769,12 +770,13 @@ patches = "none"
 
 [package.nghttp2]
 group = "library"
-planned = true
-version = "1.69.0"
-source = "https://github.com/nghttp2/nghttp2/releases/download/v1.69.0/nghttp2-1.69.0.tar.xz"
+version = "1.72.0"
+source = "https://github.com/nghttp2/nghttp2/releases/download/v1.72.0/nghttp2-1.72.0.tar.xz"
 license = "MIT"
+tools = ["pkgconf"]
 options = "--enable-lib-only --disable-static"
 note = "HTTP/2 in our curl; its programs are not built"
+patches = "none: Fedora's, for CVE-2026-58055, changes the proxy, which is not built"
 
 [package.curl]
 group = "tool"
@@ -821,13 +823,14 @@ patches = "00251 (pip and distutils install below /usr/local); not needed: JIT s
 
 [package.python-pip]
 group = "python"
-planned = true
-version = "26.1.2"
-source = "https://files.pythonhosted.org/packages/source/p/pip/pip-26.1.2.tar.gz"
+version = "26.3.1"
+source = "https://files.pythonhosted.org/packages/source/p/pip/pip-26.3.1.tar.gz"
 license = "MIT AND Python-2.0.1 AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND ISC AND MPL-2.0 AND (Apache-2.0 OR BSD-2-Clause)"
 tools = ["python-flit-core", "python-installer"]
 libraries = ["python3.15"]
+tests = ["openssl", "ca-certificates"]
 note = "on the label, not in the image; the recipe removes the Windows programs of distlib. The wheel in /usr/share/python-wheels is for python -m venv"
+patches = "ours: the certificates of ca-certificates. Fedora has 26.1.2 with six; upstream has those that matter in 26.3.1"
 
 [package.python-pycryptodomex]
 group = "python"
@@ -971,12 +974,12 @@ patches = "not needed"
 
 [package.dhcpcd]
 group = "system"
-planned = true
-version = "10.5.2"
-source = "https://github.com/NetworkConfiguration/dhcpcd/releases/download/v10.5.2/dhcpcd-10.5.2.tar.xz"
+version = "10.5.3"
+source = "https://github.com/NetworkConfiguration/dhcpcd/releases/download/v10.5.3/dhcpcd-10.5.3.tar.xz"
 license = "BSD-2-Clause AND ISC AND MIT"
-options = "--prefix=/usr --sbindir=/usr/bin --libexecdir=/usr/libexec --dbdir=/var/lib/dhcpcd --runstatedir=/run --privsepuser=dhcpcd --without-udev"
+options = "--prefix=/usr --sbindir=/usr/bin --libexecdir=/usr/libexec --dbdir=/var/lib/dhcpcd --runstatedir=/run --privsepuser=dhcpcd --without-udev --without-openssl --with-hooks=ntp.conf --with-eghooks="
 note = "cloud-init runs it once, early, on clouds that need an address first (Amazon EC2, Azure, Hetzner); its service stays disabled, systemd-networkd runs the network"
+patches = "none: Fedora's is in 10.5.3"
 
 [package.cloud-init]
 group = "system"

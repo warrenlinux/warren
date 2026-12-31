@@ -511,6 +511,23 @@ PINNED = {
         "https://dbus.freedesktop.org/releases/dbus/dbus-1.16.6.tar.xz",
         ["meson:runtime", "meson:data", "ninja:runtime", "pkgconf:runtime", "tar:runtime", "xz:runtime"] + dev("expat", "systemd"),
         "meson test -C build", [BP]),
+    "nghttp2": ("1.72.0",
+        "19c0d906518f5bdd83d15a682380c5feada51af719ba80060d0d8b770ee7ef6e",
+        "https://github.com/nghttp2/nghttp2/releases/download/v1.72.0/nghttp2-1.72.0.tar.xz",
+        ["make:runtime", "pkgconf:runtime", "tar:runtime", "xz:runtime"],
+        "make -j8 check", [BP]),
+    # tests/test_dhcpcd_pip_recipes.py has the rest of the two
+    "dhcpcd": ("10.5.3",
+        "d6ed68a8ab4abe8759c5ec35545d2b3e4abbb9bf3c184d2c7a88eb4cac887fe1",
+        "https://github.com/NetworkConfiguration/dhcpcd/releases/download/v10.5.3/dhcpcd-10.5.3.tar.xz",
+        ["make:runtime", "tar:runtime", "xz:runtime"],
+        "make -C tests test", [BP, "dhcpcd.service", "dhcpcd.sysusers",
+                               "dhcpcd.tmpfiles", "dhcpcd@.service"]),
+    "python-pip": ("26.3.1",
+        "ee241985dd691cdaad474d27452e5014a546fb24b174c8b6419f8b77792c6a79",
+        "https://files.pythonhosted.org/packages/source/p/pip/pip-26.3.1.tar.gz",
+        ["patch:runtime", "openssl:runtime", "ca-certificates:runtime", "python3-flit-core:python", "python3-installer:python", "tar:runtime"],
+        "python3 check-pip.py", [NOBIN, "EXTERNALLY-MANAGED", "check-pip.py", "system-certs.patch"]),
     # tests/test_chrony_recipe.py has the rest
     "chrony": ("4.9",
         "4924c6f530105bcd5b9e9e33c48a2ae1bfd889222c8480bc41601110efc864d0",
@@ -544,6 +561,8 @@ MODULES = ["libyaml"] + ["python3-" + n for n in (
     "jsonpointer", "jsonpatch", "oauthlib", "urllib3", "requests")]
 # init and the message bus
 INIT = ["systemd", "dbus"]
+# what the user keeps of Fedora's (docs/build-notes.md)
+KEPT = ["nghttp2", "dhcpcd", "python-pip"]
 # built once without systemd, and again with it
 REBUILT = {"util-linux": {"systemd"}, "procps-ng": {"systemd"}}
 # can be built with SELinux, and are not
@@ -572,6 +591,8 @@ RPM_NAMES.update({"libtasn1": ["libtasn1"], "libidn2": ["libidn2.so.0[64bit]"],
                   "p11-kit": ["p11-kit-trust"]})
 RPM_NAMES.update({"python3-" + n: ["python3dist[%s]" % n] for n in (
     "configobj", "jinja2", "jsonpatch", "oauthlib", "pyyaml", "requests")})
+RPM_NAMES.update({"nghttp2": ["libnghttp2.so.14[64bit]", "libnghttp2[aarch-64]"],
+                  "dhcpcd": ["dhcpcd"]})
 RPM_NAMES["systemd"] = ["systemd", "systemd-udev"]
 RPM_NAMES["python3"] = ["python[abi]", "python[abi]-3.15"]
 # built in stage 1 too, from the same recipe (tests/test_stage1_recipes.py)
@@ -689,10 +710,10 @@ def test_the_build_tools_go_to_the_build_only_label():
         (n, "repo.warrenlinux.org@warren:1-devel") for n in PYTHON_TOOLS] + [
         (n, "repo.warrenlinux.org@warren:1") for n in MODULES] + [
         ("python3-pyelftools", "repo.warrenlinux.org@warren:1-devel")] + [
-        (n, "repo.warrenlinux.org@warren:1") for n in INIT]
+        (n, "repo.warrenlinux.org@warren:1") for n in INIT + KEPT]
 
 
-@pytest.mark.parametrize("name", LIBRARIES + TOOLS + LOGIN + PYTHON + TRUST + MODULES + INIT)
+@pytest.mark.parametrize("name", LIBRARIES + TOOLS + LOGIN + PYTHON + TRUST + MODULES + INIT + KEPT)
 def test_the_packages_provide_the_rpm_names_the_image_needs(name):
     _, _, calls = recorded_setup(load_recipe(name))
     given = [a[0] for n, a, _ in calls if n == "Provides"]
@@ -702,7 +723,7 @@ def test_the_packages_provide_the_rpm_names_the_image_needs(name):
     assert ("file: /bin/sh" in given) == (name == "bash")
 
 
-@pytest.mark.parametrize("name", LIBRARIES + TRUST)
+@pytest.mark.parametrize("name", LIBRARIES + TRUST + ["nghttp2"])
 def test_the_libraries_install_no_static_library(name):
     text = load_recipe(name)
     assert ("--disable-static" in text) == (
@@ -767,7 +788,7 @@ def test_the_tests_run_between_the_build_and_the_install(name):
     assert len(at) == 1
     wheel = ("build_wheel", "python3 -m installer")
     first, last = INSTEAD_OF_MAKE.get(
-        name, ("Make", "MakeInstall") if not name.startswith("python3-") else wheel)
+        name, ("Make", "MakeInstall") if not name.startswith(("python3-", "python-")) else wheel)
     kinds = [n if n != "Run" else a[0] for n, a, _ in calls]
     index = lambda what: next(i for i, k in enumerate(kinds) if what in k)
     if name == "python3-pytest":
@@ -807,7 +828,8 @@ def test_compiled_packages_end_with_the_branch_protection_check(name):
         assert last == ("Run", "sh check-branch-protection.sh %(destdir)s")
     else:
         # scripts only: the check fails when there is nothing to look at
-        assert name in ["autoconf", "automake", "meson", "python3-pyelftools"] + PYTHON_TOOLS + MODULES
+        assert name in ["autoconf", "automake", "meson", "python3-pyelftools",
+                        "python-pip"] + PYTHON_TOOLS + MODULES
 
 
 @pytest.mark.parametrize("name", sorted(PATCHES))

@@ -4648,9 +4648,9 @@ table that these three change are marked.
 
 | Package | Where | What for |
 |---|---|---|
-| nghttp2 1.69.0 | the image | HTTP/2 in curl |
-| dhcpcd 10.5.2 | the image, service disabled | cloud-init runs it once on Amazon EC2, Azure and Hetzner |
-| python-pip 26.1.2 | on the label only | `python -m venv` with pip; Python finds the wheel in `/usr/share/python-wheels` |
+| nghttp2 | the image | HTTP/2 in curl |
+| dhcpcd | the image, service disabled | cloud-init runs it once on Amazon EC2, Azure and Hetzner |
+| python-pip | on the label only | `python -m venv` with pip; Python finds the wheel in `/usr/share/python-wheels` |
 
 Each was built once in a root with only the listed tools, and curl with nghttp2 (30 s in all).
 The source archive of pip contains six Windows programs, which the recipe removes. pip's
@@ -4929,6 +4929,62 @@ after the installation. `30-units` does it for the packages of Warren.
 | `group-bootstrap=fc45_edf024ddb8b2` | 167 members: 85 capsules, 81 from source, conary |
 | root | all checks pass |
 | image | 168 troves, boots in QEMU and Lima, no failed unit, 15 login checks, `live-updates.sh` passes |
+### HTTP/2, the DHCP client and pip (2026-12-31)
+
+| Package | Version here | Fedora 45 | Why this version |
+|---|---|---|---|
+| nghttp2 | 1.72.0 | 1.69.0 with a patch | limits on what a peer can make the library do; same library name, `libnghttp2.so.14` |
+| dhcpcd | 10.5.3 | 10.5.2 with a patch | checks the length of what a server sends; its system call filter knows a call that glibc 2.42 and later make |
+| python-pip | 26.3.1 | 26.1.2 with six patches | has the fix for CVE-2026-13346 and those for Python 3.15 |
+
+The signatures of nghttp2 and dhcpcd were checked with the keys that Fedora and GitHub have
+for their authors. pip's archive has the hash that PyPI publishes; no signature was checked.
+
+**nghttp2.** The library only. Upstream's 205 tests pass, and the build fails when their
+number of successes is not printed. Fedora's libcurl works with it.
+
+**dhcpcd.** cloud-init runs it once on clouds that need an address before the server knows who
+it is. The service is off, and systemd-networkd runs the network.
+
+- Left out: libudev, the hook for NIS, and Fedora's hook `99-prefixlen`, which does nothing
+  until a variable is set in `dhcpcd.conf`.
+- The hook for NTP is there as in Fedora. It writes to `chrony.conf` when `dhcpcd.conf` asks
+  for `ntp_servers`, which it does not by default.
+- `/var/lib/dhcpcd` comes from `tmpfiles.d` and is not a file of the package.
+
+**Test with an imitated cloud.** QEMU gave the VM the maker name `Hetzner`, a network with a
+DHCP server, and an answer at 169.254.169.254. The image was the trial image with
+`datasource_list: [Hetzner, None]`, because the image itself looks for local data only.
+cloud-init chose dhcpcd and had an address after 0.15 s. It read the metadata, set the host
+name and made the user with its key. After the boot no dhcpcd was running and
+systemd-networkd was active. A start on a real cloud server has not been tried.
+
+**pip** is on the label and not in the image.
+
+- `conary update python-pip` installs the program and the wheel that `python3 -m venv` puts
+  into a new environment. Without the package, `venv` stops and names the command.
+- Outside of an environment pip refuses to install (`EXTERNALLY-MANAGED`, PEP 668), and shows
+  how to make one. Fedora does not refuse. Python finds modules in `/usr/local` before those
+  of the system, so a module installed there can break Conary.
+- pip trusts the certificates of `ca-certificates`. Its own list and the six Windows programs
+  are deleted.
+- Upstream's tests are not in the archive and need the network, git and other modules. They
+  do not run. `check-pip.py` makes an environment, installs pip and a module that is built in
+  it, removes the module, and checks that a server with an unknown certificate is refused.
+
+**On a running system** the switch from Fedora's dhcpcd and libnghttp2 is a plain
+`conary update`. ssh, the bus and the network stayed up, also after a restart. The rollback
+was tried in a copy of the root and brings Fedora's packages back.
+
+| Published | Result |
+|---|---|
+| on `repo.warrenlinux.org@warren:1` | nghttp2, dhcpcd, python-pip |
+| `group-bootstrap=fc45_d748285c4832` | 167 members: 83 capsules, 83 from source, conary |
+| root | all checks pass; the same units are enabled as before |
+| image | 168 troves, boots in QEMU and Lima, no failed unit, 15 login checks, `live-updates.sh` passes |
+
+libnghttp2 left `fedora-build-capsules.txt`: a build root holds 45 Fedora packages.
+
 ### What the switched-off options remove (for the user, before US-002)
 
 | Package | No longer there | Who notices |

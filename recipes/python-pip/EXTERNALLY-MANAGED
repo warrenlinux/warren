@@ -1,0 +1,10 @@
+[externally-managed]
+Error=The Python modules of this system are installed with Conary.
+
+ To install others with pip, make a virtual environment:
+
+     python3 -m venv DIRECTORY
+     DIRECTORY/bin/pip install NAME
+
+ --break-system-packages turns this check off.  Modules that pip installs then
+ go before those of the system, and Conary itself may stop working.

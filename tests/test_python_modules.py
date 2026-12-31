@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RECIPES = os.path.join(HERE, "recipes")
 CHECK = os.path.join(RECIPES, "libyaml", "check-no-binaries.py")
 MODULES = ["libyaml"] + [n for n, _ in stage_list("3") if re.match(
-    "python3-(?!pycryptodomex)", n)]
+    "python3?-(?!pycryptodomex)", n)]
 PE = b"MZ" + bytes(58) + struct.pack("<I", 64) + b"PE\0\0"
 
 
@@ -33,7 +33,7 @@ def archive(name, data):
 
 
 def test_the_modules_and_tools_are_all_here():
-    assert len(MODULES) == 22
+    assert len(MODULES) == 23
 
 
 @pytest.mark.parametrize("name", MODULES)
