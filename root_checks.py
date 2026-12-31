@@ -286,8 +286,7 @@ SERVICE_USERS = ("chrony", "warrentest")
 SERVICE_UNITS = ("chrony-wait.service", "chronyd-restricted.service",
                  "chronyd.service", "warrentestd.service")
 ENABLED_UNITS = ("chronyd.service", "warrentestd.service")
-DISABLED_UNITS = ("chrony-wait.service", "chronyd-restricted.service",
-                  "systemd-timesyncd.service")
+DISABLED_UNITS = ("chrony-wait.service", "chronyd-restricted.service")
 # left to the boot: systemd-tmpfiles does not run without /proc
 BOOT_DIRECTORIES = ("/var/lib/chrony", "/var/log/chrony",
                     "/var/lib/warrentest")

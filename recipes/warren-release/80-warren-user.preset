@@ -1,3 +1,2 @@
-# Units of the user's own service manager that Warren starts by default.
-enable dbus.socket
-enable dbus-broker.service
+# Units of the user's own service manager that Warren starts by default:
+# None: the bus and systemd-tmpfiles are on for every user without a preset.

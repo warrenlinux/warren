@@ -19,9 +19,9 @@ class WarrenRelease(PackageRecipe):
         '10-warren.cfg':
             'ad4d3d0a335f80b62cb347f27029683d7a3db519453a27fb4fe519aaee55b801',
         '80-warren-user.preset':
-            '425cc51b1be462c1a6fe9432781162587a6d21ffe40d75f2a9ccb85198d6be29',
+            '2d4516a27b78bae68fdd40b0064a88afb9933bedcb35900482a862bd7f3a1270',
         '80-warren.preset':
-            '36405fd374d9856084de1e47dea67048fa99a128817b5a07bd91dbf8603da71a',
+            'e75d6c22ee9402f24ad52259e0643462924ee2c56a67628c2a094351b1f629a9',
         '99-default-disable.preset':
             '6d4561dd3ad073e95e4961d55062e60011a100bf6229980cf38ac9cc446a8211',
         'issue':

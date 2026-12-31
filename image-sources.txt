@@ -86,6 +86,9 @@ python3-jsonpatch      runtime,python           python3-jsonpatch
 python3-oauthlib       python                   python3-oauthlib
 python3-urllib3        python                   python3-urllib3
 python3-requests       python                   python3-requests
+# and what only Fedora's systemd needs: disk encryption and BPF programs
+systemd         runtime,lib,data                systemd systemd-boot-unsigned systemd-libs systemd-networkd systemd-pam systemd-resolved systemd-shared systemd-sysusers systemd-udev cryptsetup-libs device-mapper device-mapper-libs libbpf
+dbus            runtime,lib,config,data         dbus-broker dbus-common
 # sets the clock from the network; no Fedora package did that before
 chrony          runtime,lib,config,data         -
 # creates the users of our packages and applies the presets of their units

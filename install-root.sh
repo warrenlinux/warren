@@ -12,8 +12,8 @@
 # Runs `conary update group-bootstrap=LABEL --root ROOT` with dependency
 # checking on (no --no-deps, no --resolve), imports Fedora's public key
 # (fedora-45-key.asc) into the root's rpm database, without which a running
-# system cannot install or roll back to a capsule, and then runs the checks of
-# root_checks.py:
+# system cannot install or roll back to a capsule, applies the presets to the
+# units of the capsules, and then runs the checks of root_checks.py:
 #   1. conary query --root lists the members and the group
 #   2. rpm --root -qa NEVRAs equal the manifest's, without the capsules that our
 #      packages replace (image-sources.txt), and each of ours is installed at
@@ -124,6 +124,24 @@ echo "install-root: installed in ${elapsed}s, log $LOG"
 rpmkeys --root "$ROOT" --import "$HERE/fedora-45-key.asc" >> "$LOG" 2>&1 || {
     tail -5 "$LOG" >&2
     echo "install-root: cannot import fedora-45-key.asc" >&2
+    exit 1
+}
+# Fedora's systemd did this when it was installed.  30-units does it for the
+# packages of Warren; its work is not repeated here, check 7 looks at it.
+preset_capsule_units() {
+    local unit files
+    local -a units=()
+    files=$(rpm --root "$ROOT" -qal) || return 1
+    while read -r unit; do
+        [ ! -f "$ROOT$unit" ] || [ -L "$ROOT$unit" ] || units+=("${unit##*/}")
+    done < <(grep -E '^/usr/lib/systemd/system/[^/]+\.(service|socket|timer|path|target|mount|slice)$' <<< "$files")
+    [ ${#units[@]} -gt 0 ] || return 0
+    echo "presets of the capsules' units: ${units[*]}"
+    chroot "$ROOT" /usr/bin/env SYSTEMD_OFFLINE=1 systemctl preset -- "${units[@]}"
+}
+preset_capsule_units >> "$LOG" 2>&1 || {
+    tail -5 "$LOG" >&2
+    echo "install-root: cannot apply the presets to the units of the capsules" >&2
     exit 1
 }
 du -sxh "$ROOT" | sed 's/^/install-root: root size: /'

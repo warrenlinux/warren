@@ -1,0 +1,310 @@
+# systemd, built from the upstream source archive.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: systemd-262.2.tar.gz from github.com/systemd/systemd, the version of
+# Fedora 45.  The SHA-256 below was computed from the download; it is the same
+# file as the one in Fedora's source package.
+#
+# Patches: none.  Fedora has three: the label of a directory for SELinux, a
+# message of systemd-machined, which is left out, and journals of their own for
+# users with an id above 524287.
+#
+# One package takes the place of nine of Fedora: its programs share a private
+# library and only work with the one they were built with.
+#
+# Left out, with what needs them: SELinux and audit; BPF programs (clang);
+# cryptsetup, TPM and FIDO2; containers and virtual machines (nspawn, vmspawn,
+# machined, importd, portabled); home directories of systemd-homed; sysupdate;
+# the journal over the network; timesyncd (chrony sets the clock); polkit; the
+# manual pages and the translations.  docs/build-notes.md says who notices.
+
+
+class Systemd(CPackageRecipe):
+    name = 'systemd'
+    version = '262.2'
+    sha256 = '116432ee9dce9bfef4c7da7963c6de41899ab44197f2876ee99545707a5c7c1f'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        '10-map-count.conf':
+            'bad4f0bbf268860582402bb4131b7b3586bf1f098a8bf89a6adf503191bc8913',
+        '10-oomd-defaults.conf':
+            'f7c8e9d3455bf54795063e3914956b4e15ba52f493b0f2304abef6326a80c6cb',
+        '10-oomd-per-slice-defaults.conf':
+            '3f0d6882312affecddfdc5a204a44c34b90c573839f2a4850a26b44f528520bd',
+        '10-timeout-abort.conf':
+            'ae6b234f92bc22f1201a7572b59b454c9809f33c80d13f361b9674e1801acc37',
+        '60-block-scheduler.rules':
+            '05cda1baec9b869bbc6371b75462aa5e2cff2165e49778f19955dcb3bf09b54e',
+        '98-default-mac-none.link':
+            '11efa1aee1d52e74b3ca5d1db903e9e1f3ca5e07498c25ea13e40452e2430e1a',
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+        'systemd-udev-trigger-no-reload.conf':
+            'e22c23fb4618a2021322c5b68fc16b872a27fe8a3edb42e8abec83896eba835a',
+    }
+
+    file_origins = dict.fromkeys((
+        '10-map-count.conf', '10-oomd-defaults.conf',
+        '10-oomd-per-slice-defaults.conf', '10-timeout-abort.conf',
+        '60-block-scheduler.rules', '98-default-mac-none.link',
+        'systemd-udev-trigger-no-reload.conf'),
+        'Fedora rpms/systemd 8b662d4e36f73f5880f6fbdd6383c6988142f21d, MIT')
+
+    # services that an update restarts, the ones Fedora restarts too; every
+    # other one keeps running, and a oneshot is not run a second time
+    restarted = ('hostnamed', 'journald', 'localed', 'networkd', 'oomd',
+                 'resolved', 'timedated', 'udevd', 'userdbd')
+
+    # what the programs load at run time (.note.dlopen); no ELF requirement
+    # names these libraries
+    loaded = ('acl', 'bzip2', 'elfutils', 'kmod', 'libidn2', 'libseccomp',
+              'libxcrypt', 'lz4', 'openssl', 'p11-kit', 'pam', 'pcre2',
+              'util-linux', 'xz', 'zlib-ng-compat', 'zstd')
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'meson:runtime',
+        'meson:data',
+        'ninja:runtime',
+        'pkgconf:runtime',
+        'gperf:runtime',
+        'python3-jinja2:python',
+        'python3-markupsafe:python',
+        'python3-pyelftools:python',
+        'util-linux:runtime',
+        'tzdata',
+        'util-linux:lib',
+        'util-linux:devel',
+        'util-linux:devellib',
+        'pam:lib',
+        'pam:devel',
+        'pam:devellib',
+        'libxcrypt:lib',
+        'libxcrypt:devel',
+        'libxcrypt:devellib',
+        'libcap:lib',
+        'libcap:devel',
+        'libcap:devellib',
+        'acl:lib',
+        'acl:devel',
+        'acl:devellib',
+        'kmod:lib',
+        'kmod:devel',
+        'kmod:devellib',
+        'libseccomp:lib',
+        'libseccomp:devel',
+        'libseccomp:devellib',
+        'openssl:lib',
+        'openssl:devel',
+        'openssl:devellib',
+        'elfutils:lib',
+        'elfutils:devel',
+        'elfutils:devellib',
+        'pcre2:lib',
+        'pcre2:devel',
+        'pcre2:devellib',
+        'libidn2:lib',
+        'libidn2:devel',
+        'libidn2:devellib',
+        'p11-kit:lib',
+        'p11-kit:devel',
+        'p11-kit:devellib',
+        'xz:lib',
+        'xz:devel',
+        'xz:devellib',
+        'bzip2:lib',
+        'bzip2:devel',
+        'bzip2:devellib',
+        'lz4:lib',
+        'lz4:devel',
+        'lz4:devellib',
+        'zstd:lib',
+        'zstd:devel',
+        'zstd:devellib',
+        'zlib-ng-compat:lib',
+        'zlib-ng-compat:devel',
+        'zlib-ng-compat:devellib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the archive is not extracted by addSource
+        r.addSource('https://github.com/systemd/systemd/archive/v%(version)s/systemd-%(version)s.tar.gz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  systemd-%(version)s.tar.gz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xzf systemd-%(version)s.tar.gz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.macros.unitdir = '%(prefix)s/lib/systemd/system'
+        r.macros.userunitdir = '%(prefix)s/lib/systemd/user'
+        on = ('acl blkid bootloader bzip2 elfutils fdisk kmod libcrypt libidn2 '
+              'libmount lz4 openssl p11kit pam pcre2 seccomp xz zlib zstd')
+        off = ('apparmor audit bpf-framework dbus gcrypt glib gnutls html importd '
+               'homed libarchive libcryptsetup libcurl libfido2 man microhttpd '
+               'nspawn passwdqc polkit pwquality qrencode remote selinux sysupdate '
+               'sysupdated tpm2 ukify vmlinux-h vmspawn xenctrl xkbcommon')
+        # the ids of Fedora, which are those of the package setup
+        gids = {'adm': 4, 'tty': 5, 'disk': 6, 'lp': 7, 'kmem': 9, 'wheel': 10,
+                'cdrom': 11, 'dialout': 18, 'utmp': 22, 'tape': 33, 'kvm': 36,
+                'video': 39, 'audio': 63, 'users': 100, 'clock': 103,
+                'input': 104, 'render': 105, 'sgx': 106, 'systemd-journal': 190}
+        r.Run("CFLAGS='%(cflags)s' meson setup build --prefix=%(prefix)s "
+              '--libdir=%(libdir)s --sysconfdir=%(sysconfdir)s '
+              '--localstatedir=%(localstatedir)s --buildtype=plain '
+              '-Dmode=release -Db_ndebug=false -Dversion-tag=%(version)s '
+              '-Dshared-lib-tag=%(version)s -Dsplit-bin=false '
+              '-Dlink-executor-shared=false -Dconfigfiledir=%(prefix)s/lib '
+              '-Dtests=true -Dslow-tests=false -Dfuzz-tests=false '
+              '-Dinstall-tests=false -Dtranslations=false '
+              '-Defi=true -Dtpm=false -Dsmack=false -Dima=false '
+              '-Dmachined=false -Dportabled=false -Dnsresourced=false '
+              '-Dmountfsd=false -Dtimesyncd=false -Dimds=disabled '
+              '-Drpmmacrosdir=no '
+              '-Dpamconfdir=no -Dsshdconfdir=no '
+              '-Dfirst-boot-full-preset=true -Ddefault-network=false '
+              '-Dcompat-mutable-uid-boundaries=true '
+              '-Ddefault-kill-user-processes=false -Ddev-kvm-mode=0666 '
+              '-Dservice-watchdog= -Dfallback-hostname=localhost '
+              '-Dstatus-unit-format-default=combined '
+              '-Ddefault-timeout-sec=45 -Ddefault-user-timeout-sec=45 '
+              '-Ddns-servers= -Dntp-servers= -Ddefault-dnssec=no '
+              '-Ddefault-dns-over-tls=no -Ddefault-mdns=no '
+              '-Ddefault-llmnr=resolve '
+              '-Dsbat-distro=warren -Dsbat-distro-summary="Warren Linux" '
+              '-Dsbat-distro-url=https://github.com/warrenlinux/warren '
+              '-Dnobody-user=nobody -Dnobody-group=nobody '
+              '-Dsystemd-network-uid=192 -Dsystemd-resolve-uid=193 '
+              '-Dkmod-path=%(bindir)s/kmod -Dkexec-path=%(bindir)s/kexec '
+              '-Dsulogin-path=%(bindir)s/sulogin '
+              '-Dswapon-path=%(bindir)s/swapon '
+              '-Dswapoff-path=%(bindir)s/swapoff '
+              '-Dagetty-path=%(bindir)s/agetty '
+              '-Dmount-path=%(bindir)s/mount -Dumount-path=%(bindir)s/umount '
+              '-Dnologin-path=%(bindir)s/nologin '
+              '-Dloadkeys-path=%(bindir)s/loadkeys '
+              '-Dsetfont-path=%(bindir)s/setfont '
+              '-Dquotaon-path=%(bindir)s/quotaon '
+              '-Dquotacheck-path=%(bindir)s/quotacheck '
+              + ' '.join('-D%s-gid=%d' % g for g in sorted(gids.items())) + ' '
+              + ' '.join('-D%s=enabled' % o for o in on.split()) + ' '
+              + ' '.join('-D%s=disabled' % o for o in off.split()))
+        # a part of this test calls chroot().  It is skipped when process 1 cannot
+        # be examined; in rMake's build root it can be, by a user that is not root
+        r.Run('f=src/test/test-process-util.c; '
+              "sed -i '/^TEST(pidref_from_same_root_fs)/,/^}/"
+              "s/if (ERRNO_IS_NEG_PRIVILEGE(r))/if (ERRNO_IS_NEG_PRIVILEGE(r) || geteuid() != 0)/' $f && "
+              "[ $(grep -c 'geteuid() != 0)$' $f) = 1 ]")
+        r.Run('ninja -v -j8 -C build')
+        # one of them asks whether this is a container
+        r.Run('PATH=$PWD/build:$PATH meson test -C build --print-errorlogs -t 3')
+        r.Run('DESTDIR=%(destdir)s meson install -C build --no-rebuild')
+        for f, d in (
+                ('10-timeout-abort.conf', '%(unitdir)s/service.d'),
+                ('10-oomd-per-slice-defaults.conf', '%(unitdir)s/system.slice.d'),
+                ('10-oomd-per-slice-defaults.conf', '%(userunitdir)s/slice.d'),
+                ('10-oomd-defaults.conf', '%(prefix)s/lib/systemd/oomd.conf.d'),
+                ('systemd-udev-trigger-no-reload.conf',
+                 '%(unitdir)s/systemd-udev-trigger.service.d'),
+                ('10-map-count.conf', '%(prefix)s/lib/sysctl.d'),
+                ('60-block-scheduler.rules', '%(prefix)s/lib/udev/rules.d'),
+                ('98-default-mac-none.link', '%(prefix)s/lib/systemd/network')):
+            r.Install(f, d + '/', mode=0o644)
+        r.Run('mkdir -p %(destdir)s%(userunitdir)s/service.d && '
+              "sed 's,/system/,/user/,g' 10-timeout-abort.conf "
+              '> %(destdir)s%(userunitdir)s/service.d/10-timeout-abort.conf')
+        r.Run("cd %(destdir)s%(unitdir)s && for u in *.service; do "
+              '[ ! -L $u ] || continue; case $u in ' +
+              '|'.join('systemd-%s.service' % s for s in r.restarted) +
+              ') continue ;; esac; '
+              "sed -i '0,/^\\[Unit\\]$/s//&\\nX-RestartIfChanged=no/' $u && "
+              'grep -q ^X-RestartIfChanged=no$ $u || exit 1; done')
+        # these users and groups are those of the package setup
+        r.Remove('%(prefix)s/lib/sysusers.d/basic.conf')
+        # on for every user, as Fedora's presets have it
+        for unit, target in (('systemd-tmpfiles-setup.service', 'basic.target'),
+                             ('systemd-tmpfiles-clean.timer', 'timers.target')):
+            r.Symlink('../' + unit, '%(userunitdir)s/' + target + '.wants/' + unit)
+        # the index of the hardware database and of the messages; RPM makes them
+        # when it installs the package
+        r.Run('build/systemd-hwdb update --usr --strict --root=%(destdir)s && '
+              'build/journalctl --update-catalog --root=%(destdir)s && '
+              'test -s %(destdir)s%(prefix)s/lib/udev/hwdb.bin && '
+              'test -s %(destdir)s%(localstatedir)s/lib/systemd/catalog/database')
+        # empty: for the administrator, for other packages, and for the journal,
+        # which is kept over a boot when its directory exists
+        for d, mode in (('%(sysconfdir)s/systemd/system', 0o755),
+                        ('%(sysconfdir)s/systemd/user', 0o755),
+                        ('%(sysconfdir)s/systemd/network', 0o755),
+                        ('%(sysconfdir)s/udev/rules.d', 0o755),
+                        ('%(sysconfdir)s/udev/hwdb.d', 0o755),
+                        ('%(sysconfdir)s/sysctl.d', 0o755),
+                        ('%(sysconfdir)s/tmpfiles.d', 0o755),
+                        ('%(sysconfdir)s/modules-load.d', 0o755),
+                        ('%(sysconfdir)s/binfmt.d', 0o755),
+                        ('%(sysconfdir)s/kernel/install.d', 0o755),
+                        ('%(sysconfdir)s/credstore', 0o700),
+                        ('%(sysconfdir)s/credstore.encrypted', 0o700),
+                        ('%(prefix)s/lib/modules-load.d', 0o755),
+                        ('%(prefix)s/lib/binfmt.d', 0o755),
+                        ('%(prefix)s/lib/systemd/system-shutdown', 0o755),
+                        ('%(prefix)s/lib/systemd/system-sleep', 0o755),
+                        ('%(localstatedir)s/log/journal', 0o755)):
+            r.MakeDirs(d, mode=mode)
+            r.ExcludeDirectories(exceptions=d)
+        # the kernel's own install script calls it by this name
+        r.Symlink('kernel-install', '%(bindir)s/installkernel')
+        for lib in r.loaded:
+            r.Requires(lib + ':lib', '%(prefix)s/lib/systemd/systemd')
+        # named, so that warren-tag-handlers is not needed here
+        r.TagSpec('sysusers', r'%(prefix)s/lib/sysusers\.d/[^/]*\.conf')
+        r.TagSpec('tmpfiles', r'%(prefix)s/lib/tmpfiles\.d/[^/]*\.conf')
+        r.TagSpec('units', r'%(unitdir)s/[^/]*\.(service|socket|device|mount|'
+                           r'automount|swap|target|path|timer|slice)')
+        for s in r.restarted:
+            r.TagSpec('unit-program', '%(prefix)s/lib/systemd/systemd-' + s)
+        # process 1: an update makes it the new program
+        r.TagSpec('unit-program', '%(prefix)s/lib/systemd/systemd')
+        # required by capsules of the image
+        r.Provides('rpm: systemd', '%(bindir)s/systemctl')
+        r.Provides('rpm: systemd-udev', '%(bindir)s/udevadm')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

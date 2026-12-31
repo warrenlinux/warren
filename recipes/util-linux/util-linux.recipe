@@ -9,9 +9,10 @@
 #
 # Patches: none.  Fedora's two change a lastlog file that login does not write
 # here, and the list of motd files, which MOTD_FILE in login.defs sets.
-# Without libsystemd and libudev: systemd is built with this package's
-# libraries.  Not built: uuidd, the Python module and the translated manual
-# pages.
+# Linked with libsystemd and libudev.  systemd is built with this package's
+# libraries: for a new architecture, build this one first with
+# --without-systemd --without-udev and without systemd in buildRequires.
+# Not built: uuidd, the Python module and the translated manual pages.
 
 
 class UtilLinux(CPackageRecipe):
@@ -85,6 +86,9 @@ class UtilLinux(CPackageRecipe):
         'file:lib',
         'file:devel',
         'file:devellib',
+        'systemd:lib',
+        'systemd:devel',
+        'systemd:devellib',
         'sqlite:runtime',
         'bzip2:runtime',
         'xz:runtime',
@@ -141,7 +145,7 @@ class UtilLinux(CPackageRecipe):
                     '--runstatedir=/run '
                     '--with-systemdsystemunitdir=%(prefix)s/lib/systemd/system '
                     '--with-tmpfilesdir=%(prefix)s/lib/tmpfiles.d '
-                    '--without-systemd --without-udev --without-audit '
+                    '--with-systemd --with-udev --without-audit '
                     '--without-python --without-utempter --without-user '
                     '--without-cryptsetup --with-btrfs --with-econf '
                     '--with-cap-ng --with-readline --with-tinfo --with-libz '
@@ -166,11 +170,9 @@ class UtilLinux(CPackageRecipe):
         # configure sets this one to /usr/sbin, whatever it is told
         r.MakeInstall('usrsbin_execdir=%(bindir)s')
         r.Run('test ! -e %(destdir)s/usr/sbin')
-        # installed with libsystemd only
-        r.Run("sed 's,@sbindir@,%(bindir)s,' sys-utils/fstrim.service.in "
-              "> fstrim.service && ! grep @sbindir@ fstrim.service")
-        for f in ('fstrim.service', 'sys-utils/fstrim.timer'):
-            r.Install(f, '%(prefix)s/lib/systemd/system/', mode=0o644)
+        r.Run('test -s %(destdir)s%(prefix)s/lib/systemd/system/fstrim.service && '
+              'grep ExecStart=%(bindir)s/fstrim '
+              '%(destdir)s%(prefix)s/lib/systemd/system/fstrim.service')
         if Use.selinux:
             # the context of the session, around the login uid
             r.Run("sed -i 's/^session.*pam_loginuid.so$/session    required     "

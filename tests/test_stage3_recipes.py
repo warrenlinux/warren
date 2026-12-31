@@ -322,7 +322,7 @@ PINNED = {
     "procps-ng": ("4.0.6",
         "67bea6fbc3a42a535a0230c9e891e5ddfb4d9d39422d46565a2990d1ace15216",
         "https://downloads.sourceforge.net/procps-ng/procps-ng-4.0.6.tar.xz",
-        ["make:runtime", "pkgconf:runtime", "tar:runtime", "xz:runtime"] + dev("ncurses"),
+        ["make:runtime", "pkgconf:runtime", "tar:runtime", "xz:runtime"] + dev("ncurses", "systemd"),
         'make check', [BP]),
     "pam": ("1.7.4",
         "c343f85891c6fbdd039599612a63144a4c6ebc1b74cad7cfd1e49315d67c0ab2",
@@ -332,7 +332,7 @@ PINNED = {
     "util-linux": ("2.42.4",
         "fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec",
         "https://www.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz",
-        ["make:runtime", "pkgconf:runtime", "sqlite:runtime", "bzip2:runtime", "tar:runtime", "xz:runtime"] + dev("pam", "ncurses", "readline", "sqlite", "zlib-ng-compat", "libcap-ng", "libxcrypt", "libeconf", "file"),
+        ["make:runtime", "pkgconf:runtime", "sqlite:runtime", "bzip2:runtime", "tar:runtime", "xz:runtime"] + dev("pam", "ncurses", "readline", "sqlite", "zlib-ng-compat", "libcap-ng", "libxcrypt", "libeconf", "file", "systemd"),
         "tests/run.sh", [BP, "chsh-chfn.pamd", "login.pamd", "remote.pamd", "runuser-l.pamd", "runuser.pamd", "su-l.pamd", "su.pamd"]),
     "e2fsprogs": ("1.47.4",
         "fd5bf388cbdbe006a3d3b318d983b2948382440acc85a87f1e7d108653e8db0b",
@@ -495,6 +495,22 @@ PINNED = {
         "https://github.com/requests/requests/archive/v2.34.2/requests-v2.34.2.tar.gz",
         ["patch:runtime", "openssl:runtime", "ca-certificates:runtime", "python3-charset-normalizer:python", "python3-idna:python", "python3-urllib3:python", "python3-setuptools:python", "python3-installer:python", "tar:runtime"] + PYTEST,
         "python3 -m pytest -q", [NOBIN, "check-tls.py", "system-certs.patch", "without_httpbin.py"]),
+    "python3-pyelftools": ("0.33",
+        "5507d69b42ac7211e5db57b42f427376b2cf3e3ab9a72b9239f4fc243566869d",
+        "https://github.com/eliben/pyelftools/archive/v0.33/pyelftools-0.33.tar.gz",
+        ["python3-setuptools:python", "python3-installer:python", "tar:runtime"],
+        None, [NOBIN]),
+    # tests/test_systemd_recipe.py has the rest of the two
+    "systemd": ("262.2",
+        "116432ee9dce9bfef4c7da7963c6de41899ab44197f2876ee99545707a5c7c1f",
+        "https://github.com/systemd/systemd/archive/v262.2/systemd-262.2.tar.gz",
+        ["meson:runtime", "meson:data", "ninja:runtime", "pkgconf:runtime", "gperf:runtime", "python3-jinja2:python", "python3-markupsafe:python", "python3-pyelftools:python", "util-linux:runtime", "tar:runtime"] + dev("util-linux", "pam", "libxcrypt", "libcap", "acl", "kmod", "libseccomp", "openssl", "elfutils", "pcre2", "libidn2", "p11-kit", "xz", "bzip2", "lz4", "zstd", "zlib-ng-compat"),
+        "meson test -C build", [BP, "10-map-count.conf", "10-oomd-defaults.conf", "10-oomd-per-slice-defaults.conf", "10-timeout-abort.conf", "60-block-scheduler.rules", "98-default-mac-none.link", "systemd-udev-trigger-no-reload.conf"]),
+    "dbus": ("1.16.6",
+        "b22886548ec21a2a8347b47f32f0b97ec911c4cac86c421dc1e9ac52ed4d354a",
+        "https://dbus.freedesktop.org/releases/dbus/dbus-1.16.6.tar.xz",
+        ["meson:runtime", "meson:data", "ninja:runtime", "pkgconf:runtime", "tar:runtime", "xz:runtime"] + dev("expat", "systemd"),
+        "meson test -C build", [BP]),
     # tests/test_chrony_recipe.py has the rest
     "chrony": ("4.9",
         "4924c6f530105bcd5b9e9e33c48a2ae1bfd889222c8480bc41601110efc864d0",
@@ -526,6 +542,10 @@ PYTHON_TOOLS = ["python3-" + n for n in (
 MODULES = ["libyaml"] + ["python3-" + n for n in (
     "pyyaml", "charset-normalizer", "configobj", "idna", "markupsafe", "jinja2",
     "jsonpointer", "jsonpatch", "oauthlib", "urllib3", "requests")]
+# init and the message bus
+INIT = ["systemd", "dbus"]
+# built once without systemd, and again with it
+REBUILT = {"util-linux": {"systemd"}, "procps-ng": {"systemd"}}
 # can be built with SELinux, and are not
 SELINUX = ["psmisc", "sed", "findutils", "coreutils", "iproute",
            "procps-ng"] + [n for n in LOGIN if n != "e2fsprogs"]
@@ -552,6 +572,7 @@ RPM_NAMES.update({"libtasn1": ["libtasn1"], "libidn2": ["libidn2.so.0[64bit]"],
                   "p11-kit": ["p11-kit-trust"]})
 RPM_NAMES.update({"python3-" + n: ["python3dist[%s]" % n] for n in (
     "configobj", "jinja2", "jsonpatch", "oauthlib", "pyyaml", "requests")})
+RPM_NAMES["systemd"] = ["systemd", "systemd-udev"]
 RPM_NAMES["python3"] = ["python[abi]", "python[abi]-3.15"]
 # built in stage 1 too, from the same recipe (tests/test_stage1_recipes.py)
 STAGE1_TOO = ["tcl", "expect", "dejagnu", "bison"]
@@ -629,6 +650,8 @@ INSTEAD_OF_MAKE = {
     "pam": ("ninja -v -j8 -C build", "DESTDIR="),
     "p11-kit": ("ninja -v -j8 -C build", "DESTDIR="),
     "util-linux": ("make -j8", "MakeInstall"),
+    "systemd": ("ninja -v -j8 -C build", "DESTDIR="),
+    "dbus": ("ninja -v -j8 -C build", "DESTDIR="),
     "e2fsprogs": ("make -j8 V=1", "DESTDIR="),
     "shadow-utils": ("make -j8", "MakeInstall"),
     "sudo": ("make -j8", "MakeInstall"),
@@ -664,10 +687,12 @@ def test_the_build_tools_go_to_the_build_only_label():
         (n, "repo.warrenlinux.org@warren:1")
         for n in BASE[:3] + TOOLS + LOGIN + BASE[3:] + ["chrony"] + PYTHON + TRUST] + [
         (n, "repo.warrenlinux.org@warren:1-devel") for n in PYTHON_TOOLS] + [
-        (n, "repo.warrenlinux.org@warren:1") for n in MODULES]
+        (n, "repo.warrenlinux.org@warren:1") for n in MODULES] + [
+        ("python3-pyelftools", "repo.warrenlinux.org@warren:1-devel")] + [
+        (n, "repo.warrenlinux.org@warren:1") for n in INIT]
 
 
-@pytest.mark.parametrize("name", LIBRARIES + TOOLS + LOGIN + PYTHON + TRUST + MODULES)
+@pytest.mark.parametrize("name", LIBRARIES + TOOLS + LOGIN + PYTHON + TRUST + MODULES + INIT)
 def test_the_packages_provide_the_rpm_names_the_image_needs(name):
     _, _, calls = recorded_setup(load_recipe(name))
     given = [a[0] for n, a, _ in calls if n == "Provides"]
@@ -713,7 +738,7 @@ def test_a_package_is_listed_after_what_it_is_built_with():
     for i, n in enumerate(order):
         reqs = attr(class_of(load_recipe(n)), "buildRequires")
         before = {r.split(":")[0] for r in reqs if ":" in r} & set(order)
-        assert before <= set(order[:i]), n
+        assert before - REBUILT.get(n, set()) <= set(order[:i]), n
         # once ours is on the label no later package asks for Fedora's make,
         # and only tar itself and what comes before it use Fedora's tar
         if n not in STAGE1_TOO:
@@ -733,7 +758,7 @@ def test_the_tests_run_between_the_build_and_the_install(name):
     _, _, calls = recorded_setup(load_recipe(name))
     mark = PINNED[name][4]
     if mark is None:
-        assert name in PYTHON_TOOLS
+        assert name in PYTHON_TOOLS + ["python3-pyelftools"]
         return
     # r.Make('check') or a command that holds the text
     at = [i for i, (n, a, _) in enumerate(calls)
@@ -782,7 +807,7 @@ def test_compiled_packages_end_with_the_branch_protection_check(name):
         assert last == ("Run", "sh check-branch-protection.sh %(destdir)s")
     else:
         # scripts only: the check fails when there is nothing to look at
-        assert name in ["autoconf", "automake", "meson"] + PYTHON_TOOLS + MODULES
+        assert name in ["autoconf", "automake", "meson", "python3-pyelftools"] + PYTHON_TOOLS + MODULES
 
 
 @pytest.mark.parametrize("name", sorted(PATCHES))
@@ -1274,11 +1299,13 @@ def test_bin_sh_is_promised_once_bash_and_the_link_are_there():
     assert not [a for n, a in steps("bash") if n == "Run" and "ln -s usr/" in a]
 
 
-def test_only_procps_is_built_with_the_systemd_library_of_fedora():
-    # systemd itself is still a Fedora package: the user allowed its headers
-    # for this one
+def test_what_uses_libsystemd_is_built_with_ours():
+    # none asks for Fedora's headers any more
     assert [n for n in PINNED if "systemd-devel" in
-            attr(class_of(load_recipe(n)), "buildRequires")] == ["procps-ng"]
+            attr(class_of(load_recipe(n)), "buildRequires")] == []
+    _, macros, calls = recorded_setup(load_recipe("util-linux"))
+    conf, = [macros.format(a[0]) for n, a, _ in calls if n == "Configure"]
+    assert {"--with-systemd", "--with-udev"} <= set(conf.split())
     _, macros, calls = recorded_setup(load_recipe("procps-ng"))
     conf, = [macros.format(a[0]) for n, a, _ in calls if n == "Configure"]
     # /usr/sbin is a link in the image: sysctl goes where Fedora has it

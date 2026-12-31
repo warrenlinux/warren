@@ -33,7 +33,7 @@ def archive(name, data):
 
 
 def test_the_modules_and_tools_are_all_here():
-    assert len(MODULES) == 21
+    assert len(MODULES) == 22
 
 
 @pytest.mark.parametrize("name", MODULES)

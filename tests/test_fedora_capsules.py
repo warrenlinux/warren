@@ -44,7 +44,6 @@ ONE_BUILD = {
     "libsmartcols": "tcl",
     "make": "make perl",
     "systemd": "warren-test-service",
-    "systemd-devel": "procps-ng",
     "tar": "autoconf automake flex gperf libtool make "
            "patch perl pkgconf tar",
     "util-linux-core": "tcl",
@@ -72,9 +71,8 @@ def test_no_build_may_use_a_package_that_the_image_has_from_warren():
             if name != group_state.LEFT_OUT:
                 replaced.update(capsules)
     assert {"bash", "libuuid", "tzdata", "openssl-libs"} <= replaced
-    # tcl and the test service ask for these by Fedora's names
-    by_name = {"util-linux-core", "libsmartcols", "libblkid", "libmount",
-               "libseccomp"}
+    # tcl was built with these before our util-linux
+    by_name = {"util-linux-core", "libsmartcols", "libblkid", "libmount"}
     assert replaced & set(allowed()) == by_name
     assert all(allowed()[n] for n in by_name)
 

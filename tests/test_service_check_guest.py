@@ -109,7 +109,6 @@ def test_units_of_other_packages_may_be_in_the_known_list(tmp_path):
     ({"FLIPPED": "chronyd.service"}, "enabled"),
     ({"FLIPPED": "chronyd-restricted.service"}, "enabled"),
     ({"FLIPPED": "chrony-wait.service"}, "enabled"),
-    ({"FLIPPED": "systemd-timesyncd.service"}, "enabled"),
     ({"PID": "0"}, "chronyd-user"),
     ({"UID_SEEN": "0"}, "chronyd-user"),
     ({"UID_SEEN": ""}, "chronyd-user"),

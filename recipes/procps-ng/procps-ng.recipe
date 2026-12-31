@@ -8,7 +8,7 @@
 # extracted; a mismatch fails the cook.
 #
 # Patches: none, as Fedora.  Linked with libsystemd: ps shows units and sessions,
-# w and uptime ask logind who is there.  Its headers are Fedora's systemd-devel.
+# w and uptime ask logind who is there.  Its headers are those of our systemd.
 
 
 class ProcpsNg(CPackageRecipe):
@@ -34,7 +34,9 @@ class ProcpsNg(CPackageRecipe):
         'ncurses:devel',
         'ncurses:devellib',
         'pkgconf:runtime',
-        'systemd-devel',
+        'systemd:lib',
+        'systemd:devel',
+        'systemd:devellib',
         'gcc:runtime',
         'gcc:devel',
         'gcc:devellib',

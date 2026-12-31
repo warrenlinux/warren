@@ -1,15 +1,15 @@
 Installing blocks of the build root of chrony, STAGE=3, 2026-12-31: the final
 toolchain, the libraries, the shell, the core tools, the base files and Python
-from :1, the rest from Fedora.
-[2026-12-31 11:44:12] installing 1 of 17:
+and systemd from :1, the rest from Fedora.
+[2026-12-31 17:28:43] installing 1 of 17:
     conary-policy=repo.warrenlinux.org@warren:tools/1.4_gita0de5ec8c169-1-1
     conary-policy:lib=repo.warrenlinux.org@warren:tools/1.4_gita0de5ec8c169-1-1
-[2026-12-31 11:44:12] installing 2 of 17:
+[2026-12-31 17:28:44] installing 2 of 17:
     libssh-config=localhost@bootstrap:fc45/0.12.2-1-1
     libssh-config:rpm=localhost@bootstrap:fc45/0.12.2-1-1
     publicsuffix-list-dafsa=localhost@bootstrap:fc45/20261213-1-1
     publicsuffix-list-dafsa:rpm=localhost@bootstrap:fc45/20261213-1-1
-[2026-12-31 11:44:12] installing 3 of 17:
+[2026-12-31 17:28:44] installing 3 of 17:
     acl=repo.warrenlinux.org@warren:1/2.4.0-1-1[is: aarch64]
     acl:lib=repo.warrenlinux.org@warren:1/2.4.0-1-1[is: aarch64]
     attr:config=repo.warrenlinux.org@warren:1/2.6.0-1-1[is: aarch64]
@@ -25,7 +25,7 @@ from :1, the rest from Fedora.
     glibc:config=repo.warrenlinux.org@warren:1/2.44-1-1[is: aarch64]
     glibc:data=repo.warrenlinux.org@warren:1/2.44-1-1[is: aarch64]
     glibc:lib=repo.warrenlinux.org@warren:1/2.44-1-1[is: aarch64]
-[2026-12-31 11:44:13] installing 4 of 17:
+[2026-12-31 17:28:44] installing 4 of 17:
     attr=repo.warrenlinux.org@warren:1/2.6.0-1-1[is: aarch64]
     attr:lib=repo.warrenlinux.org@warren:1/2.6.0-1-1[is: aarch64]
     bzip2=repo.warrenlinux.org@warren:1/1.0.8-1-1[is: aarch64]
@@ -39,7 +39,7 @@ from :1, the rest from Fedora.
     e2fsprogs:lib=repo.warrenlinux.org@warren:1/1.47.4-1-1[is: aarch64]
     expat=repo.warrenlinux.org@warren:1/2.11.0-1-1[is: aarch64]
     expat:lib=repo.warrenlinux.org@warren:1/2.11.0-1-1[is: aarch64]
-[2026-12-31 11:44:13] installing 5 of 17:
+[2026-12-31 17:28:45] installing 5 of 17:
     findutils=repo.warrenlinux.org@warren:1/4.11.0-1-1[is: aarch64]
     findutils:doc=repo.warrenlinux.org@warren:1/4.11.0-1-1[is: aarch64]
     findutils:locale=repo.warrenlinux.org@warren:1/4.11.0-1-1[is: aarch64]
@@ -54,12 +54,13 @@ from :1, the rest from Fedora.
     glibc:devellib=repo.warrenlinux.org@warren:1/2.44-1-1[is: aarch64]
     gmp=repo.warrenlinux.org@warren:1/6.3.0-1-1[is: aarch64]
     gmp:lib=repo.warrenlinux.org@warren:1/6.3.0-1-1[is: aarch64]
-[2026-12-31 11:44:13] installing 6 of 17:
+[2026-12-31 17:28:45] installing 6 of 17:
     json-c=repo.warrenlinux.org@warren:1/0.18-1-1[is: aarch64]
     json-c:lib=repo.warrenlinux.org@warren:1/0.18-1-1[is: aarch64]
     kernel-headers=repo.warrenlinux.org@warren:1-devel/7.3.3-1-1
     kernel-headers:devel=repo.warrenlinux.org@warren:1-devel/7.3.3-1-1
     keyutils:config=repo.warrenlinux.org@warren:1/1.6.3-1-1[is: aarch64]
+    kmod:data=repo.warrenlinux.org@warren:1/34.2-2-1[is: aarch64]
     libcap=repo.warrenlinux.org@warren:1/2.78-1-1[is: aarch64]
     libcap:devel=repo.warrenlinux.org@warren:1/2.78-1-1[is: aarch64]
     libcap:devellib=repo.warrenlinux.org@warren:1/2.78-1-1[is: aarch64]
@@ -68,7 +69,7 @@ from :1, the rest from Fedora.
     libeconf:lib=repo.warrenlinux.org@warren:1/0.7.9-1-1[is: aarch64]
     libffi=repo.warrenlinux.org@warren:1/3.5.2-1-1[is: aarch64]
     libffi:lib=repo.warrenlinux.org@warren:1/3.5.2-1-1[is: aarch64]
-[2026-12-31 11:44:14] installing 7 of 17:
+[2026-12-31 17:28:46] installing 7 of 17:
     libidn2=repo.warrenlinux.org@warren:1/2.3.8-1-1[is: aarch64]
     libidn2:lib=repo.warrenlinux.org@warren:1/2.3.8-1-1[is: aarch64]
     libseccomp=repo.warrenlinux.org@warren:1/2.6.1-2-1[is: aarch64]
@@ -83,7 +84,7 @@ from :1, the rest from Fedora.
     libxcrypt:lib=repo.warrenlinux.org@warren:1/4.5.2-1-1[is: aarch64]
     lz4=repo.warrenlinux.org@warren:1/1.10.0-1-1[is: aarch64]
     lz4:lib=repo.warrenlinux.org@warren:1/1.10.0-1-1[is: aarch64]
-[2026-12-31 11:44:14] installing 8 of 17:
+[2026-12-31 17:28:46] installing 8 of 17:
     bash:runtime=repo.warrenlinux.org@warren:1/5.3-6-1[is: aarch64]
     gawk:devel=repo.warrenlinux.org@warren:1/5.4.1-1-1[is: aarch64]
     gawk:lib=repo.warrenlinux.org@warren:1/5.4.1-1-1[is: aarch64]
@@ -98,7 +99,7 @@ from :1, the rest from Fedora.
     ncurses=repo.warrenlinux.org@warren:1/6.6-1-1[is: aarch64]
     ncurses:data=repo.warrenlinux.org@warren:1/6.6-1-1[is: aarch64]
     ncurses:lib=repo.warrenlinux.org@warren:1/6.6-1-1[is: aarch64]
-[2026-12-31 11:44:14] installing 9 of 17:
+[2026-12-31 17:28:46] installing 9 of 17:
     glibc=repo.warrenlinux.org@warren:1/2.44-1-1[is: aarch64]
     glibc:runtime=repo.warrenlinux.org@warren:1/2.44-1-1[is: aarch64]
     gzip=repo.warrenlinux.org@warren:1/1.14-1-1[is: aarch64]
@@ -112,7 +113,7 @@ from :1, the rest from Fedora.
     libtool:data=repo.warrenlinux.org@warren:1-devel/2.5.4-1-1[is: aarch64]
     libtool:lib=repo.warrenlinux.org@warren:1-devel/2.5.4-1-1[is: aarch64]
     openssl:config=repo.warrenlinux.org@warren:1/4.0.4-1-1[is: aarch64]
-[2026-12-31 11:44:15] installing 10 of 17:
+[2026-12-31 17:28:46] installing 10 of 17:
     grep=repo.warrenlinux.org@warren:1/3.12-1-1[is: aarch64]
     grep:doc=repo.warrenlinux.org@warren:1/3.12-1-1[is: aarch64]
     grep:locale=repo.warrenlinux.org@warren:1/3.12-1-1[is: aarch64]
@@ -127,7 +128,7 @@ from :1, the rest from Fedora.
     pam:lib=repo.warrenlinux.org@warren:1/1.7.4-4-1[is: aarch64]
     pcre2=repo.warrenlinux.org@warren:1/10.49-1-1[is: aarch64]
     pcre2:lib=repo.warrenlinux.org@warren:1/10.49-1-1[is: aarch64]
-[2026-12-31 11:44:15] installing 11 of 17:
+[2026-12-31 17:28:47] installing 11 of 17:
     gawk=repo.warrenlinux.org@warren:1/5.4.1-1-1[is: aarch64]
     gawk:doc=repo.warrenlinux.org@warren:1/5.4.1-1-1[is: aarch64]
     gawk:locale=repo.warrenlinux.org@warren:1/5.4.1-1-1[is: aarch64]
@@ -142,7 +143,8 @@ from :1, the rest from Fedora.
     sed:locale=repo.warrenlinux.org@warren:1/4.10-1-1[is: aarch64]
     sed:runtime=repo.warrenlinux.org@warren:1/4.10-1-1[is: aarch64]
     sed:supdoc=repo.warrenlinux.org@warren:1/4.10-1-1[is: aarch64]
-[2026-12-31 11:44:15] installing 12 of 17:
+    systemd:data=repo.warrenlinux.org@warren:1/262.2-1-1[is: aarch64]
+[2026-12-31 17:28:47] installing 12 of 17:
     bash=repo.warrenlinux.org@warren:1/5.3-6-1[is: aarch64]
     bash:binsh=repo.warrenlinux.org@warren:1/5.3-6-1[is: aarch64]
     bash:doc=repo.warrenlinux.org@warren:1/5.3-6-1[is: aarch64]
@@ -155,9 +157,9 @@ from :1, the rest from Fedora.
     tar=repo.warrenlinux.org@warren:1-devel/1.35-1-1[is: aarch64]
     tar:runtime=repo.warrenlinux.org@warren:1-devel/1.35-1-1[is: aarch64]
     util-linux:config=repo.warrenlinux.org@warren:1/2.42.4-2-1[is: aarch64]
-    warren-release=repo.warrenlinux.org@warren:1/1-1-1
-    warren-release:runtime=repo.warrenlinux.org@warren:1/1-1-1
-[2026-12-31 11:44:15] installing 13 of 17:
+    warren-release=repo.warrenlinux.org@warren:1/1-2-1
+    warren-release:runtime=repo.warrenlinux.org@warren:1/1-2-1
+[2026-12-31 17:28:47] installing 13 of 17:
     binutils=repo.warrenlinux.org@warren:1-devel/2.47-1-1[is: aarch64]
     binutils:lib=repo.warrenlinux.org@warren:1-devel/2.47-1-1[is: aarch64]
     binutils:runtime=repo.warrenlinux.org@warren:1-devel/2.47-1-1[is: aarch64]
@@ -171,7 +173,7 @@ from :1, the rest from Fedora.
     xz:lib=repo.warrenlinux.org@warren:1/5.8.3-1-1[is: aarch64]
     zlib-ng-compat=repo.warrenlinux.org@warren:1/2.3.3-1-1[is: aarch64]
     zlib-ng-compat:lib=repo.warrenlinux.org@warren:1/2.3.3-1-1[is: aarch64]
-[2026-12-31 11:44:16] installing 14 of 17:
+[2026-12-31 17:28:48] installing 14 of 17:
     coreutils=repo.warrenlinux.org@warren:1/9.11-1-1[is: aarch64]
     coreutils:doc=repo.warrenlinux.org@warren:1/9.11-1-1[is: aarch64]
     coreutils:locale=repo.warrenlinux.org@warren:1/9.11-1-1[is: aarch64]
@@ -179,15 +181,30 @@ from :1, the rest from Fedora.
     coreutils:supdoc=repo.warrenlinux.org@warren:1/9.11-1-1[is: aarch64]
     elfutils=repo.warrenlinux.org@warren:1/0.197-1-1[is: aarch64]
     elfutils:lib=repo.warrenlinux.org@warren:1/0.197-1-1[is: aarch64]
-    python3:lib=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
-    python3:runtime=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
+    kmod=repo.warrenlinux.org@warren:1/34.2-2-1[is: aarch64]
+    kmod:lib=repo.warrenlinux.org@warren:1/34.2-2-1[is: aarch64]
     sqlite=repo.warrenlinux.org@warren:1/3.54.1-1-1[is: aarch64]
     sqlite:lib=repo.warrenlinux.org@warren:1/3.54.1-1-1[is: aarch64]
     util-linux=repo.warrenlinux.org@warren:1/2.42.4-2-1[is: aarch64]
     util-linux:lib=repo.warrenlinux.org@warren:1/2.42.4-2-1[is: aarch64]
     zstd=repo.warrenlinux.org@warren:1/1.6.0-1-1[is: aarch64]
     zstd:lib=repo.warrenlinux.org@warren:1/1.6.0-1-1[is: aarch64]
-[2026-12-31 11:44:17] installing 15 of 17:
+[2026-12-31 17:28:48] installing 15 of 17:
+    conary:config=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1[is: aarch64]
+    python3=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
+    python3-pycryptodomex=repo.warrenlinux.org@warren:1/3.24.2-1-1[is: aarch64]
+    python3-pycryptodomex:python=repo.warrenlinux.org@warren:1/3.24.2-1-1[is: aarch64]
+    python3:devel=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
+    python3:devellib=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
+    python3:doc=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
+    python3:lib=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
+    python3:python=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
+    python3:runtime=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
+    python3:supdoc=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
+    systemd=repo.warrenlinux.org@warren:1/262.2-1-1[is: aarch64]
+    systemd:lib=repo.warrenlinux.org@warren:1/262.2-1-1[is: aarch64]
+    systemd:runtime=repo.warrenlinux.org@warren:1/262.2-1-1[is: aarch64]
+[2026-12-31 17:28:49] installing 16 of 17:
     curl=localhost@bootstrap:fc45/8.21.0-2-1[is: aarch64]
     curl:rpm=localhost@bootstrap:fc45/8.21.0-2-1[is: aarch64]
     cyrus-sasl-lib=localhost@bootstrap:fc45/2.1.28-1-1[is: aarch64]
@@ -274,29 +291,13 @@ from :1, the rest from Fedora.
     rpm-sign-libs=localhost@bootstrap:fc45/6.1.0-1-1[is: aarch64]
     rpm-sign-libs:rpm=localhost@bootstrap:fc45/6.1.0-1-1[is: aarch64]
     rpm:rpm=localhost@bootstrap:fc45/6.1.0-1-1[is: aarch64]
-    systemd-libs=localhost@bootstrap:fc45/262.2-1-1[is: aarch64]
-    systemd-libs:rpm=localhost@bootstrap:fc45/262.2-1-1[is: aarch64]
-    systemd-shared=localhost@bootstrap:fc45/262.2-1-1[is: aarch64]
-    systemd-shared:rpm=localhost@bootstrap:fc45/262.2-1-1[is: aarch64]
-    systemd-sysusers=localhost@bootstrap:fc45/262.2-1-1[is: aarch64]
-    systemd-sysusers:rpm=localhost@bootstrap:fc45/262.2-1-1[is: aarch64]
     tpm2-tss=localhost@bootstrap:fc45/4.2.3-1-1[is: aarch64]
     tpm2-tss:rpm=localhost@bootstrap:fc45/4.2.3-1-1[is: aarch64]
-[2026-12-31 11:44:18] installing 16 of 17:
+[2026-12-31 17:28:50] installing 17 of 17:
     conary=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1[is: aarch64]
-    conary:config=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1[is: aarch64]
     conary:data=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1[is: aarch64]
     conary:doc=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1[is: aarch64]
     conary:lib=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1[is: aarch64]
     conary:python=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1[is: aarch64]
     conary:runtime=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1[is: aarch64]
     conary:supdoc=repo.warrenlinux.org@warren:tools/2.5.9_git69ff323b955c-1-1[is: aarch64]
-    python3-pycryptodomex=repo.warrenlinux.org@warren:1/3.24.2-1-1[is: aarch64]
-    python3-pycryptodomex:python=repo.warrenlinux.org@warren:1/3.24.2-1-1[is: aarch64]
-[2026-12-31 11:44:18] installing 17 of 17:
-    python3=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
-    python3:devel=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
-    python3:devellib=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
-    python3:doc=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
-    python3:python=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]
-    python3:supdoc=repo.warrenlinux.org@warren:1/3.15.3-1-1[is: aarch64]

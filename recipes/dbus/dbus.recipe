@@ -1,0 +1,127 @@
+# D-Bus, built from the upstream release tarball.  Not generated: written by
+# hand for Warren, tracked by hand.
+#
+# Source: dbus-1.16.6.tar.xz from dbus.freedesktop.org, the version of
+# Fedora 45.  The SHA-256 below was computed from the download; it is the same
+# file as the one in Fedora's source package.
+#
+# dbus-daemon is the message bus of the system and of each user.  Fedora uses
+# dbus-broker, which needs Rust.
+#
+# Patches: none.  Fedora's only one is for a program that is not installed.
+#
+# Left out: dbus-daemon-launch-helper, a setuid program that starts services
+# where systemd does not; the documentation; X11; SELinux and audit.
+
+
+class Dbus(CPackageRecipe):
+    name = 'dbus'
+    version = '1.16.6'
+    sha256 = 'b22886548ec21a2a8347b47f32f0b97ec911c4cac86c421dc1e9ac52ed4d354a'
+
+    # the files of this recipe's directory: committed with the recipe, pinned
+    # here so that a change of one is a change of the recipe
+    local_sha256 = {
+        'check-branch-protection.sh':
+            'd6b609a8dd68d334abe6e86c2d7a2a6622cc5b96ad154ab3e3eee12d6060883d',
+    }
+
+    # Built in stage 3: the toolchain is that of repo.warrenlinux.org@warren:1
+    # and :1-devel, named by component, because the bare names binutils and
+    # glibc-devel are Fedora capsules, which build-source.sh refuses in the
+    # chroot.
+    clearBuildReqs()
+    buildRequires = [
+        'meson:runtime',
+        'meson:data',
+        'ninja:runtime',
+        'pkgconf:runtime',
+        'expat:lib',
+        'expat:devel',
+        'expat:devellib',
+        'systemd:lib',
+        'systemd:devel',
+        'systemd:devellib',
+        'gcc:runtime',
+        'gcc:devel',
+        'gcc:devellib',
+        'gcc:lib',
+        'glibc:runtime',
+        'glibc:lib',
+        'glibc:devel',
+        'glibc:devellib',
+        'binutils:runtime',
+        'binutils:lib',
+        'kernel-headers:devel',
+        'conary',
+        'conary-policy',
+        'python3',
+        'bash',
+        'coreutils',
+        'filesystem',
+        'findutils',
+        'gawk',
+        'grep',
+        'sed',
+        'tar:runtime',
+        'xz:runtime',
+        'gzip',
+        'diffutils',
+    ]
+
+    def setup(r):
+        r.macros.sha256 = r.sha256
+        r.macros.sums = ''.join('%s  %s\\n' % (h, f) for f, h in
+                                sorted(r.local_sha256.items()))
+        # eu-strip is not in the chroot, and the Strip policy would skip
+        r.macros.strip = 'strip -g'
+        # the archive is not extracted by addSource
+        r.addSource('https://dbus.freedesktop.org/releases/dbus/dbus-%(version)s.tar.xz')
+        for f in sorted(r.local_sha256):
+            r.addSource(f)
+        r.Run("printf '%(sha256)s  dbus-%(version)s.tar.xz\\n%(sums)s' | sha256sum -c -")
+        r.Run('tar -xJf dbus-%(version)s.tar.xz --strip-components=1')
+        # what builds this package: the toolchain of :1 and :1-devel
+        r.Run('gcc --version | head -n 1 && as --version | head -n 1 && '
+              'ld --version | head -n 1 && '
+              'conary query --full-versions gcc:runtime binutils:runtime '
+              'glibc:lib && sha256sum /usr/lib64/libc.so.6')
+        r.Run("CFLAGS='%(cflags)s' meson setup build --prefix=%(prefix)s "
+              '--libdir=%(libdir)s --sysconfdir=%(sysconfdir)s '
+              '--localstatedir=%(localstatedir)s '
+              '--libexecdir=%(libexecdir)s/dbus-1 --buildtype=plain '
+              '-Dselinux=disabled -Dlibaudit=disabled -Dapparmor=disabled '
+              '-Ddoxygen_docs=disabled -Dducktype_docs=disabled '
+              '-Dxml_docs=disabled -Dqt_help=disabled '
+              '-Dmodular_tests=disabled -Dx11_autolaunch=disabled '
+              '-Dsystemd=enabled -Duser_session=true '
+              '-Dtraditional_activation=false -Ddbus_user=dbus '
+              '-Dsystem_socket=/run/dbus/system_bus_socket '
+              '-Druntime_dir=/run')
+        r.Run('ninja -v -j8 -C build')
+        r.Run('meson test -C build --print-errorlogs')
+        r.Run('DESTDIR=%(destdir)s meson install -C build --no-rebuild')
+        # documentation: examples in Python and an unused template
+        r.Remove('%(datadir)s/doc/dbus', recursive=True)
+        # no setuid program
+        r.Run('test ! -e %(destdir)s%(libexecdir)s/dbus-1/dbus-daemon-launch-helper')
+        r.Run("sed -i 's/^\\[Unit\\]$/&\\n"
+              '# every program on the bus would lose its connection\\n'
+              "X-RestartIfChanged=no/' "
+              '%(destdir)s%(prefix)s/lib/systemd/system/dbus.service && '
+              'grep -c X-RestartIfChanged=no '
+              '%(destdir)s%(prefix)s/lib/systemd/system/dbus.service')
+        # where other packages and the administrator put their files
+        for d in ('%(sysconfdir)s/dbus-1/session.d', '%(sysconfdir)s/dbus-1/system.d',
+                  '%(datadir)s/dbus-1/session.d', '%(datadir)s/dbus-1/system.d',
+                  '%(datadir)s/dbus-1/services', '%(datadir)s/dbus-1/system-services',
+                  '%(datadir)s/dbus-1/interfaces', '%(localstatedir)s/lib/dbus'):
+            r.MakeDirs(d, mode=0o755)
+            r.ExcludeDirectories(exceptions=d)
+        # named, so that warren-tag-handlers is not needed here
+        r.TagSpec('sysusers', r'%(prefix)s/lib/sysusers\.d/.*\.conf')
+        r.TagSpec('tmpfiles', r'%(prefix)s/lib/tmpfiles\.d/.*\.conf')
+        r.TagSpec('units', r'%(prefix)s/lib/systemd/system/[^/]*\.(service|socket)')
+        # every program and shared library installed here is marked BTI, PAC
+        # and GCS (the cook fails otherwise)
+        r.Run('sh check-branch-protection.sh %(destdir)s')

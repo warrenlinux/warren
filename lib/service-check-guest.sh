@@ -53,8 +53,7 @@ services_active() {
 units_enabled() {
     local pair unit state got=
     for pair in chronyd.service=enabled warrentestd.service=enabled \
-        chronyd-restricted.service=disabled chrony-wait.service=disabled \
-        systemd-timesyncd.service=disabled; do
+        chronyd-restricted.service=disabled chrony-wait.service=disabled; do
         unit=${pair%=*}
         record enabled systemctl is-enabled "$unit"
         state=$(answer systemctl is-enabled "$unit")

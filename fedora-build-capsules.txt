@@ -12,13 +12,10 @@
 
 # For one package.
 bzip2 tar
-libseccomp warren-test-service
-systemd warren-test-service
-systemd-devel procps-ng
 util-linux-core tcl
 libsmartcols tcl
-libblkid tcl warren-test-service
-libmount tcl warren-test-service
+libblkid tcl
+libmount tcl
 
 # What conary, conary-policy, python3 and the shell tools are, and what these
 # need: in every build root.
@@ -71,7 +68,4 @@ rpm-build-libs
 rpm-libs
 rpm-sequoia
 rpm-sign-libs
-systemd-libs
-systemd-shared
-systemd-sysusers
 tpm2-tss

@@ -27,6 +27,7 @@ repo_conary() {
     case "$*" in
     "update group-bootstrap=$REPO_LABEL --root $ROOT")
         mkdir -p "$ROOT/etc"
+        [ -z "${SEED_ROOT:-}" ] || cp -R "$BOOT/stub-root/." "$ROOT/"
         printf 'root:x:0:0::/root:/bin/sh\nsshd:x:74:74::/:/sbin/nologin\nsystemd-x:x:990:990::/:/sbin/nologin\n' > "$ROOT/etc/passwd"
         printf 'root:x:0:\nsshd:x:74:\nsystemd-x:x:990:\n' > "$ROOT/etc/group"
         return "${UPDATE_RC:-0}" ;;
@@ -50,12 +51,13 @@ KEY = "4f50a6114cd5c6976a7f1179655a4b02f577861e"
 TOOLS = {
     "id": '[ "$1" = -u ] && { echo 0; exit 0; }; exec /usr/bin/id "$@"',
     "rpmkeys": '[ -s "$4" ] && exit "${KEY_RC:-0}"',
-    "rpm": 'case "$*" in *FILEFLAGS*) ;; '
+    "rpm": 'case "$*" in *FILEFLAGS*) ;; *" -qal") printf "%s\\n" ${CAPSULE_FILES:-} ;; '
            '*"-q gpg-pubkey"*) echo "${KEYS-' + KEY + '}" ;; '
            '*SOURCERPM*) printf "aaa\\t%s-1.0-1.fc45.src.rpm\\n" "${AAA_SOURCE:-aaa}"; '
            'printf "gpg-pubkey\\t(none)\\n" ;; *) cat "$BOOT/stub-rpmqa.txt"; '
            'printf "gpg-pubkey\\t0\\tabc\\t1\\t(none)\\n" ;; esac',
     "chroot": 'case "$*" in *--version*) echo 2.5.9 ;; '
+              '*"systemctl preset"*) echo "$*" >> "$BOOT/presets"; exit "${PRESET_RC:-0}" ;; '
               '*) cat "$BOOT/stub-query.txt" ;; esac',
 }
 
@@ -98,6 +100,29 @@ def run_script(tmp_path, mode, update_rc=0, stale_marker=False, verify="",
     env.update(env_extra or {})
     p, calls = run_copy(w, "install-root.sh", boot, [work], **env)
     return p, calls, marker
+
+
+UNIT = "/usr/lib/systemd/system/"
+
+
+def capsule_units(root):
+    (root / UNIT[1:]).mkdir(parents=True)
+    (root / UNIT[1:] / "a.service").write_text("")
+    (root / UNIT[1:] / "ours.service").write_text("")
+    (root / UNIT[1:] / "alias.service").symlink_to("a.service")
+
+
+@pytest.mark.parametrize("rc", [0, 1])
+def test_the_presets_are_applied_to_the_units_of_the_capsules(tmp_path, rc):
+    files = [UNIT + n for n in ("a.service", "alias.service", "gone.timer",
+                                "x.service.d/y.conf")] + ["/usr/bin/a"]
+    p, _, marker = run_script(tmp_path, "local", stub_root=capsule_units, env_extra={
+        "CAPSULE_FILES": " ".join(files), "PRESET_RC": str(rc),
+        "ROOT_CHANGESET": "", "SEED_ROOT": "1"})
+    asked = (tmp_path / "boot" / "presets").read_text().splitlines()
+    # not our own unit, an alias, a drop-in or a file that is not there
+    assert [l.split("systemctl ")[1] for l in asked] == ["preset -- a.service"]
+    assert (p.returncode, marker.exists()) == ((0, True) if rc == 0 else (1, False))
 
 
 def test_green_fixture_writes_the_marker(tmp_path):

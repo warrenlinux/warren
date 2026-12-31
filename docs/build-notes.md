@@ -3035,7 +3035,8 @@ On a running system:
 
 - `files preupdate` writes the changed unit files and programs to
   `/run/warren/units-pending`, after the process id of Conary.
-- `files update` makes one `daemon-reload`. Then it takes the services that are
+- `files update` makes one `daemon-reload`, or one `daemon-reexec` when the job changed
+  `/usr/lib/systemd/systemd`. Then it takes the services that are
   `active`, `reloading` or `activating` and picks those whose `FragmentPath` or a
   program of `ExecStart` is (`-ef`) a pending file. This finds template
   instances, units in `/etc` and drop-ins, and never starts a stopped service or
@@ -4337,7 +4338,7 @@ as a dry run and compared with Fedora's package before it was written.
 | coreutils | no systemd support: `who` lists logins that have a terminal. `kill` comes from util-linux, `uptime` from procps-ng |
 | iproute | `tc` and `routel` are not packaged, libbpf is off |
 | kmod | four unit tests run; the others need a kernel build tree |
-| procps-ng | built with Fedora's `systemd-devel`, from `localhost@bootstrap:fc45-devel` |
+| procps-ng | built with Fedora's `systemd-devel` until 2026-12-31, then with our systemd |
 
 psmisc, sed, findutils, coreutils, iproute and procps-ng have the SELinux option
 (`Use.selinux`). It is off: the recipe then checks that no program it installs is linked
@@ -4850,6 +4851,84 @@ the first dry run in rMake failed. The recipe now requires `make:runtime`.
 | image | 181 troves, boots in QEMU and Lima, no failed unit, 15 login checks |
 | update in a copy of the installed root | tried with the trial builds before they were published; cloud-init gives the same answers as with Fedora's modules, the rollback restores the same files, a second update works |
 
+### systemd and D-Bus (2026-12-31)
+
+`systemd` 262.2 and `dbus` 1.16.6 are built from source and replace eleven capsules.
+`python3-pyelftools` 0.33 on `:1-devel` builds the boot loader. util-linux and procps-ng
+are built again with libsystemd, so no build root needs a Fedora package of systemd, and
+`systemd-devel` is not used any more. cryptsetup-libs, device-mapper, device-mapper-libs
+and libbpf leave the image with Fedora's systemd.
+
+- systemd is one package without patches. Its programs share a private library and work
+  with the build they come from. The headers are in `systemd:devel` and
+  `systemd:devellib` on `:1`: a Conary package has one label.
+- The libraries that systemd loads at run time (`.note.dlopen`) are requirements of
+  `systemd:runtime` or `systemd:lib`. The recipe names them.
+- The hardware database and the message catalog are made in the build. RPM makes them
+  when it installs the package.
+- The message bus is `dbus-daemon`. Its units are on without a preset.
+  `dbus-daemon-launch-helper`, a setuid program, is not built.
+- An update of the package makes process 1 the new program (`daemon-reexec`), and
+  restarts journald, networkd, oomd, resolved, udevd, userdbd, hostnamed, localed and
+  timedated when they run. The bus, logind and user sessions keep running until a reboot.
+- `systemd-coredumpd.service` and two sockets for systemd-sysupdate are off. Upstream's
+  preset file enables them.
+
+| Package | Upstream tests in the build |
+|---|---|
+| systemd | 1,407 passed, 51 skipped in the trial build; in rMake a failure stops the cook; the part of `test-process-util` that calls `chroot` is skipped without root |
+| dbus | 6 passed; the others need GLib |
+| util-linux | 363 passed, five left out as before |
+| procps-ng | 8 programs passed |
+
+The enabled units are those of the image before, without `dbus-broker.service`,
+`dbus.socket`, `remote-cryptsetup.target`, `remote-veritysetup.target`,
+`systemd-homed.service` and `systemd-homed-activate.service`.
+
+**A new architecture.** systemd is linked with libmount and libblkid, and util-linux with
+libsystemd. Build util-linux and procps-ng first without systemd (the comment in the
+recipe of util-linux has the options), then systemd, then both again. On aarch64 the
+first builds were on the label already. `build-source.sh` builds in the order of the list,
+so the changed recipes of the two went in after systemd was published.
+
+**From an image with Fedora's systemd.** A plain update of a running system stops half
+way: the removal scripts of the capsules stop the bus and the network, disable resolved
+and oomd, and one of them fails. This one update needs `--no-scripts`, which also skips
+Warren's tag handlers. As root:
+
+    cp -p /etc/machine-id /root/machine-id
+    cp -a /etc/systemd /root/etc-systemd
+    conary update --no-scripts group-bootstrap
+    ldconfig
+    find -L /etc/systemd -type l -delete      # links to units that are gone
+    cp -p /root/machine-id /etc/machine-id
+    systemd-sysusers
+    systemd-tmpfiles --create --boot --prefix=/etc --prefix=/var
+    systemctl daemon-reexec
+    systemctl reboot
+
+A rollback is `conary rollback --no-scripts 1`, with both copies put back and
+`ldconfig` after it. It fetches the capsules from the repository.
+
+| Tried with the trial builds in a VM | Result |
+|---|---|
+| the update above | the bus and ssh stay up, no failed unit, all services run after the reboot |
+| its rollback | tried in a copy of the installed root, not on a running system: the same packages and files, `/etc/machine-id` from the copy |
+| systemd and dbus to a second build of ours, a plain update | process 1 is replaced, the bus and ssh stay up; one of about 30 calls to the bus failed |
+| its rollback, the update again, a reboot | the same |
+
+**Units of capsules.** Fedora's systemd applied the presets to every unit when it was
+installed. The first installation of this group had the units of cloud-init off, and Lima
+could not log in. `install-root.sh` now applies the presets to the units of the capsules
+after the installation. `30-units` does it for the packages of Warren.
+
+| Published | Result |
+|---|---|
+| on `repo.warrenlinux.org@warren:1` | systemd, dbus, util-linux, procps-ng, warren-release, warren-tag-handlers 1.0-2 (also on `:1-test`) |
+| on `repo.warrenlinux.org@warren:1-devel` | python3-pyelftools |
+| `group-bootstrap=fc45_edf024ddb8b2` | 167 members: 85 capsules, 81 from source, conary |
+| root | all checks pass |
+| image | 168 troves, boots in QEMU and Lima, no failed unit, 15 login checks, `live-updates.sh` passes |
 ### What the switched-off options remove (for the user, before US-002)
 
 | Package | No longer there | Who notices |

@@ -19,6 +19,8 @@ shopt -s nullglob
 
 unit_dir=/usr/lib/systemd/system
 etc_dir=/etc/systemd/system
+# process 1; its package tags it "unit-program"
+manager=/usr/lib/systemd/systemd
 # the units that have had their preset, one name per line
 known_list=/var/lib/warren/units
 # the files the running job changes: the process id of Conary, then one path per
@@ -88,9 +90,17 @@ live() {
     [[ $'\n'$answer$'\n' != *$'\n'offline$'\n'* ]]
 }
 
+# read the unit files again; when the job changed systemd itself, process 1
+# becomes the new program, which does the same.  Services keep running in both.
 reload_systemd() {
-    systemctl daemon-reload || {
-        say "daemon-reload failed" >&2
+    local verb=daemon-reload line
+    if [ -f "$pending_list" ]; then
+        while IFS= read -r line; do
+            [ "$line" != "$manager" ] || verb=daemon-reexec
+        done < "$pending_list"
+    fi
+    systemctl "$verb" || {
+        say "$verb failed" >&2
         status=1
     }
 }

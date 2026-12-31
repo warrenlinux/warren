@@ -26,7 +26,7 @@ LOG = "/systemctl.log"
 BINARIES = ["/usr/bin/" + p for p in
             ("systemctl", "mkdir", "mv", "rm", "sleep")]
 # the verbs that reach a running systemd
-MANAGER = {"daemon-reload", "start", "stop", "restart", "try-restart",
+MANAGER = {"daemon-reload", "daemon-reexec", "start", "stop", "restart", "try-restart",
            "list-units", "show", "is-active"}
 
 
@@ -60,6 +60,7 @@ def app(rev=1, program=1, more=(), without=()):
         extra={UNITS + "en.service.d/10-pkg.conf": "[Service]\n"})
 
 
+INIT = "/usr/lib/systemd/systemd"
 NO = "X-RestartIfChanged=no\n"
 
 
@@ -70,6 +71,13 @@ def opt(rev):
         "admin.service": unit(rev),
         "section.service": unit(rev, service_lines=NO),
     })
+
+
+def init(rev):
+    """systemd: process 1 is a tagged program, user@.service runs it too."""
+    return [create(INIT, "#!/bin/sh\n# revision %d\n" % rev, 0o755),
+            create(UNITS + "user@.service", unit(unit_lines=NO)),
+            "r.TagSpec('unit-program', %r)" % INIT]
 
 
 ALSO1 = {"a.service": unit(), "d.service": unit()}
@@ -95,6 +103,9 @@ TAGGED = [
     ("app", "5", app(more=["moved.service"], without=["off.service"])),
     ("opt", "1", opt(1)),
     ("opt", "2", opt(2)),
+    # systemd itself, and a service that its package keeps running
+    ("init", "1", init(1)),
+    ("init", "2", init(2)),
     ("also", "1", daemon_package(ALSO1)),
     ("also", "2", daemon_package(ALSO2)),
     ("also", "3", daemon_package(ALSO1)),           # b and e are gone again
@@ -200,6 +211,14 @@ OPT = BASE + [up("opt=1")] + STUB + [
     write(ETC + "admin.service.d/no.conf",
           "[Unit]\n  X-RestartIfChanged = no\n"),
 ] + changes("opt=2")
+
+
+INIT_LIVE = BASE + [up("app=1", "init=1")] + STUB + [
+    RUNNING,
+    service("en.service"),
+    service("user@501.service", fragment=UNITS + "user@.service",
+            program=INIT),
+]
 
 
 def pairs(*items):
@@ -319,6 +338,8 @@ SCENARIOS = {
     "fail_stop": LIVE + [fails("stop"), up("-app"), read(LOG), LINKS],
     "fail_preset": BASE + STUB + [fails("preset")] + changes("app=1"),
     "fail_reload": LIVE + [fails("daemon-reload")] + changes("app=2"),
+    "reexec": INIT_LIVE + changes("init=2") + changes("app=2"),
+    "fail_reexec": INIT_LIVE + [fails("daemon-reexec")] + changes("init=2"),
     "fail_list": LIVE + [fails("list-units")] + changes("app=2"),
     "fail_show": LIVE + [fails("show")] + changes("app=2"),
     "stale": LIVE + [write(PENDING, "1\n/usr/bin/true\n")]
@@ -661,6 +682,25 @@ def test_units_that_cannot_be_stopped_are_still_disabled(results):
     assert steps.links() == [set()]
 
 
+def test_a_changed_systemd_becomes_process_1(results):
+    steps = ok(Steps(results, "reexec"))
+    lines = log(steps.stats[0])
+    assert verbs(lines, "daemon-reexec") == ["daemon-reexec"]
+    # it reads the units too, and nobody's session is restarted
+    assert verbs(lines, "daemon-reload") == [] == restarted(lines)
+    assert steps.stats[0][PENDING] is None
+    # an update of anything else does not
+    lines = log(steps.stats[1])
+    assert verbs(lines, "daemon-reload") == ["daemon-reload"]
+    assert verbs(lines, "daemon-reexec") == []
+
+
+def test_a_failed_reexec_fails_the_handler(results):
+    updated = Steps(results, "fail_reexec").jobs[-1]
+    assert failures(updated) == [TAGS + "30-units failed"]
+    assert "30-units: daemon-reexec failed" in output(updated)
+
+
 def test_a_failed_preset_fails_the_handler(results):
     installed = Steps(results, "fail_preset").jobs[-1]
     assert failures(installed) == [TAGS + "30-units failed"]
@@ -774,7 +814,9 @@ BOTH = [{"units", "unit-program"}]
 def test_one_files_update_call_covers_both_tags(calls):
     new, handler_only, both_updated = calls["new"]
     assert files_updates(new) == BOTH
-    assert files_updates(both_updated) == BOTH
+    # one call; Conary names all files of the first tag it finds for the new
+    # handler, which depends on the order of a directory, and the changed units
+    assert files_updates(both_updated) in (BOTH, [{"units"}])
     assert [files_updates(s) for s in calls["installed"][1:]] == [BOTH, BOTH]
     # a new handler file alone: still one call, with the files of one tag
     assert files_updates(handler_only) in ([{"units"}], [{"unit-program"}])

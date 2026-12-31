@@ -140,3 +140,9 @@ python3-jsonpatch
 python3-oauthlib
 python3-urllib3
 python3-requests
+#
+# The init system and the message bus.  util-linux and procps-ng are built with
+# the libraries of systemd, which is built with the util-linux before that.
+python3-pyelftools devel
+systemd
+dbus

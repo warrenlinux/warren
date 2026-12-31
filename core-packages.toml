@@ -951,18 +951,16 @@ patches = "needed: system-certs (certificates of ca-certificates, no certifi)"
 
 [package.systemd]
 group = "system"
-planned = true
 version = "262.2"
 source = "https://github.com/systemd/systemd/archive/v262.2/systemd-262.2.tar.gz"
 license = "LGPL-2.1-or-later AND MIT AND GPL-2.0-or-later"
 tools = ["meson", "ninja-build", "pkgconf", "gperf", "python-jinja2", "pyelftools"]
 libraries = ["util-linux", "pam", "libxcrypt", "libcap", "acl", "kmod", "libseccomp", "openssl", "elfutils", "pcre2", "libidn2", "p11-kit", "xz", "bzip2", "lz4", "zstd", "zlib-ng"]
-options = "-Dmode=release -Dtests=false -Dman=disabled -Dtranslations=false -Dselinux=disabled -Daudit=disabled -Dbpf-framework=disabled -Dlibcryptsetup=disabled -Dtpm2=disabled -Dtpm=false -Dlibfido2=disabled -Dgnutls=disabled -Dlibcurl=disabled -Dmicrohttpd=disabled -Dqrencode=disabled -Dxkbcommon=disabled -Dlibarchive=disabled -Dpolkit=disabled -Dpwquality=disabled -Dxenctrl=disabled -Dhomed=disabled -Dimportd=disabled -Dsysupdate=disabled -Dremote=disabled -Dvmspawn=disabled -Dnspawn=disabled -Dukify=disabled -Dtimesyncd=false -Dsmack=false -Dbootloader=enabled -Defi=true -Dkmod=enabled -Dblkid=enabled -Dfdisk=enabled -Dlibmount=enabled -Dpam=enabled -Dacl=enabled -Dseccomp=enabled -Dopenssl=enabled -Dp11kit=enabled -Dlibidn2=enabled -Delfutils=enabled -Dxz=enabled -Dzlib=enabled -Dbzip2=enabled -Dlz4=enabled -Dzstd=enabled -Dpcre2=enabled -Dlibcrypt=enabled"
-patches = "check: 30846 and two fixes of Fedora"
+options = "-Dmode=release -Dtests=true -Dman=disabled -Dtranslations=false -Dselinux=disabled -Daudit=disabled -Dbpf-framework=disabled -Dlibcryptsetup=disabled -Dtpm2=disabled -Dtpm=false -Dlibfido2=disabled -Dgnutls=disabled -Dlibcurl=disabled -Dmicrohttpd=disabled -Dqrencode=disabled -Dxkbcommon=disabled -Dlibarchive=disabled -Dpolkit=disabled -Dpwquality=disabled -Dxenctrl=disabled -Dhomed=disabled -Dimportd=disabled -Dsysupdate=disabled -Dremote=disabled -Dvmspawn=disabled -Dnspawn=disabled -Dukify=disabled -Dtimesyncd=false -Dmachined=false -Dportabled=false -Dnsresourced=false -Dmountfsd=false -Dimds=disabled -Dsmack=false -Dbootloader=enabled -Defi=true -Dkmod=enabled -Dblkid=enabled -Dfdisk=enabled -Dlibmount=enabled -Dpam=enabled -Dacl=enabled -Dseccomp=enabled -Dopenssl=enabled -Dp11kit=enabled -Dlibidn2=enabled -Delfutils=enabled -Dxz=enabled -Dzlib=enabled -Dbzip2=enabled -Dlz4=enabled -Dzstd=enabled -Dpcre2=enabled -Dlibcrypt=enabled"
+patches = "not needed: the label of a directory for SELinux, a message of machined, journals of users above id 524287"
 
 [package.dbus]
 group = "system"
-planned = true
 version = "1.16.6"
 source = "https://dbus.freedesktop.org/releases/dbus/dbus-1.16.6.tar.xz"
 license = "(AFL-2.1 OR GPL-2.0-or-later) AND GPL-2.0-or-later"
